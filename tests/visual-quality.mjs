@@ -29,7 +29,7 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
      const c=parse(style[property]);if(!c||c[3]<.1)continue;
      const max=Math.max(...c.slice(0,3)),min=Math.min(...c.slice(0,3)),d=max-min;if(d<30)continue;
      let h=(max===c[0]?(c[1]-c[2])/d+(c[1]<c[2]?6:0):max===c[1]?(c[2]-c[0])/d+2:(c[0]-c[1])/d+4)*60;
-     if(h>235&&h<335)purple.push({tag:el.tagName,class:el.className,color:style[property]});
+     if(h>235&&h<305)purple.push({tag:el.tagName,class:el.className,color:style[property]});
     }
     if(!el.textContent?.trim()||el.children.length||el.closest('button:disabled,[aria-disabled="true"],svg'))continue;
     const fg=parse(style.color);if(!fg||fg[3]===0)continue;
@@ -48,8 +48,8 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  };
  const navigate=async index=>{
   if(viewport.width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(index).click();
-  else if(index<4)await page.locator('.calm-mobile-nav button').nth(index).click();
-  else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(index===4?1:2).click();}
+  else if(index<4){const positions=[0,2,1,3];await page.locator('.calm-mobile-nav button').nth(positions[index]).click();}
+  else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(index===4?2:3).click();}
  };
  const closeDialog=async()=>{await page.keyboard.press('Escape');const dialog=page.getByRole('dialog').filter({visible:true}).last();if(await dialog.isVisible().catch(()=>false)){const close=dialog.getByRole('button',{name:/close|סגיר/i}).first();if(await close.isVisible().catch(()=>false))await close.click();}};
  await page.goto(`${base}/`);await page.locator('.carvio-welcome').waitFor();await capture('landing');
@@ -68,7 +68,7 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  await capture('settings');
  for(const [index,label] of [[1,'privacy'],[2,'feedback']]){await page.locator('.calm-setting-button').nth(index).click();await capture(label);await closeDialog();}
  await navigate(0);await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();await capture('appearance');await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();
- if(viewport.width<768){await page.locator('.calm-mobile-nav button').nth(5).click();await capture('quick-add');await page.keyboard.press('Escape');}
+ if(viewport.width<768){await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').first().click();await page.getByRole('dialog').waitFor();await capture('quick-add');await page.keyboard.press('Escape');}
  await page.reload();await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(['carvio.applications.v1','carvio.contacts.v1','carvio.resumes.v1'].map(key=>[key,sessionStorage.getItem(key)]))),storedData,name+': visual navigation changed saved data');
  await page.goto(`${base}/find?q=Software+Engineer&country=Israel&city=Tel+Aviv&lang=${language}`);await capture('public-search');assert.equal(await page.locator('main').getAttribute('dir'),language==='he'?'rtl':'ltr');

@@ -27,17 +27,25 @@ try {
     assert.ok(!/application error: a client-side exception has occurred/i.test(body), name + ": Next.js client error");
     assert.deepEqual(exceptions, [], name + ": uncaught browser exceptions");
     // Exercise the public search flow without opening external sites or writing user data.
-    const searchEntry = page.locator(".first-job-decision-actions button").filter({ hasText: /search|לחיפוש/i });
+    const searchEntry = page.locator(".home-search-first-cta, .first-job-decision-actions button").filter({ hasText: /search|לחיפוש|חיפוש/i });
     if (await searchEntry.count() && await searchEntry.first().isVisible()) {
-      await searchEntry.first().click();
-      const roleInput = page.locator('input[list="carvio-role-options"]');
-      await roleInput.waitFor({ state: "visible", timeout: 10000 });
-      await roleInput.fill("Supply Chain Manager");
-      const countrySelect = page.locator(".search-form-grid select").first();
-      await countrySelect.selectOption({ label: "Israel" });
-      const launch = page.locator(".search-launch-button");
-      assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
-      await launch.click();
+      const homeForm = page.locator(".home-search-first-form");
+      if (await homeForm.count()) {
+        // Search-first Home: the form is on the page itself (no intermediate click).
+        await homeForm.locator("input").first().fill("Supply Chain Manager");
+        await homeForm.locator("select").first().selectOption({ label: "Israel" });
+        assert.ok(await searchEntry.first().isEnabled(), name + ": home search CTA disabled after valid role and country");
+        await searchEntry.first().click();
+      } else {
+        await searchEntry.first().click();
+        const roleInput = page.locator('input[list="carvio-role-options"]');
+        await roleInput.waitFor({ state: "visible", timeout: 10000 });
+        await roleInput.fill("Supply Chain Manager");
+        await page.locator(".search-form-grid select").first().selectOption({ label: "Israel" });
+        const launch = page.locator(".search-launch-button");
+        assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
+        await launch.click();
+      }
       const searchCards = page.locator("a[href*='linkedin.com'], a[href*='indeed.com'], a[href*='google.com']");
       await searchCards.first().waitFor({ state: "attached", timeout: 10000 });
       const destinations = await searchCards.evaluateAll((links) => links.map((a) => a.href));
@@ -64,11 +72,12 @@ try {
       assert.ok(reloadResponse, name + ": no HTTP response on search return");
       assert.ok(reloadResponse.status() < 400, name + ": search return HTTP " + reloadResponse.status());
       await page.locator("body").waitFor({ state: "visible", timeout: 15000 });
+      await page.waitForTimeout(2500);
       const returnedBody = await page.locator("body").innerText();
       assert.ok(returnedBody.trim().length > 80, name + ": empty workspace after returning from search");
       assert.ok(!/application error: a client-side exception has occurred/i.test(returnedBody), name + ": client error after search return");
       assert.deepEqual(exceptions, [], name + ": browser exception after search return");
-      const returnEntry = page.locator(".first-job-decision-actions button").filter({ hasText: /search|לחיפוש/i });
+      const returnEntry = page.locator(".first-job-decision-actions button, .home-search-first-cta").filter({ hasText: /search|לחיפוש/i });
       const returnRole = page.locator('input[list="carvio-role-options"]');
       assert.ok(
         (await returnEntry.count() > 0 && await returnEntry.first().isVisible()) ||

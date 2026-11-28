@@ -8,7 +8,11 @@ import { validApplicationLinks } from "@/lib/backup-links";
 import { linkedOutreachContact } from "@/lib/contact-links";
 import { MessageTrustCard } from "@/components/message-trust-card";
 import { messageProvenance, messageInputsChanged, type MessageProvenance } from "@/lib/message-provenance";
+import { matchCvLines } from "@/lib/cv-grounding";
+import { savedCareerMessageFields, careerCvOptions } from "@/lib/career-message-context";
 import { interviewSuggestions, appendInterviewSuggestion, initialInterviewPreparation } from "@/lib/interview-preparation";
+import { buildCvJobFit } from "@/lib/cv-job-fit";
+import { buildInterviewQuickBrief, interviewBriefReadiness, interviewKinds, type InterviewKind } from "@/lib/interview-quick-brief";
 import { EvidenceLinksEditor } from "@/components/evidence-links-editor";
 import { relinkEvidence, evidenceForRequirements, restorableRequirementEvidence, firstApplicationEvidence } from "@/lib/evidence-links";
 import { messageFollowUpTarget, followUpDate, captureReviewAction, captureStageChange } from "@/lib/message-follow-up";
@@ -89,6 +93,10 @@ import {
   Zap,
   WandSparkles,
   Wrench,
+  User as UserIcon, MessageSquare as MessageSquareIcon, Star as StarIcon, Building2 as BuildingIcon,
+  Briefcase,
+  Camera,
+  MessageCircle,
 } from "lucide-react";
 import {AUTH_RETURN_KEY,parseAuthReturn} from "@/lib/auth-return";
 import { CloudAccount, WelcomeAccountAccess, type CloudAccountStatus, type CloudWorkspacePayload } from "@/components/cloud-account";
@@ -152,6 +160,11 @@ type ReadinessStatus = "complete" | "improve" | "missing";
 type ReadinessTarget = "job-url" | "job-description" | "requirements" | "evidence" | "contact" | "next-action";
 type ReadinessItem = { target: ReadinessTarget; status: ReadinessStatus; label: string; detail: string; action: string; group: "role" | "application" };
 type InterviewPreparation = {
+  quickBrief?: string;
+  quickKind?: InterviewKind;
+  quickLanguage?: Language;
+  quickBriefLanguage?: Language;
+  quickBriefAutoText?: string;
   companyResearch: string;
   starStories: string;
   interviewerQuestions: string;
@@ -306,6 +319,7 @@ type RecoveryEntry = {
 type UserProfile = {
   usageIntent?: UsageIntent;
   nonNegotiables?: string;
+  professionalSummary?: string;
   dismissedRecommendations?: { key: string; reason: string }[];
   name: string;
   avatarDataUrl: string;
@@ -487,6 +501,32 @@ const emptyContact: ContactDraft = {
   notes: "",
 };
 
+// Synthetic sample CV and profile, used only in the labelled demo workspace. Not a real person.
+// One identity per tool, shared by the Overview cards and the Tools list so the same tool never appears under two names.
+const HOME_TOOL_IDS = ["studio", "interview", "cv"] as const;
+const PICKER_TOOL_IDS = ["studio", "interview", "cv", "offer", "social"] as const;
+function careerToolMeta(language: string) {
+  const he = language === "he";
+  return {
+    studio: { Icon: MessagesSquare, title: he ? "כתיבת פנייה אישית" : "Write a personal message", detail: he ? "פנייה, מעקב או הודעת תודה" : "Outreach, follow-up or thank-you" },
+    interview: { Icon: Target, title: he ? "הכנה לראיון" : "Prepare for an interview", detail: he ? "שאלות ותרגול לפי המשרה" : "Role-specific questions and practice" },
+    cv: { Icon: FileCheck2, title: he ? "התאמת קורות חיים למשרה" : "Match your CV to a job", detail: he ? "שורות מתאימות, פערים וסדר מוצע" : "Matching lines, gaps and a suggested order" },
+    offer: { Icon: Scale, title: he ? "בדיקת הצעה" : "Review an offer", detail: he ? "תנאים, פערים ושאלות להחלטה" : "Terms, gaps, and decision questions" },
+    social: { Icon: Sparkles, title: he ? "כתיבת פוסט מקצועי" : "Write a professional post", detail: he ? "רעיון קצר לפרסום בשליטתכם" : "A concise draft you control" },
+  } as const;
+}
+
+const demoResume: ResumeFile = {
+  id: "demo-cv", name: "Sample CV (demo, fictional).txt", size: 900, type: "text/plain", addedAt: "2026-07-01", readState: "ready",
+  extractedText: [
+    "Led a design system used by six product teams, with shared components and accessibility guidelines.",
+    "Ran user research and usability testing for a checkout redesign across three markets.",
+    "Worked daily with product managers and engineers to ship a mobile onboarding flow.",
+    "Shipped end-to-end product work from discovery to launch for a subscription app.",
+  ].join("\n"),
+};
+const demoProfile = { name: "Dana Demo (sample)", targetRole: "Senior Product Designer", professionalSummary: "Sample profile: product designer focused on design systems and research-led product work." };
+
 const demoApplications: Partial<Application>[] = [
   {
     id: "demo-app-1",
@@ -510,6 +550,7 @@ const demoApplications: Partial<Application>[] = [
     eventType: "Second interview",
     eventDateTime: "2026-07-25T10:00",
     notes: "Interview with the product design lead.",
+    requirements: "Design systems experience at scale\nUser research and usability testing\nCollaboration with product managers and engineers\nPortfolio of shipped end-to-end product work",
   },
   {
     id: "demo-app-2",
@@ -1468,9 +1509,12 @@ function WorkspaceHome() {
 
   useEffect(()=>{
     if(!hydrated||!cloudAccountStatus.email||demoMode)return;
-    try{const pending=parseAuthReturn(localStorage.getItem(AUTH_RETURN_KEY));if(!pending)return;
-      if(applications.some(app=>app.id===pending.applicationId)){setLanguage(pending.language);setActiveView("applications");setWorkspaceApplicationId(pending.applicationId);setShowSmartCapture(false);setFirstSaveInviteId(null);localStorage.removeItem(AUTH_RETURN_KEY);}
-    }catch{/* Storage failure must not block an existing session. */}
+    const timer = window.setTimeout(() => {
+      try{const pending=parseAuthReturn(localStorage.getItem(AUTH_RETURN_KEY));if(!pending)return;
+        if(applications.some(app=>app.id===pending.applicationId)){setLanguage(pending.language);setActiveView("applications");setWorkspaceApplicationId(pending.applicationId);setShowSmartCapture(false);setFirstSaveInviteId(null);localStorage.removeItem(AUTH_RETURN_KEY);}
+      }catch{/* Storage failure must not block an existing session. */}
+    }, 0);
+    return () => window.clearTimeout(timer);
   },[hydrated,cloudAccountStatus.email,applications,demoMode]);
 
   const openCloudAccount = useCallback((entryPoint: "mobile_more" | "settings") => {
@@ -1510,7 +1554,7 @@ function WorkspaceHome() {
       setDemoMode(isDemo);
       setApplications(readStored<Partial<Application>[]>(APPLICATIONS_KEY, isDemo ? relativeDemoApplications() : []).map(normalizeApplication));
       setContacts(readStored<(Partial<Contact> & { companyRole?: string })[]>(CONTACTS_KEY, isDemo ? demoContacts.map((item) => ({ ...item, nextActionDue: "", eventDateTime: "", lastContactDate: "" })) : []).map(normalizeContact));
-      setResumes(readStored<ResumeFile[]>(RESUMES_KEY, []));
+      setResumes(readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []));
       try {
         setRewriteState(readCvDraft(workspaceStorage()));
         setRewriteReady(true);
@@ -1538,7 +1582,7 @@ function WorkspaceHome() {
       workspaceStorage().setItem(THEME_KEY, JSON.stringify("light"));
       workspaceStorage().setItem(THEME_EXPLICIT_KEY, JSON.stringify(false));
       setLanguage(handoff?.language || readStored<Language>(LANGUAGE_KEY, "en"));
-      const savedProfile = { ...emptyUserProfile, ...readStored<Partial<UserProfile>>(PROFILE_KEY, emptyUserProfile) };
+      const savedProfile = { ...emptyUserProfile, ...readStored<Partial<UserProfile>>(PROFILE_KEY, new URLSearchParams(window.location.search).get("demo") === "1" ? { ...emptyUserProfile, ...demoProfile } : emptyUserProfile) };
       setUserProfile({ ...savedProfile, usageIntent: normalizeUsageIntent(savedProfile.usageIntent) });
       const checkIn = readStored<{ date: string; mood: DailyMood }>(CHECKIN_KEY, { date: "", mood: "" });
       setDailyMood(checkIn.date === new Date().toISOString().slice(0, 10) ? checkIn.mood : "");
@@ -1703,6 +1747,14 @@ function WorkspaceHome() {
     () => applications.find((item) => item.id === messageContext?.applicationId) || null,
     [applications, messageContext?.applicationId],
   );
+  const messageCoreFields = [
+    { key: "recipientName", source: "recipient", label: language === "he" ? "שם הנמען" : "Recipient name", placeholder: "Dana" },
+    { key: "company", source: "company", label: language === "he" ? "חברה" : "Company", placeholder: language === "he" ? "שם החברה" : "Company name" },
+    { key: "role", source: "role", label: language === "he" ? "תפקיד היעד" : "Target role", placeholder: language === "he" ? "שם התפקיד" : "Role title" },
+    { key: "senderName", source: "sender", label: language === "he" ? "השם שלך" : "Your name", placeholder: language === "he" ? "השם שלך" : "Your name" },
+    { key: "value", source: "value", label: language === "he" ? "הערך המקצועי הרלוונטי ביותר" : "Your strongest relevant value", placeholder: language === "he" ? "לדוגמה: הובלת משאבי אנוש גלובלית" : "e.g. global HR leadership" },
+  ] as const;
+  const messageFieldIsPrefilled = (source: string) => Boolean(messageContext?.loadedFields.some(field => source === "value" ? field === "evidence" || field === "career summary" : field === source));
   const workspaceTool = workspaceApplication ? applicationContextTool(workspaceApplication) : null;
   const workspaceReadiness = workspaceApplication ? jobReadinessChecklist(workspaceApplication, language) : null;
   const workspaceApplyReadiness = workspaceApplication && workspaceApplication.status === "Considering" ? applyReadiness(workspaceApplication, language) : null;
@@ -1852,6 +1904,35 @@ function WorkspaceHome() {
   }
 
   function openCareerTool(tool: CareerTool) {
+    // 80/20: when exactly one active role is saved there is nothing to choose, so start from it (visible and editable).
+    // With several roles the user picks one; an existing selection or draft always wins and is never overwritten.
+    const eligibleApplications = applications.filter(item => !isClosedApplicationStatus(item.status));
+    const onlyApplication = eligibleApplications.length === 1 ? eligibleApplications[0] : null;
+    if (onlyApplication) {
+      if (tool === "studio" && !messageContext?.applicationId && !generatedMessage && !messageProfile.recipientName && !messageProfile.company) {
+        openOutreachForApplication(onlyApplication);
+        return;
+      }
+      if (tool === "interview" && !interviewPrepApplicationId) {
+        openInterviewPreparation(onlyApplication);
+      }
+      if (tool === "cv") {
+        if (!cvEvidenceApplicationId) setCvEvidenceApplicationId(onlyApplication.id);
+        if (!resumeText.trim() && !selectedResumeId) {
+          const linked = onlyApplication.linkedResumeId ? resumes.find(item => item.id === onlyApplication.linkedResumeId) : undefined;
+          const resumeToUse = linked || (resumes.length === 1 ? resumes[0] : undefined);
+          if (resumeToUse?.extractedText) selectResume(resumeToUse);
+        }
+      }
+    }
+    // A single saved CV version is the obvious input: load it (editable) instead of asking to upload or paste again.
+    if (tool === "cv" && !resumeText.trim() && !selectedResumeId && resumes.length === 1 && resumes[0].extractedText) selectResume(resumes[0]);
+    if (tool === "studio" && !messageContext && !generatedMessage) {
+      const saved = savedCareerMessageFields({ ...userProfile, targetRole: userProfile.targetRole || searchProfile.role });
+      const loadedFields = [!messageProfile.senderName && saved.senderName && "sender", !messageProfile.role && saved.role && "role", !messageProfile.value && saved.value && "career summary"].filter(Boolean) as string[];
+      setMessageProfile(current => ({ ...current, senderName: current.senderName || saved.senderName, role: current.role || saved.role, value: current.value || saved.value }));
+      if (loadedFields.length) setMessageContext({ applicationLabel: "", contactLabel: "", loadedFields });
+    }
     setExpandedTools((current) => ({
       ...current,
       studio: tool === "studio",
@@ -2649,7 +2730,10 @@ function WorkspaceHome() {
   function openInterviewPreparation(application: Application) {
     setWorkspaceApplicationId(null);
     setInterviewPrepApplicationId(application.id);
-    setInterviewPreparationDraft(initialInterviewPreparation(application, { ...emptyApplication.interviewPreparation, ...application.interviewPreparation }, language));
+    const initial = initialInterviewPreparation(application, { ...emptyApplication.interviewPreparation, ...application.interviewPreparation }, language);
+    // 80/20: build the brief from saved data right away. It is a draft to edit; an existing saved brief is never replaced.
+    const cvText = (application.linkedResumeId ? resumes.find(item => item.id === application.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
+    { if (initial.quickBrief) setInterviewPreparationDraft(initial); else { const autoBrief = buildInterviewQuickBrief(application, userProfile, initial.quickKind || "General", initial.quickLanguage || language, cvText); setInterviewPreparationDraft({ ...initial, quickKind: initial.quickKind || "General", quickLanguage: initial.quickLanguage || language, quickBriefLanguage: initial.quickLanguage || language, quickBrief: autoBrief, quickBriefAutoText: autoBrief }); } }
   }
 
   function addInterviewSuggestion(suggestion: ReturnType<typeof interviewSuggestions>[number]) {
@@ -3002,7 +3086,7 @@ function WorkspaceHome() {
       setResumeText(first.extractedText.slice(0, 30000));
     }
     const ready = additions.filter((item) => item.extractedText).length;
-    setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review ✨` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
+    setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
   }
 
   function selectResume(resume: ResumeFile) {
@@ -3174,7 +3258,7 @@ function WorkspaceHome() {
     }
   }
 
-  function openOutreachForApplication(application: Application, preserveDraft = false) {
+  function openOutreachForApplication(application: Application, preserveDraft = false, contactOverride?: Contact) {
     if (preserveDraft && messageContext?.applicationId) {
       applicationMessageDrafts.current.set(messageContext.applicationId, { profile: messageProfile, context: messageContext, body: generatedMessage, subject: messageSubjectDraft, provenance: draftProvenance, edited: draftManuallyEdited });
     }
@@ -3191,8 +3275,12 @@ function WorkspaceHome() {
       navigateToSection("message-studio");
       return;
     }
-    const linkedContact = linkedOutreachContact(application, contacts);
+    const linkedContact = contactOverride || linkedOutreachContact(application, contacts);
     const evidence = firstApplicationEvidence(application);
+    // With no linked evidence, offer the saved CV line that best matches the role's requirements (verbatim, editable) instead of the generic summary.
+    const cvForLine = (application.linkedResumeId ? resumes.find(item => item.id === application.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || "";
+    const cvRequirementLine = evidence ? "" : (matchCvLines((application.requirements?.trim() ? splitRequirementText(application.requirements) : extractJobRequirements(application.jobDescription || "")).slice(0, 8), cvForLine)[0]?.line || "");
+    const career = savedCareerMessageFields(userProfile, { role: application.role, evidence: evidence || cvRequirementLine });
     const recipientName = linkedContact?.name || application.contactName || "";
     const recipientEmail = linkedContact?.email || "";
     setWorkspaceApplicationId(null);
@@ -3205,16 +3293,14 @@ function WorkspaceHome() {
       recipientRole: linkedContact?.role || "",
       relationship: linkedContact?.relationship || "",
       company: application.company,
-      role: application.role,
-      senderName: userProfile.name,
-      value: evidence,
+      ...career,
     });
     setMessageContext({
       applicationLabel: `${application.role} · ${application.company}`,
       applicationId: application.id,
       contactId: linkedContact?.id,
       contactLabel: linkedContact?.name || application.contactName || "",
-      loadedFields: [recipientName && "recipient", recipientEmail && "email", application.company && "company", application.role && "role", userProfile.name && "sender", evidence && "evidence"].filter(Boolean) as string[],
+      loadedFields: [recipientName && "recipient", recipientEmail && "email", application.company && "company", career.role && "role", career.senderName && "sender", career.value && (evidence ? "evidence" : cvRequirementLine ? "CV line" : "career summary")].filter(Boolean) as string[],
     });
     setGeneratedMessage("");
     setMessageSubjectDraft("");
@@ -3235,7 +3321,8 @@ function WorkspaceHome() {
           : "Networking contact";
     const evidence = firstApplicationEvidence(linkedApplication);
     const company = contact.company || linkedApplication?.company || "";
-    const role = linkedApplication?.role || userProfile.targetRole || "";
+    const career = savedCareerMessageFields({ ...userProfile, targetRole: userProfile.targetRole || searchProfile.role }, { role: linkedApplication?.role, evidence });
+    const role = career.role;
     const intent: MessageProfile["intent"] = linkedApplication && isSubmittedApplicationStatus(linkedApplication.status)
       ? "Follow up after applying"
       : recipientType === "Referral"
@@ -3250,16 +3337,14 @@ function WorkspaceHome() {
       recipientRole: contact.role,
       relationship: contact.relationship,
       company,
-      role,
-      senderName: userProfile.name,
-      value: evidence,
+      ...career,
     });
     setMessageContext({
       applicationLabel: linkedApplication ? `${linkedApplication.role} · ${linkedApplication.company}` : "",
       applicationId: linkedApplication?.id,
       contactId: contact.id,
       contactLabel: `${contact.name}${contact.company ? ` · ${contact.company}` : ""}`,
-      loadedFields: [contact.name && "recipient", contact.email && "email", company && "company", role && "role", userProfile.name && "sender", evidence && "evidence"].filter(Boolean) as string[],
+      loadedFields: [contact.name && "recipient", contact.email && "email", company && "company", role && "role", career.senderName && "sender", career.value && (evidence ? "evidence" : "career summary")].filter(Boolean) as string[],
     });
     setGeneratedMessage("");
     setMessageSubjectDraft("");
@@ -3567,7 +3652,7 @@ function WorkspaceHome() {
       return;
     }
     setGeneratedPost(generateSocialPost(postProfile, language));
-    setNotice(language === "he" ? "טיוטת הפוסט מוכנה לעריכה ✨" : "Your post draft is ready to edit ✨");
+    setNotice(language === "he" ? "טיוטת הפוסט מוכנה לעריכה" : "Your post draft is ready to edit");
   }
 
   async function sharePost() {
@@ -3772,6 +3857,30 @@ function WorkspaceHome() {
     }}/>
   </section>:null;
 
+  function renderCareerToolsSection(where: "workspace" | "landing") {
+    return (
+      <section className="home-career-tools" id={where === "workspace" ? "home-career-tools" : "home-career-tools-landing"} aria-labelledby={`home-career-tools-title-${where}`}>
+        <div className="home-career-tools-heading">
+          <div>
+            <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
+            <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "הצעד הבא בקריירה שלך" : "Your next career move"}</h2>
+            <p>{language === "he" ? "כלים אישיים שמתחילים מהמידע שכבר שמרת." : "Personal career tools that start with the information you have saved."}</p>
+          </div>
+          
+        </div>
+        <div className="home-career-tools-grid">
+          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
+            <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
+              <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
+              <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
+              <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   if (showLanding) {
     return (
       <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
@@ -3792,6 +3901,7 @@ function WorkspaceHome() {
             <div className="landing-hero-image"><Image alt={language === "he" ? "איור של אדם שהופך חלקים מפוזרים למסלול ברור של צעדים בחיפוש העבודה" : "An illustration of a person turning scattered pieces into a clear job-search path"} fill priority sizes="(max-width: 760px) min(calc(100vw - 2rem), 336px), 448px" src="/carvio-landing-warm-accents-v8.png" /></div>
             <figcaption>{language === "he" ? "לראות את כל התהליך. לפעול לפי מה שחשוב עכשיו." : "See the whole search. Act on what matters next."}</figcaption>
           </figure>
+          <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
         </section>
         <section className="welcome-benefits">
           {[
@@ -3809,7 +3919,6 @@ function WorkspaceHome() {
     <main className={`carvio-shell min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
       <div className="carvio-language-bar carvio-workspace-language" dir="ltr">{languageSwitcher}</div>
       {!showSmartCapture&&firstSaveInvite}
-      <a href={`/find?lang=${language}`} className="carvio-public-search-shortcut mx-auto mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-700 bg-teal-700 px-5 py-2 text-sm font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-4 w-4" />{language === "he" ? "חיפוש המשרות החדש ✦" : "New job search ✦"}</a>
       <div className="calm-content mx-auto flex max-w-7xl flex-col gap-8">
         {demoMode && <aside className="demo-mode-banner" role="status"><strong>{language === "he" ? "מצב דמו · נתונים פיקטיביים בלבד" : "Demo mode · fictional data only"}</strong><p>{language === "he" ? "נתוני הדמו נשארים בסיור. סביבת העבודה האישית נשמרת במכשיר הזה, ואפשר להתחבר בה כדי לסנכרן." : "Demo changes stay in this session. Your personal workspace is saved on this device. Sign in there to sync across devices."}</p><button className="secondary-button" type="button" onClick={() => { window.localStorage.setItem(LANGUAGE_KEY, JSON.stringify(language)); window.location.assign("/?workspace=1"); }}>{language === "he" ? "פתיחת סביבת עבודה במכשיר הזה" : "Open workspace on this device"}</button></aside>}
         <nav aria-label={language === "he" ? "ניווט ראשי ב־Carvio" : "Carvio main navigation"} className="calm-desktop-nav">
@@ -3826,7 +3935,33 @@ function WorkspaceHome() {
         </nav>
 
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
-          <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
+          <section className="home-search-first" aria-labelledby="home-search-first-title">
+            <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "חיפוש העבודה שלכם, במקום אחד" : "Your job search, all in one place"}</h2><p>{language === "he" ? "חפשו משרות באתרי דרושים, התאימו קורות חיים והתכוננו לראיונות — בחינם." : "Search on job sites, tailor your CV and prepare for interviews — for free."}</p></div>
+            <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { switchView("search"); runJobSearch(); } }}>
+              <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /></label>
+              <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{localizedSearchFilter(country, language)}</option>)}</select></label>
+              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
+              <button className="home-search-first-cta" disabled={!(resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other")} type="submit"><Search aria-hidden="true" className="h-4 w-4" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</button>
+            </form>
+            {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
+          </section>
+          {(() => {
+            const he = language === "he";
+            const lastApplication = uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0];
+            const hasCvDraft = rewriteState.current.trim().length > 0;
+            if (!lastApplication && !hasCvDraft) return null;
+            return (
+              <section className="home-continue" aria-labelledby="home-continue-title">
+                <h2 id="home-continue-title">{he ? "ממשיכים מאיפה שעצרתם" : "Continue where you left off"}</h2>
+                <div className="home-continue-items">
+                  {lastApplication && <button className="home-continue-item" type="button" onClick={() => { setWorkspaceApplicationId(lastApplication.id); switchView("applications"); }}><span><strong>{lastApplication.role}</strong><small>{lastApplication.company}{lastApplication.location ? ` · ${lastApplication.location}` : ""}</small></span><em>{he ? "פתיחה במעקב" : "Open in tracker"}</em></button>}
+                  {hasCvDraft && <button className="home-continue-item" type="button" onClick={() => { switchView("tools"); openCareerTool("cv"); }}><span><strong>{he ? "טיוטת התאמת קורות חיים" : "CV match draft"}</strong><small>{he ? "נשמרה במכשיר הזה" : "Saved on this device"}</small></span><em>{he ? "המשך עריכה" : "Keep editing"}</em></button>}
+                </div>
+              </section>
+            );
+          })()}
+          {renderCareerToolsSection("workspace")}
+          {(applications.length > 0 || contacts.length > 0) && <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
             <div className="relative flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="mb-2 flex items-center gap-2 text-xs font-extrabold tracking-wide text-teal-700"><Sparkles className="h-4 w-4" />{language === "he" ? "ההזדמנויות הבאות שלכם" : "YOUR NEXT OPPORTUNITIES"}</p>
@@ -3835,7 +3970,7 @@ function WorkspaceHome() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => setShowSmartCapture(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
-              <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
+              <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
               </div>
             </div>
             {applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).length > 0 && (
@@ -3864,31 +3999,19 @@ function WorkspaceHome() {
                 </div>
                 <p className="relative mt-3 text-xs leading-5 text-slate-600">{language === "he" ? "אלו קישורים לחיפושים מותאמים, לא משרות שנאספו או אומתו על ידי CARVIO. בדקו את המיקום והמסננים באתר המקור." : "These are personalized search links, not listings collected or verified by CARVIO. Check location and filters at the source."}</p>
               </>
-            ) : (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm text-slate-700">{language === "he" ? "כדי להציג חיפוש רלוונטי, הגדירו תפקיד ומיקום ועדכנו מסננים ישנים במידת הצורך." : "Set a role and location, and review outdated filters, to see a relevant search."}</p>
-                <a href={`/find?lang=${language}`} className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold !text-white transition hover:bg-teal-800">{language === "he" ? "מציאת משרות" : "Find jobs"}</a>
-              </div>
-            )}
-          </section>
+            ) : null}
+          </section>}
 
           {applications.length === 0 && contacts.length === 0 && <section className="first-job-decision" aria-labelledby="first-job-decision-title">
             <div className="first-job-decision-copy">
-              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "הניצחון הראשון שלכם" : "Your first win"}</p>
-              <h1 id="first-job-decision-title">{language === "he" ? "יש משרה שאתם שוקלים כרגע?" : "Considering a job right now?"}</h1>
+              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "שמירת משרה" : "Save a job"}</p>
+              <h1 id="first-job-decision-title">{language === "he" ? "מצאתם משרה מעניינת?" : "Found an interesting job?"}</h1>
               <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
-              <ol>
-                <li><span>1</span>{language === "he" ? "מוסיפים משרה אמיתית" : "Add a real opportunity"}</li>
-                <li><span>2</span>{language === "he" ? "בוחרים פעולה אחת" : "Choose one next action"}</li>
-                <li><span>3</span>{language === "he" ? "קובעים מועד לחזרה" : "Schedule when to return"}</li>
-              </ol>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
-                <button onClick={() => switchView("search")} type="button">{language === "he" ? "אין לי משרה עדיין — לחיפוש" : "I do not have one yet — search"}</button>
               </div>
               <small><ShieldCheck className="h-4 w-4" />{language === "he" ? "נשמר בסביבת העבודה שלכם. לא נמציא התאמה או ניסיון." : "Saved in your workspace. We never invent fit or experience."}</small>
             </div>
-            <figure aria-hidden="true"><Image alt="" fill priority sizes="(max-width: 700px) calc(100vw - 3rem), 360px" src="/carvio-next-action-recovery-v1.jpg" /></figure>
           </section>}
           {applications.length > 0 && <section aria-label={language === "he" ? "המשך מהנקודה שבה עצרתם" : "Pick up where you left off"} className="mb-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4 sm:p-5">
             <p className="text-xs font-semibold text-emerald-300">{language === "he" ? "ברוכים השבים · ממשיכים מכאן" : "Welcome back · pick up here"}</p>
@@ -4254,42 +4377,40 @@ function WorkspaceHome() {
         <section className={`calm-view panel tools-hub ${activeView !== "tools" ? "calm-view-hidden" : ""}`} id="career-tools">
           <div className="tools-hub-heading"><div><p className="eyebrow"><Wrench className="h-4 w-4" />{language === "he" ? "כלי קריירה" : "Career tools"}</p><h2>{language === "he" ? "מה תרצו לעשות עכשיו?" : "What do you want to do now?"}</h2><p>{language === "he" ? "בחרו משימה אחת. רק הכלי הנחוץ ייפתח." : "Choose one task. Only the tool you need will open."}</p></div></div>
           <div className="tools-picker" role="list">
-            <button onClick={() => openCareerTool("studio")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-pink"><MessagesSquare className="h-5 w-5" /></span><span><strong>{language === "he" ? "כתיבת הודעה" : "Write a message"}</strong><small>{language === "he" ? "פנייה, מעקב או הודעת תודה" : "Outreach, follow-up, or thank-you"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("cv")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-green"><FileCheck2 className="h-5 w-5" /></span><span><strong>{language === "he" ? "בדיקת קורות חיים" : "Review my CV"}</strong><small>{language === "he" ? "שמירת גרסה ובדיקת מבנה" : "Save a version and review its structure"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("interview")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-amber"><Target className="h-5 w-5" /></span><span><strong>{language === "he" ? "הכנה לראיון" : "Prepare for an interview"}</strong><small>{language === "he" ? "סיפורים, ראיות ושאלות" : "Stories, evidence, and questions"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("offer")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-blue"><Scale className="h-5 w-5" /></span><span><strong>{language === "he" ? "בדיקת הצעה" : "Review an offer"}</strong><small>{language === "he" ? "תנאים, פערים ושאלות להחלטה" : "Terms, gaps, and decision questions"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("social")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-orange"><Sparkles className="h-5 w-5" /></span><span><strong>{language === "he" ? "כתיבת פוסט מקצועי" : "Write a professional post"}</strong><small>{language === "he" ? "רעיון קצר לפרסום בשליטתכם" : "A concise draft you control"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
+            {PICKER_TOOL_IDS.map(id => { const meta = careerToolMeta(language)[id]; return <button key={id} onClick={() => openCareerTool(id)} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-pink"><meta.Icon className="h-5 w-5" /></span><span><strong>{meta.title}</strong><small>{meta.detail}</small></span></button>; })}
           </div>
         </section>
 
-        <section className={`calm-view message-studio-panel ${activeView !== "tools" || !expandedTools.studio ? "calm-view-hidden" : ""}`} id="message-studio">
-          <div className="section-heading tool-card-heading relative">
-            <div className="tool-card-copy">
-              <p className="eyebrow flex items-center gap-2 text-teal-700"><MessagesSquare className="h-4 w-4" /> {copy.studio}</p>
-              <h2 className="section-title">{language === "he" ? "כתבו פנייה ממוקדת המבוססת על ההקשר שלכם" : "Write focused outreach from your real context"}</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{language === "he" ? "בחרו למי פונים, את הטון ואת המטרה. Carvio משתמש בתבנית מקומית ושקופה שאפשר לערוך לפני שליחה; אין כאן מודל AI חי." : "Choose the recipient, tone, and goal. Carvio uses a transparent local template you can edit before sending; no live AI model is involved."}</p>
-              {messageContext && <div className="message-application-context"><CheckCircle2 className="h-4 w-4" /><span><strong>{language === "he" ? "הקשר נטען אוטומטית" : "Context loaded automatically"}</strong><small>{[messageContext.applicationLabel && `${language === "he" ? "מועמדות" : "Application"}: ${messageContext.applicationLabel}`, messageContext.contactLabel && `${language === "he" ? "איש קשר" : "Contact"}: ${messageContext.contactLabel}`].filter(Boolean).join(" · ")}</small><small>{language === "he" ? `${messageContext.loadedFields.length} פרטים מולאו וניתנים לעריכה` : `${messageContext.loadedFields.length} editable details were filled`}</small></span><button onClick={(event) => { event.stopPropagation(); clearMessageContext(); }} type="button">{language === "he" ? "ניקוי ההקשר" : "Clear context"}</button></div>}
-            </div>
-            <figure className="tool-card-illustration tool-card-illustration-message"><Image alt={language === "he" ? "איור של ניסוח הודעה מקצועית וממוקדת בסביבת עבודה רגועה" : "Illustration of drafting thoughtful professional outreach in a calm workspace"} fill sizes="(max-width: 767px) 92px, 176px" src="/carvio-support-tools-v1.jpg" /><span aria-hidden="true"><MessagesSquare className="h-4 w-4" /></span></figure>
-            <div className="tool-card-actions"><button aria-expanded={expandedTools.studio} className="secondary-button" onClick={() => setExpandedTools((current) => ({ ...current, studio: !current.studio, social: false, cv: false, interview: false, offer: false }))} type="button">{language === "he" ? (expandedTools.studio ? "סגירת הסטודיו" : "פתיחת הסטודיו") : (expandedTools.studio ? "Close studio" : "Open studio")}<ChevronDown className={`h-4 w-4 transition ${expandedTools.studio ? "rotate-180" : ""}`} /></button></div>
-          </div>
+        <section className={`calm-view message-studio-panel message-premium ${activeView !== "tools" || !expandedTools.studio ? "calm-view-hidden" : ""}`} id="message-studio">
+          <header className="message-premium-header">
+            <div className="message-premium-icon"><MessagesSquare className="h-5 w-5" /></div>
+            <div><p className="message-premium-kicker">CARVIO · {copy.studio}</p><h2>{language === "he" ? "פנייה מקצועית, בהתאמה אישית" : "Personalized professional outreach"}</h2><p>{language === "he" ? "בוחרים משרה, משלימים רק את החסר ומקבלים טיוטה מוכנה לעריכה." : "Choose an opportunity, fill only what is missing, and get an editable draft."}</p></div>
+            <button aria-label={language === "he" ? (expandedTools.studio ? "סגירת הסטודיו" : "פתיחת הסטודיו") : (expandedTools.studio ? "Close studio" : "Open studio")} aria-expanded={expandedTools.studio} className="secondary-button" onClick={() => setExpandedTools(current => ({ ...current, studio: !current.studio, social: false, cv: false, interview: false, offer: false }))} type="button">{language === "he" ? (expandedTools.studio ? "סגירה" : "פתיחה") : (expandedTools.studio ? "Close" : "Open")}<ChevronDown className="h-4 w-4" /></button>
+          </header>
           {expandedTools.studio && (
-          <div className="message-studio-workspace relative mt-6 grid gap-6">
-            {messageContext && <div className="message-context-control"><span>{language === "he" ? "הפרטים הגיעו ממועמדות או מאיש קשר ונשארים בשליטתכם." : "These details came from an application or contact and remain under your control."}</span><button className="secondary-button" onClick={clearMessageContext} type="button">{language === "he" ? "התחלת הודעה ריקה" : "Start a blank message"}</button></div>}
-            <Field label={language === "he" ? "קישור הטיוטה למשרה (בחירה מפורשת)" : "Link draft to an application (explicit choice)"}><select className="form-control" value={messageContext?.applicationId || ""} onChange={(event) => { const selected = applications.find(item => item.id === event.target.value); setMessageContext(current => ({ applicationLabel: selected ? `${selected.role} · ${selected.company}` : "", contactLabel: current?.contactLabel || "", contactId: current?.contactId, applicationId: selected?.id, loadedFields: current?.loadedFields || [] })); if (selected) updateMessageProfile({ company: selected.company, role: selected.role }); }}><option value="">{language === "he" ? "ללא קישור" : "No linked application"}</option>{applications.filter(item => !messageProfile.company || item.company.trim().toLowerCase() === messageProfile.company.trim().toLowerCase()).map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>
-            <div className="space-y-5">
-              <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "1. למי פונים?" : "1. Who are you contacting?"}</legend><div aria-label={language === "he" ? "סוג הנמען" : "Recipient type"} className="message-choice-grid mt-3 grid grid-cols-2 gap-2" role="radiogroup">{([{"label":"Recruiter","emoji":"🧲"},{"label":"Hiring manager","emoji":"🎯"},{"label":"Referral","emoji":"🤝"},{"label":"Networking contact","emoji":"☕"}] as { label: MessageProfile["recipientType"]; emoji: string }[]).map((item) => <button aria-checked={messageProfile.recipientType === item.label} className={`choice-card ${messageProfile.recipientType === item.label ? "choice-card-active" : ""}`} key={item.label} onClick={() => updateMessageProfile({ recipientType: item.label })} role="radio" type="button"><span className="text-2xl" aria-hidden="true">{item.emoji}</span><span>{language === "he" ? ({ Recruiter: "מגייס או מגייסת", "Hiring manager": "מנהל או מנהלת מגייסת", Referral: "בקשת הפניה", "Networking contact": "איש קשר מקצועי" } as Record<MessageProfile["recipientType"], string>)[item.label] : item.label}</span></button>)}</div></fieldset>
-              <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "2. מה מטרת הפנייה?" : "2. What do you want?"}</legend><div aria-label={language === "he" ? "מטרת הפנייה" : "Message goal"} className="message-pill-group mt-3 flex flex-wrap gap-2" role="radiogroup">{(["Introduce myself", "Ask for a referral", "Follow up after applying", "Request a conversation", "Thank them"] as MessageProfile["intent"][]).map((intent) => <button aria-checked={messageProfile.intent === intent} className={`message-pill ${messageProfile.intent === intent ? "message-pill-active" : ""}`} key={intent} onClick={() => updateMessageProfile({ intent })} role="radio" type="button">{language === "he" ? ({ "Introduce myself": "להציג את עצמי", "Ask for a referral": "לבקש הפניה", "Follow up after applying": "פעולת המשך לאחר הגשה", "Request a conversation": "לבקש שיחה", "Thank them": "להודות" } as Record<MessageProfile["intent"], string>)[intent] : intent}</button>)}</div></fieldset>
-              <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "3. בחירת הטון" : "3. Choose your tone"}</legend><div aria-label={language === "he" ? "טון ההודעה" : "Message tone"} className="message-pill-group mt-3 flex flex-wrap gap-2" role="radiogroup">{(["Warm & professional", "Direct & confident", "Friendly & concise", "Senior & strategic"] as MessageProfile["tone"][]).map((tone) => <button aria-checked={messageProfile.tone === tone} className={`message-pill ${messageProfile.tone === tone ? "message-pill-active" : ""}`} key={tone} onClick={() => updateMessageProfile({ tone })} role="radio" type="button">{language === "he" ? ({ "Warm & professional": "חם ומקצועי", "Direct & confident": "ישיר ובטוח", "Friendly & concise": "ידידותי ותמציתי", "Senior & strategic": "בכיר ואסטרטגי" } as Record<MessageProfile["tone"], string>)[tone] : tone}</button>)}</div></fieldset>
-              <div className="grid gap-4 sm:grid-cols-2"><Field label={language === "he" ? "שם הנמען" : "Recipient name"}><input className="form-control" onChange={(event) => updateMessageProfile({ recipientName: event.target.value })} placeholder="Dana" value={messageProfile.recipientName} /></Field><Field label={language === "he" ? "כתובת המייל של הנמען" : "Recipient email"}><input className="form-control" dir="ltr" onChange={(event) => updateMessageProfile({ recipientEmail: event.target.value })} placeholder="dana@company.com" type="email" value={messageProfile.recipientEmail} /></Field><Field label={language === "he" ? "חברה" : "Company"}><input className="form-control" onChange={(event) => updateMessageProfile({ company: event.target.value })} placeholder={language === "he" ? "שם החברה" : "Company name"} value={messageProfile.company} /></Field><Field label={language === "he" ? "תפקיד היעד" : "Target role"}><input className="form-control" onChange={(event) => updateMessageProfile({ role: event.target.value })} placeholder={language === "he" ? "שם התפקיד" : "Role title"} value={messageProfile.role} /></Field><Field label={language === "he" ? "השם שלך" : "Your name"}><input className="form-control" onChange={(event) => updateMessageProfile({ senderName: event.target.value })} placeholder={language === "he" ? "השם שלך" : "Your name"} value={messageProfile.senderName} /></Field><Field label={language === "he" ? "הערך המקצועי הרלוונטי ביותר" : "Your strongest relevant value"}><input className="form-control" onChange={(event) => updateMessageProfile({ value: event.target.value })} placeholder={language === "he" ? "לדוגמה: הובלת משאבי אנוש גלובלית" : "e.g. global HR leadership"} value={messageProfile.value} /></Field></div>
-              <div className="grid gap-4 sm:grid-cols-2"><Field label={language === "he" ? "תפקיד איש הקשר — מ־Networking" : "Contact role — from Networking"}><input className="form-control" value={messageProfile.recipientRole || ""} onChange={event => updateMessageProfile({ recipientRole: event.target.value })} /></Field><Field label={language === "he" ? "הקשר עם האדם — מ־Networking" : "Relationship — from Networking"}><input className="form-control" value={messageProfile.relationship || ""} onChange={event => updateMessageProfile({ relationship: event.target.value })} /></Field></div>
+          <div className="message-studio-workspace message-premium-workspace">
+            <div className="message-premium-input">
+              <div className="message-step-heading"><span>01</span><div><h3>{language === "he" ? "המשרה וההקשר" : "Opportunity and context"}</h3><p>{language === "he" ? "פרטים מהחיפוש, הפרופיל והמשרות השמורות." : "Details from your search, profile and saved jobs."}</p></div></div>
+              <Field label={language === "he" ? "קישור הטיוטה למשרה (בחירה מפורשת)" : "Link draft to an application (explicit choice)"}><select className="form-control" value={messageContext?.applicationId || ""} onChange={(event) => { const selected = applications.find(item => item.id === event.target.value); if (!selected) { setMessageContext(current => current ? { ...current, applicationId: undefined, applicationLabel: "" } : null); return; } if (!messageContext?.applicationId && (generatedMessage || messageProfile.context.trim() || (!messageContext?.contactId && messageProfile.recipientName.trim())) && !window.confirm(language === "he" ? "לעבור למשרה שנבחרה ולהחליף את הטיוטה הנוכחית?" : "Switch to this role and replace the current draft?")) return; const existingContact = contacts.find(item => item.id === messageContext?.contactId && item.company.trim().toLowerCase() === selected.company.trim().toLowerCase()); openOutreachForApplication(selected, true, existingContact); }}><option value="">{language === "he" ? "ללא קישור" : "No linked application"}</option>{applications.filter(item => !isClosedApplicationStatus(item.status) || item.id === messageContext?.applicationId).map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>
+              {messageContext && <div className="message-premium-context"><div className="message-context-badge"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "פרטים נטענו מהמידע השמור" : "Saved details loaded"}</div><strong>{[messageProfile.role, messageProfile.company].filter(Boolean).join(" · ") || (language === "he" ? "פרופיל הקריירה שלך" : "Your career profile")}</strong>{messageProfile.recipientName && <span>{language === "he" ? "איש קשר:" : "Contact:"} {messageProfile.recipientName}</span>}<div><small>{language === "he" ? `${messageContext.loadedFields.length} פרטים מולאו אוטומטית` : `${messageContext.loadedFields.length} details prefilled`}</small><button className="message-text-button" onClick={clearMessageContext} type="button">{language === "he" ? "התחלת הודעה ריקה" : "Start a blank message"}</button></div></div>}
+              <div className="message-step-heading"><span>02</span><div><h3>{language === "he" ? "מטרת הפנייה" : "Message intent"}</h3><p>{language === "he" ? "בחרו את הנמען ואת הפעולה הרצויה." : "Choose the recipient and your goal."}</p></div></div>
+              <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "1. למי פונים?" : "1. Who are you contacting?"}</legend><div aria-label={language === "he" ? "סוג הנמען" : "Recipient type"} className="message-choice-grid message-compact-options" role="radiogroup">{([{"label":"Recruiter","emoji":"🧲"},{"label":"Hiring manager","emoji":"🎯"},{"label":"Referral","emoji":"🤝"},{"label":"Networking contact","emoji":"☕"}] as { label: MessageProfile["recipientType"]; emoji: string }[]).map((item) => <button aria-checked={messageProfile.recipientType === item.label} className={`choice-card ${messageProfile.recipientType === item.label ? "choice-card-active" : ""}`} key={item.label} onClick={() => updateMessageProfile({ recipientType: item.label })} role="radio" type="button"><span>{language === "he" ? ({ Recruiter: "מגייס או מגייסת", "Hiring manager": "מנהל או מנהלת מגייסת", Referral: "בקשת הפניה", "Networking contact": "איש קשר מקצועי" } as Record<MessageProfile["recipientType"], string>)[item.label] : item.label}</span></button>)}</div></fieldset>
+              <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "2. מה מטרת הפנייה?" : "2. What do you want?"}</legend><div aria-label={language === "he" ? "מטרת הפנייה" : "Message goal"} className="message-pill-group message-compact-options" role="radiogroup">{(["Introduce myself", "Ask for a referral", "Follow up after applying", "Request a conversation", "Thank them"] as MessageProfile["intent"][]).map((intent) => <button aria-checked={messageProfile.intent === intent} className={`message-pill ${messageProfile.intent === intent ? "message-pill-active" : ""}`} key={intent} onClick={() => updateMessageProfile({ intent })} role="radio" type="button">{language === "he" ? ({ "Introduce myself": "להציג את עצמי", "Ask for a referral": "לבקש הפניה", "Follow up after applying": "פעולת המשך לאחר הגשה", "Request a conversation": "לבקש שיחה", "Thank them": "להודות" } as Record<MessageProfile["intent"], string>)[intent] : intent}</button>)}</div></fieldset>
+              {messageCoreFields.some(field => !messageFieldIsPrefilled(field.source)) && <div className="message-missing-fields"><h4>{language === "he" ? "השלימו רק את הפרטים החסרים" : "Complete only missing details"}</h4><div className="grid gap-3 sm:grid-cols-2">{messageCoreFields.filter(field => !messageFieldIsPrefilled(field.source)).map(field => <Field key={field.key} label={field.label}><input className="form-control" dir="auto" value={messageProfile[field.key]} placeholder={field.placeholder} onChange={event => updateMessageProfile({ [field.key]: event.target.value })} /></Field>)}</div></div>}
+              {careerCvOptions(resumes.find(item => item.id === selectedResumeId)?.extractedText || resumes[0]?.extractedText || "").length > 0 && <Field label={language === "he" ? "בחירת משפט מקורות החיים (רשות)" : "Choose a line from your saved CV (optional)"}><select className="form-control" value="" onChange={event => { if (event.target.value) updateMessageProfile({ value: event.target.value }); }}><option value="">{language === "he" ? "בחרו דוגמה אמיתית, רק אם רלוונטית" : "Choose a real example only if relevant"}</option>{careerCvOptions(resumes.find(item => item.id === selectedResumeId)?.extractedText || resumes[0]?.extractedText || "").map(line => <option key={line} value={line}>{line}</option>)}</select></Field>}
               <Field label={language === "he" ? "סיבה אישית לשיחה או שאלה ספציפית" : "Personal reason or specific question"}><textarea id="message-personal-anchor" className="form-control min-h-20 resize-y" onChange={(event) => updateMessageProfile({ context: event.target.value })} placeholder={language === "he" ? "קשר משותף, שיחה קודמת או סיבה ממוקדת לפנייה…" : "A shared connection, recent conversation, or specific reason for reaching out…"} value={messageProfile.context} /></Field>
-              <button className="primary-button message-generate-button w-full sm:w-auto" onClick={createOutreachDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת הפנייה" : "Create my message"}</button>
+              <details className="message-premium-disclosure"><summary>{language === "he" ? "עריכת הפרטים השמורים והעדפות נוספות" : "Edit saved details and preferences"}</summary>
+                <div className="grid gap-3 sm:grid-cols-2">{messageCoreFields.filter(field => messageFieldIsPrefilled(field.source)).map(field => <Field key={field.key} label={field.label}><input className="form-control" dir="auto" value={messageProfile[field.key]} placeholder={field.placeholder} onChange={event => updateMessageProfile({ [field.key]: event.target.value })} /></Field>)}<Field label={language === "he" ? "כתובת המייל של הנמען" : "Recipient email"}><input className="form-control" dir="ltr" onChange={(event) => updateMessageProfile({ recipientEmail: event.target.value })} placeholder="dana@company.com" type="email" value={messageProfile.recipientEmail} /></Field><Field label={language === "he" ? "תפקיד איש הקשר — מ־Networking" : "Contact role — from Networking"}><input className="form-control" value={messageProfile.recipientRole || ""} onChange={event => updateMessageProfile({ recipientRole: event.target.value })} /></Field><Field label={language === "he" ? "הקשר עם האדם — מ־Networking" : "Relationship — from Networking"}><input className="form-control" value={messageProfile.relationship || ""} onChange={event => updateMessageProfile({ relationship: event.target.value })} /></Field></div>
+                <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "בחירת הטון" : "Choose your tone"}</legend><div aria-label={language === "he" ? "טון ההודעה" : "Message tone"} className="message-pill-group mt-3 flex flex-wrap gap-2" role="radiogroup">{(["Warm & professional", "Direct & confident", "Friendly & concise", "Senior & strategic"] as MessageProfile["tone"][]).map((tone) => <button aria-checked={messageProfile.tone === tone} className={`message-pill ${messageProfile.tone === tone ? "message-pill-active" : ""}`} key={tone} onClick={() => updateMessageProfile({ tone })} role="radio" type="button">{language === "he" ? ({ "Warm & professional": "חם ומקצועי", "Direct & confident": "ישיר ובטוח", "Friendly & concise": "ידידותי ותמציתי", "Senior & strategic": "בכיר ואסטרטגי" } as Record<MessageProfile["tone"], string>)[tone] : tone}</button>)}</div></fieldset>
+              </details>
+              {(() => { const he = language === "he"; const anchor = hasPersonalAnchor(messageProfile); const empty = [!messageProfile.recipientName.trim() && (he ? "שם הנמען" : "recipient name"), !messageProfile.company.trim() && (he ? "חברה" : "company")].filter(Boolean) as string[]; return <p className="flow-next-step" data-state={anchor ? "ready" : "needed"} role="status"><strong>{anchor ? (he ? "מוכן ליצירה." : "Ready to create.") : (he ? "נדרש עכשיו:" : "Needed now:")}</strong> {anchor ? (empty.length ? (he ? `אפשר ליצור עכשיו. להוספת ${empty.join(" ו")} הפנייה תהיה אישית יותר.` : `You can create it now. Adding ${empty.join(" and ")} makes it more personal.`) : (he ? "לחצו על יצירה, ואז ערכו כל מילה." : "Press Create, then edit any word.")) : (he ? "דוגמה אמיתית מקורות החיים או סיבה אישית אחת." : "One real example from your CV or one personal reason.")}</p>; })()}
+              <button className="primary-button message-generate-button w-full" onClick={createOutreachDraft} type="button"><WandSparkles className="h-4 w-4" />{language === "he" ? "יצירת הפנייה" : "Create my message"}</button>
+              <p className="message-template-caption">{language === "he" ? "טיוטה מקומית, על בסיס המידע שלכם. תוכלו לערוך כל מילה." : "Local template based on your information. Every word is editable."}</p>
             </div>
             <div className="message-preview message-draft-panel">
               <div className="message-draft-heading"><div className="flex items-center gap-3"><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700"><MessagesSquare className="h-5 w-5" /></div><div><h3 className="font-semibold">{language === "he" ? "טיוטת הפנייה שלך" : "Your outreach draft"}</h3><p className="text-xs text-slate-500">{language === "he" ? "הנושא וגוף ההודעה ניתנים לעריכה מלאה" : "Subject and message are fully editable"}</p></div></div>{generatedMessage && <span aria-live="polite" className="message-draft-count">{generatedMessage.trim() ? generatedMessage.trim().split(/\s+/).length : 0} {language === "he" ? "מילים" : "words"} · {generatedMessage.length} {language === "he" ? "תווים" : "characters"}</span>}</div>
               {generatedMessage ? <>
-                <MessageTrustCard snapshot={draftProvenance} changed={Boolean(draftProvenance && messageInputsChanged(draftProvenance, messageProfile, language))} edited={draftManuallyEdited} language={language} />
+                <details className="message-premium-disclosure message-provenance-disclosure"><summary>{language === "he" ? "על מה מבוססת הטיוטה?" : "What is this draft based on?"}</summary><MessageTrustCard snapshot={draftProvenance} changed={Boolean(draftProvenance && messageInputsChanged(draftProvenance, messageProfile, language))} edited={draftManuallyEdited} language={language} /></details>
                 <label className="message-subject-field"><span>{language === "he" ? "נושא" : "Subject"}</span><input className="form-control" dir={language === "he" ? "rtl" : "ltr"} onChange={(event) => { setMessageSubjectDraft(event.target.value); setDraftManuallyEdited(true); }} value={messageSubjectDraft} /></label>
                 <textarea aria-label={language === "he" ? "טיוטת פנייה ניתנת לעריכה" : "Editable outreach message"} className="form-control message-draft-editor" dir={language === "he" ? "rtl" : "ltr"} onChange={(event) => { setGeneratedMessage(event.target.value); setDraftManuallyEdited(true); recordActionEvent("message_draft_edited", messageContext?.applicationId || messageContext?.contactId || "draft"); }} ref={messageDraftRef} value={generatedMessage} />
                 <div className="message-draft-actions">
@@ -4309,8 +4430,8 @@ function WorkspaceHome() {
                   <div>{messageApplication.interviewPreparation.thankYouSentAt ? <CheckCircle2 className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}<span><strong>{messageApplication.interviewPreparation.thankYouSentAt ? (language === "he" ? "הודעת התודה סומנה כנשלחה" : "Thank-you marked as sent") : (language === "he" ? "שלחתם את ההודעה בשירות הדוא״ל?" : "Sent the message from your email service?")}</strong><small>{messageApplication.interviewPreparation.thankYouSentAt ? `${language === "he" ? "תועד בתאריך" : "Recorded"} ${formatDate(language, messageApplication.interviewPreparation.thankYouSentAt, true)} · ${language === "he" ? "מעקב" : "Follow-up"} ${formatDate(language, messageApplication.interviewPreparation.thankYouFollowUpDue)}` : (language === "he" ? "Carvio לא מניח שההודעה נשלחה עד שתאשרו זאת." : "Carvio will not assume delivery until you confirm it.")}</small></span></div>
                   {!messageApplication.interviewPreparation.thankYouSentAt && <button className="secondary-button" onClick={markThankYouSent} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "סימון כנשלחה ותכנון מעקב" : "Mark sent & plan follow-up"}</button>}
                 </div>}
-                <p className="message-email-help">{language === "he" ? "Carvio אינו שולח הודעות ואינו יודע אם הן נשלחו. Gmail ו־Outlook בדפדפן יכולים לעקוף תקלה או מגבלת אחסון באפליקציית Apple Mail או iCloud; תמיד בדקו ואשרו את השליחה בשירות שבחרתם." : "Carvio does not send email or claim delivery. Browser Gmail and Outlook can bypass an Apple Mail or iCloud draft/quota problem; always review and send in the service you choose."}</p>
-              </> : <div className="message-draft-empty"><WandSparkles className="h-9 w-9" /><p>{language === "he" ? "הפנייה המלוטשת תופיע כאן" : "Your polished message will appear here"}</p><span>{language === "he" ? "השלימו את הפרטים החשובים ובחרו נמען, מטרה וטון. הטיוטה תיווצר רק בלחיצה ולא תשתנה בזמן עריכה." : "Complete the essentials and choose a recipient, goal, and tone. The draft is generated only when requested and will not change while you edit."}</span></div>}
+                <p className="message-email-help">{language === "he" ? "הטיוטה לא נשלחה. בדקו את הנוסח ושלחו באמצעות שירות הדוא״ל שבחרתם." : "The draft has not been sent. Review it and send through your chosen email service."}</p>
+              </> : <div className="message-draft-empty"><WandSparkles className="h-9 w-9" /><p>{language === "he" ? "הפנייה המלוטשת תופיע כאן" : "Your polished message will appear here"}</p><span>{language === "he" ? "בחרו נמען ומטרה, ואז צרו טיוטה. תוכלו לערוך אותה כאן." : "Choose a recipient and goal, then create an editable draft here."}</span></div>}
             </div>
           </div>
           )}
@@ -4331,7 +4452,7 @@ function WorkspaceHome() {
               <div className="space-y-5">
                 <fieldset>
                   <legend className="text-sm font-semibold text-slate-200">{language === "he" ? "1. איפה מפרסמים?" : "1. Where are you posting?"}</legend>
-                  <div className="mt-3 grid grid-cols-3 gap-2">{([["LinkedIn", "💼"], ["Instagram", "📸"], ["Facebook", "💬"]] as [SocialPlatform, string][]).map(([platform, emoji]) => <button aria-pressed={postProfile.platform === platform} className={`social-platform-card ${postProfile.platform === platform ? "social-platform-card-active" : ""}`} key={platform} onClick={() => setPostProfile({ ...postProfile, platform })} type="button"><span className="text-2xl">{emoji}</span><span>{platform}</span></button>)}</div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">{([["LinkedIn", Briefcase], ["Instagram", Camera], ["Facebook", MessageCircle]] as [SocialPlatform, typeof Briefcase][]).map(([platform, PlatformIcon]) => <button aria-pressed={postProfile.platform === platform} className={`social-platform-card ${postProfile.platform === platform ? "social-platform-card-active" : ""}`} key={platform} onClick={() => setPostProfile({ ...postProfile, platform })} type="button"><PlatformIcon aria-hidden="true" className="h-6 w-6" /><span>{platform}</span></button>)}</div>
                 </fieldset>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={language === "he" ? "נושא הפוסט" : "Post topic"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, topic: event.target.value })} placeholder={language === "he" ? "למשל: מנהיגות בתקופה של שינוי" : "e.g. Leading through change"} value={postProfile.topic} /></Field>
@@ -4345,7 +4466,7 @@ function WorkspaceHome() {
                 <button className="primary-button social-generate-button w-full sm:w-auto" onClick={createPostDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת פוסט" : "Create my post"}</button>
               </div>
               <div className="social-preview">
-                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-orange-300">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div><span className="text-3xl">{postProfile.platform === "LinkedIn" ? "💼" : postProfile.platform === "Instagram" ? "📸" : "💬"}</span></div>
+                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-orange-300">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div>{(() => { const PlatformIcon = postProfile.platform === "LinkedIn" ? Briefcase : postProfile.platform === "Instagram" ? Camera : MessageCircle; return <PlatformIcon aria-hidden="true" className="h-8 w-8" />; })()}</div>
                 <textarea aria-label="Social post draft" className="form-control mt-5 min-h-96 resize-y text-base leading-7" onChange={(event) => setGeneratedPost(event.target.value)} placeholder={language === "he" ? "אפשר לכתוב כאן פוסט באופן עצמאי, או להשתמש באשף ליצירת טיוטה." : "Write your own post here, or use the assistant to create a draft."} value={generatedPost} />
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button className="secondary-button" disabled={!generatedPost.trim()} onClick={() => { void navigator.clipboard.writeText(generatedPost); setNotice(language === "he" ? "הפוסט הועתק 📋" : "Post copied 📋"); }} type="button"><Copy className="h-4 w-4" /> {language === "he" ? "העתקה" : "Copy"}</button>
@@ -4359,20 +4480,36 @@ function WorkspaceHome() {
         </section>
 
         <section className={`calm-view panel overflow-hidden ${activeView !== "tools" || !expandedTools.cv ? "calm-view-hidden" : ""}`} id="cv-lab">
-          <details className="panel"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => <Fragment key={item.id}><AiEvidenceForm language={language} requirements={item.requirementEvidence} onSave={(text, ids) => saveAiEvidence(item.id, text, ids)} /><EvidenceLinksEditor applicationId={item.id} items={item.evidenceItems || []} requirements={item.requirementEvidence} language={language} onSave={(id, ids) => updateEvidenceLinks(item.id, id, ids)} /></Fragment>)}</details>
+          <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
+            <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
+            {!resumeText.trim() ? <p>{he ? "בחרו או הדביקו קורות חיים כדי לראות התאמה." : "Choose or paste a CV to see the fit."}</p> : !reqs.length ? <p>{he ? "לא נשמרו דרישות למשרה הזו. הוסיפו תיאור משרה כדי לבדוק התאמה." : "No requirements are saved for this job. Add the job description to check fit."}</p> : <>
+              <p className="cv-job-fit-note">{he ? "בחירה וסידור מחדש של שורות מקורות החיים שלכם, בלי שינוי ניסוח. התאמת מילים אינה הוכחה." : "Selects and reorders your own CV lines without rewording. A word match is not proof."}</p>
+              <h5>{he ? "שורות שנראות רלוונטיות" : "Lines that look relevant"}</h5>
+              <ul>{fit.matches.map(m => <li key={m.requirement + m.line}><strong>{m.requirement}</strong><span dir="auto">{m.line}</span><small>{he ? "מילים תואמות: " : "Matched words: "}{m.shared.join(", ")}</small></li>)}</ul>
+              {fit.gaps.length > 0 && <><h5>{he ? "דרישות ללא שורה תואמת" : "Requirements with no matching line"}</h5><ul>{fit.gaps.map(g => <li key={g}><strong>{g}</strong><small>{he ? "הוסיפו ניסיון רק אם הוא נכון." : "Add experience only if it is true."}</small></li>)}</ul></>}
+              {fit.keywordsMissing.length > 0 && <p><strong>{he ? "מילים מהמשרה שלא מופיעות בקורות החיים: " : "Job words not found in your CV: "}</strong><span dir="auto">{fit.keywordsMissing.join(", ")}</span></p>}
+              <h5>{he ? "סדר מוצע לקורות החיים (ניתן לעריכה)" : "Suggested CV order (editable)"}</h5>
+              <textarea className="form-control" dir="auto" key={"order-" + item.id + "-" + fit.reordered.length} defaultValue={fit.reordered} rows={8} aria-label={he ? "סדר מוצע לקורות החיים" : "Suggested CV order"} />
+            </>}
+          </section>; })}{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => <Fragment key={item.id}><AiEvidenceForm language={language} requirements={item.requirementEvidence} onSave={(text, ids) => saveAiEvidence(item.id, text, ids)} /><EvidenceLinksEditor applicationId={item.id} items={item.evidenceItems || []} requirements={item.requirementEvidence} language={language} onSave={(id, ids) => updateEvidenceLinks(item.id, id, ids)} /></Fragment>)}</details>
           <div className="section-heading tool-card-heading">
             <div className="tool-card-copy"><p className="eyebrow flex items-center gap-2 text-emerald-300"><FileText className="h-4 w-4" /> {copy.cv}</p><h2 className="section-title">{language === "he" ? "הפכו כל גרסה של קורות החיים לסיפור מקצועי חזק יותר" : "Turn every CV version into a stronger story"}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{language === "he" ? "שמרו עד שש גרסאות, קבלו בדיקת מבנה פרטית ובנו שכתוב אמין בלי להמציא ניסיון." : "Keep up to six versions, receive a private structure review, and build a grounded rewrite without inventing experience."}</p></div>
             <figure className="tool-card-illustration tool-card-illustration-cv"><Image alt={language === "he" ? "איור של השוואת מספר גרסאות קורות חיים ושיפורן בהדרגה" : "Illustration of comparing several CV versions and improving them step by step"} fill sizes="(max-width: 767px) 92px, 176px" src="/carvio-cv-review-versions-v2.webp" /><span aria-hidden="true"><FileCheck2 className="h-4 w-4" /></span></figure>
             <div className="tool-card-actions"><label className={`primary-button ${resumes.length >= 6 || resumeProcessing ? "pointer-events-none opacity-50" : ""}`}>{resumeProcessing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />} {language === "he" ? (resumeProcessing ? "קורא את קורות החיים…" : "העלאת קורות חיים") : (resumeProcessing ? "Reading CV…" : "Upload CV")}<input accept=".pdf,.docx,.txt,.md,.rtf,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={resumes.length >= 6 || resumeProcessing} multiple onChange={(event) => { void uploadResumes(event.target.files); event.target.value = ""; }} type="file" /></label><button aria-expanded={expandedTools.cv} className="secondary-button" onClick={() => setExpandedTools((current) => ({ ...current, cv: !current.cv, studio: false, social: false, interview: false, offer: false }))} type="button">{language === "he" ? (expandedTools.cv ? "הסתרת הבדיקה" : "פתיחת מעבדת קורות החיים") : (expandedTools.cv ? "Hide review" : "Explore CV Lab")}<ChevronDown className={`h-4 w-4 transition ${expandedTools.cv ? "rotate-180" : ""}`} /></button></div>
           </div>
+          {expandedTools.cv && (() => { const he = language === "he"; const hasCv = Boolean(resumeText.trim()); const hasJob = Boolean(cvEvidenceApplicationId); const openEvidence = () => { const d = document.getElementById("cv-evidence-details") as HTMLDetailsElement | null; if (d) { d.open = true; d.scrollIntoView({ behavior: "auto", block: "start" }); } }; const steps: { label: string; hint: string; state: "done" | "now" | "next"; action?: () => void; cta?: string }[] = [
+            { label: he ? "קורות חיים" : "Your CV", state: hasCv ? "done" : "now", hint: hasCv ? (he ? "נטענו וניתנים לעריכה." : "Loaded and editable.") : (he ? "העלו קובץ או הדביקו טקסט." : "Upload a file or paste the text.") },
+            { label: he ? "בחירת משרה" : "Choose the job", state: !hasCv ? "next" : hasJob ? "done" : "now", hint: hasJob ? (he ? "המשרה נבחרה." : "Job selected.") : (he ? "ההשוואה נעשית מול דרישות המשרה שנשמרו." : "The comparison uses the requirements you saved."), action: hasCv && !hasJob ? openEvidence : undefined, cta: he ? "בחירת משרה" : "Choose a job" },
+            { label: he ? "התאמה וסדר השורות" : "Fit and line order", state: hasCv && hasJob ? "now" : "next", hint: he ? "שורות רלוונטיות, פערים וסדר מוצע. הניסוח לא משתנה." : "Relevant lines, gaps and a suggested order. Wording is not changed.", action: hasCv && hasJob ? openEvidence : undefined, cta: he ? "מעבר להתאמה" : "Go to the fit" },
+          ]; return <ol className="flow-steps" aria-label={he ? "שלבי התאמת קורות החיים" : "CV tailoring steps"}>{steps.map((st, i) => <li key={st.label} data-state={st.state}><span className="flow-steps-dot" aria-hidden="true">{st.state === "done" ? "✓" : i + 1}</span><span className="flow-steps-copy"><strong>{st.label}</strong><small>{st.hint}</small></span>{st.action && st.state === "now" && <button type="button" className="flow-steps-cta" onClick={st.action}>{st.cta}</button>}</li>)}</ol>; })()}
           {expandedTools.cv && (
           <div className="mt-6 grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
             <div className="space-y-3">
               <div className="flex items-center justify-between text-sm"><span className="text-slate-400">{language === "he" ? "גרסאות שמורות" : "Saved versions"}</span><span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-300">{resumes.length}/6</span></div>
-              {resumes.length === 0 ? <div className="rounded-2xl border border-dashed border-emerald-400/20 bg-emerald-400/5 p-8 text-center"><FileText className="mx-auto h-9 w-9 text-emerald-300" /><p className="mt-3 font-medium">{language === "he" ? "העלאת קורות החיים הראשונים" : "Upload your first CV"}</p><p className="mt-2 text-sm leading-6 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט במכשיר. מקבצים סרוקים יש להדביק טקסט." : "Text-based PDF, DOCX, and text files can be read on this device. For scanned files, paste the text."}</p></div> : resumes.map((resume) => <button className={`content-card flex w-full items-center gap-3 text-left ${selectedResumeId === resume.id ? "border-emerald-400/35 bg-emerald-400/5" : ""}`} key={resume.id} onClick={() => selectResume(resume)} type="button"><div className="rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><FileCheck2 className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-100">{resume.name}</p><p className="mt-1 text-xs text-slate-500">{formatFileSize(resume.size)} · {language === "he" ? (resume.extractedText ? "מוכן לבדיקה ✨" : "נדרש טקסט לעריכה") : (resume.extractedText ? "Review ready ✨" : "Needs editable text")}</p></div><span className="icon-button h-8 w-8" onClick={(event) => { event.stopPropagation(); removeResume(resume); }} role="button" tabIndex={0}><X className="h-4 w-4" /></span></button>)}
+              {resumes.length === 0 ? <div className="rounded-2xl border border-dashed border-emerald-400/20 bg-emerald-400/5 p-8 text-center"><FileText className="mx-auto h-9 w-9 text-emerald-300" /><p className="mt-3 font-medium">{language === "he" ? "העלאת קורות החיים הראשונים" : "Upload your first CV"}</p><p className="mt-2 text-sm leading-6 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט במכשיר. מקבצים סרוקים יש להדביק טקסט." : "Text-based PDF, DOCX, and text files can be read on this device. For scanned files, paste the text."}</p></div> : resumes.map((resume) => <div className={`content-card flex w-full items-center gap-3 text-left ${selectedResumeId === resume.id ? "border-emerald-400/35 bg-emerald-400/5" : ""}`} key={resume.id}><button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => selectResume(resume)} type="button"><div className="rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><FileCheck2 className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-100">{resume.name}</p><p className="mt-1 text-xs text-slate-500"><bdi>{formatFileSize(resume.size)}</bdi> · {language === "he" ? (resume.extractedText ? "מוכן לבדיקה" : "נדרש טקסט לעריכה") : (resume.extractedText ? "Review ready" : "Needs editable text")}</p></div></button><button aria-label={language === "he" ? "הסרת קורות החיים" : "Remove CV"} className="icon-button h-8 w-8" onClick={() => removeResume(resume)} type="button"><X className="h-4 w-4" /></button></div>)}
             </div>
             <div className="cv-review-surface rounded-2xl border border-white/10 bg-slate-950/55 p-5">
-              <div className="flex items-center gap-3"><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700"><WandSparkles className="h-5 w-5" /></div><div><h3 className="font-semibold">{language === "he" ? "בדיקה מקצועית של קורות החיים ✨" : "Professional CV review ✨"}</h3><p className="text-xs text-slate-500">{language === "he" ? "בדיקת פיילוט פרטית, מבוססת כללים, במכשיר הזה" : "Private, rules-based pilot review on this device"}</p></div></div>
+              <div className="flex items-center gap-3"><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700"><WandSparkles className="h-5 w-5" /></div><div><h3 className="font-semibold">{language === "he" ? "בדיקה מקצועית של קורות החיים" : "Professional CV review"}</h3><p className="text-xs text-slate-500">{language === "he" ? "בדיקת פיילוט פרטית, מבוססת כללים, במכשיר הזה" : "Private, rules-based pilot review on this device"}</p></div></div>
               <div className="mt-5 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4" role="status">
                 {!resumeProcessing && !resumeText.trim() && selectedResumeReadState && <p className="text-sm">{selectedResumeReadState === "too-large" ? (language === "he" ? "הקובץ גדול מ־10MB. העלו קובץ קטן יותר או הדביקו טקסט." : "This file exceeds 10 MB. Upload a smaller file or paste text.") : selectedResumeReadState === "unsupported" ? (language === "he" ? "פורמט הקובץ אינו נתמך. הדביקו את התוכן כטקסט." : "This file format is unsupported. Paste its text instead.") : selectedResumeReadState === "error" ? (language === "he" ? "קריאת הקובץ נכשלה. אפשר לנסות קובץ אחר או להדביק טקסט." : "The file couldn’t be read. Try another file or paste text.") : (language === "he" ? "לא נמצא טקסט קריא; ייתכן שזהו קובץ סרוק." : "No readable text was found; this may be a scanned file.")}</p>}
                 <p className="text-sm font-semibold">{resumeProcessing ? (language === "he" ? "קוראים את הקובץ…" : "Reading your file…") : resumeText.trim() ? (language === "he" ? "הטקסט מוכן לבדיקה" : "Your text is ready for review") : selectedResumeId ? (language === "he" ? "לא חולץ טקסט מהקובץ שנבחר" : "No text could be extracted from the selected file") : (language === "he" ? "העלו קובץ או הדביקו טקסט כדי להתחיל" : "Upload a file or paste text to begin")}</p>
@@ -4504,9 +4641,9 @@ function WorkspaceHome() {
 
           <p className="search-range-note">{language === "he" ? "טווח פרסום נבחר: " : "Selected posting window: "}{localizedSearchFilter(searchProfile.datePosted, language)}. {language === "he" ? "בחיפוש ראשון מתחילים בשבוע. סריקה חוזרת יכולה להתמקד ב־24 שעות, רק לפי בחירתכם." : "A first search starts with a week. Repeat scans can use 24 hours, only when you choose."}{searchProfile.lastSearchedAt && searchProfile.datePosted !== "Past 24 hours" && <button className="text-button" type="button" onClick={() => updateSearchProfile({ datePosted: "Past 24 hours" })}>{language === "he" ? "סריקה חוזרת: מעבר ל־24 שעות" : "Repeat scan: switch to 24 hours"}</button>}</p>
           {showSearchResults && searchDraftChanged && <div className="search-stale-notice" role="status"><p>{language === "he" ? "פרטי החיפוש השתנו. הקישור הקודם הוסר כדי שלא תפתחו חיפוש ישן." : "Search details changed. The previous link is hidden so you cannot open an outdated search."}</p><button type="button" className="primary-button" disabled={!resolvedSearch.role || !resolvedSearch.country || resolvedSearch.country === "Other"} onClick={runJobSearch}>{language === "he" ? "עדכון החיפוש" : "Update search"}</button></div>}
-          {showSearchResults && !searchDraftChanged && submittedSearchProfile && submittedSearch && <div aria-label={language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"} className="search-results-shell" id="search-results" tabIndex={-1}><div className="search-results-heading"><div><p className="font-semibold text-slate-200">{language === "he" ? `החיפוש שלכם בכל המקורות` : `Your search across sources`}</p><p className="text-sm text-slate-500">“{submittedSearch.role}” · {submittedSearch.location || submittedSearch.country} · {localizedSearchFilter(submittedSearchProfile.datePosted, language)}</p>{searchDraftChanged && <p className="search-draft-pending">{language === "he" ? "הפרטים השתנו. לחצו שוב על חיפוש כדי לעדכן את קישורי החיפוש." : "The details changed. Search again to update the search links."}</p>}</div><span><ShieldCheck className="h-4 w-4" />{language === "he" ? "שאילתה מוכנה לשליחה" : "Query ready to send"}</span></div>
-          {openedSearchSource && <section className="search-return-capture" aria-label={language === "he" ? "שמירה לאחר החיפוש" : "Save after searching"}>
-            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? `מצאתם משהו ב־${openedSearchSource}?` : `Found something on ${openedSearchSource}?`)}</strong><p>{language === "he" ? "הדביקו קישור למודעה. נבדוק אם כבר שמרתם אותה, ואז תוכלו לאשר את הפרטים." : "Paste the listing URL. We will check whether you already saved it, then let you review the details."}</p></div>
+          {showSearchResults && !searchDraftChanged && submittedSearchProfile && submittedSearch && <div aria-label={language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"} className="search-results-shell" id="search-results" tabIndex={-1}><div className="search-results-heading"><div><p className="font-semibold text-slate-200">{language === "he" ? `החיפוש שלכם בכל המקורות` : `Your search across sources`}</p><p className="text-sm text-slate-500">“{submittedSearch.role}” · {submittedSearch.location || submittedSearch.country} · {localizedSearchFilter(submittedSearchProfile.datePosted, language)}</p>{searchDraftChanged && <p className="search-draft-pending">{language === "he" ? "הפרטים השתנו. לחצו שוב על חיפוש כדי לעדכן את קישורי החיפוש." : "The details changed. Search again to update the search links."}</p>}</div><span><ShieldCheck className="h-4 w-4" />{language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"}</span></div>
+          {<section className="search-return-capture" aria-label={language === "he" ? "שמירה לאחר החיפוש" : "Save after searching"}>
+            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? (openedSearchSource ? `מצאתם משהו ב־${openedSearchSource}?` : "כבר מצאתם משרה מעניינת?") : (openedSearchSource ? `Found something on ${openedSearchSource}?` : "Already found an interesting job?"))}</strong><p>{language === "he" ? "הדביקו קישור למודעה. נבדוק אם כבר שמרתם אותה, ואז תוכלו לאשר את הפרטים." : "Paste the listing URL. We will check whether you already saved it, then let you review the details."}</p></div>
             <label htmlFor="search-return-url">{language === "he" ? "קישור למשרה שמצאתם" : "Link to the job you found"}</label>
             <p id="search-return-url-hint" className="text-sm text-slate-300">{language === "he" ? "העתיקו את הקישור למודעת המשרה עצמה, ולא את עמוד תוצאות החיפוש." : "Copy the individual job listing link, not the search results page."}</p>
             <input id="search-return-url" type="url" className="form-control" aria-invalid={Boolean(smartCaptureError)} aria-describedby={smartCaptureError ? "search-return-url-hint search-return-url-error" : "search-return-url-hint"} value={smartCaptureUrl} onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} placeholder="https://…" />
@@ -4686,17 +4823,17 @@ function WorkspaceHome() {
         </section>
       </div>
 
-      <nav aria-label="Mobile navigation" className="calm-mobile-nav">
+      <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
         {([
           ["home", House, copy.overview],
-          ["applications", BriefcaseBusiness, copy.applications],
           ["search", Search, copy.search],
+          ["applications", BriefcaseBusiness, copy.applications],
           ["networking", Users2, copy.networking],
-        ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={activeView === view ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${activeView === view ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => switchView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-        <button aria-expanded={showMobileMore} className={activeView === "tools" || activeView === "more" ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
-        <button aria-label={language === "he" ? "הוספה מהירה" : "Quick add"} className="calm-quick-add" onClick={() => setShowQuickAdd(true)} type="button"><Plus className="h-5 w-5" /></button>
+                  ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={activeView === view ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${activeView === view ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => switchView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
+        <button aria-expanded={showMobileMore} className={activeView === "tools" || activeView === "more" || showMobileMore ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
+        
       </nav>
-      {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => switchView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => switchView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => openCloudAccount("mobile_more")} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => navigateToSection("preferences")} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
+      {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => switchView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => switchView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => openCloudAccount("mobile_more")} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => navigateToSection("preferences")} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
 
       {notice && <div aria-atomic="true" aria-live="polite" className="toast" role="status"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" /><span>{notice}</span>{offerClosureUndo && <button className="toast-undo" onClick={undoOfferClosure} type="button">{language === "he" ? "ביטול" : "Undo"}</button>}<button aria-label={language === "he" ? "סגירת ההודעה" : "Dismiss notification"} className="ml-1 rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={() => { setNotice(""); setOfferClosureUndo(null); }} type="button"><X className="h-4 w-4" /></button></div>}
 
@@ -4753,6 +4890,7 @@ function WorkspaceHome() {
       </Modal>}
       {showGoalTarget && <Modal title={language === "he" ? "ההזדמנות הבאה שלי" : "My next opportunity"} onClose={() => setShowGoalTarget(false)} closeLabel={language === "he" ? "סגירה" : "Close"}>
         <Field label={language === "he" ? "תפקיד יעד" : "Target role"}><input className="form-control" value={userProfile.targetRole} onChange={(event) => setUserProfile((current) => ({ ...current, targetRole: event.target.value }))} /></Field>
+        <Field label={language === "he" ? "תקציר מקצועי לשימוש בכלי הקריירה (רשות)" : "Professional summary for career tools (optional)"}><textarea className="form-control" value={userProfile.professionalSummary || ""} maxLength={500} onChange={event => setUserProfile(current => ({ ...current, professionalSummary: event.target.value }))} placeholder={language === "he" ? "ניסיון והישגים שאפשר להשתמש בהם בפניות מקצועיות" : "Real experience and achievements you can reuse in outreach"} /></Field>
         <Field label={language === "he" ? "מה חשוב לי ולא ארצה להתפשר עליו?" : "What are my non-negotiables?"}><textarea className="form-control" value={userProfile.nonNegotiables || ""} onChange={(event) => setUserProfile((current) => ({ ...current, nonNegotiables: event.target.value }))} /></Field>
         <p>{language === "he" ? "היעדים נשמרים בפרופיל. בחירתם אינה משנה מסנני חיפוש או משרות קיימות." : "Saved to your profile; this does not change search filters or existing jobs."}</p>
         <button type="button" className="primary-button" onClick={() => setShowGoalTarget(false)}>{language === "he" ? "סיום ושמירה" : "Done and saved"}</button>
@@ -4812,6 +4950,36 @@ function WorkspaceHome() {
         <Modal title={language === "he" ? "מרכז הכנה לראיון" : "Interview preparation workspace"} description={`${interviewPrepApplication.role} · ${interviewPrepApplication.company}`} closeLabel={language === "he" ? "סגירת מרכז ההכנה" : "Close preparation workspace"} onClose={() => { setInterviewPrepApplicationId(null); setWorkspaceApplicationId(interviewPrepApplication.id); }} wide>
           <div className="interview-preparation-editor">
             <header><div><span>{language === "he" ? "הכנה ממוקדת ואמיתית" : "Focused, evidence-led preparation"}</span><h3>{interviewPrepApplication.eventType || (language === "he" ? "הראיון הבא" : "Your next interview")}</h3><p>{interviewPrepApplication.eventDateTime ? formatDate(language, interviewPrepApplication.eventDateTime, true) : (language === "he" ? "לא נקבע מועד — אפשר להתחיל להתכונן כבר עכשיו." : "No date is set—you can still start preparing now.")}</p></div><figure className="workflow-illustration workflow-illustration-compact"><Image alt={language === "he" ? "איור של הכנה רגועה לראיון" : "Illustration of calm interview preparation"} fill sizes="150px" src="/carvio-interview-preparation-v1.jpg" /></figure></header>
+            {(() => {
+              const he = language === "he";
+              const cvForStatus = (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
+              const r = interviewBriefReadiness(interviewPrepApplication, userProfile, cvForStatus);
+              const pct = r.total ? Math.round((r.withSource / r.total) * 100) : 0;
+              const items: [string, boolean][] = [[he ? "תפקיד וחברה" : "Role and company", r.hasRole], [he ? "דרישות המשרה" : "Job requirements", r.total > 0], [he ? "קורות חיים שמורים" : "Saved CV", r.hasCv], [he ? "תקציר מקצועי" : "Professional summary", r.hasSummary], [he ? "מועד הראיון" : "Interview date", r.hasDate]];
+              const needs = [r.total - r.withOutcome > 0 ? (he ? `תוצאה מוכחת ב־${r.total - r.withOutcome} מתוך ${r.total} דרישות (מה השתנה בעקבות העבודה)` : `A stated result for ${r.total - r.withOutcome} of ${r.total} requirements (what changed because of your work)`) : "", !r.hasSummary ? (he ? "תקציר מקצועי להצגה עצמית" : "A professional summary for your introduction") : "", !r.hasDate ? (he ? "מועד הראיון (לא חובה)" : "Interview date (optional)") : "", he ? "מידע על החברה: לאמת מקורות לפני הראיון" : "Company facts: verify from sources before the interview"].filter(Boolean);
+              return <section className="interview-status-panel" aria-label={he ? "מצב ההכנה" : "Preparation status"}>
+                <div className="interview-status-head"><Sparkles className="h-4 w-4" /><strong>{he ? "מה כבר נמצא במידע השמור" : "What we found in your saved information"}</strong></div>
+                <p className="interview-status-note">{he ? "טיוטות שנבנו ממה ששמור. מה שחסר מסומן, ואותו תשלימו." : "Drafts built from what you saved. Whatever is missing is marked, and only that is left for you."}</p>
+                <ul className="interview-status-list">{items.map(([label, ok]) => <li data-ok={ok ? "true" : "false"} key={label}>{ok ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <span className="interview-status-dash" aria-hidden="true">–</span>}<span>{label}</span><small>{ok ? (he ? "נמצא" : "Found") : (he ? "חסר" : "Missing")}</small></li>)}</ul>
+                <h5>{he ? "מה עדיין חסר ממך" : "Still needed from you"}</h5>
+                <ul className="interview-status-needs">{needs.map(n => <li key={n}>{n}</li>)}</ul>
+              </section>;
+            })()}
+            <section className="workspace-evidence-map interview-quick-panel" aria-label={language === "he" ? "הכנה מהירה לראיון" : "Quick interview preparation"}>
+              <h4>{language === "he" ? "ערכת הכנה אישית בלחיצה" : "Your personalized interview brief"}</h4>
+              <p>{language === "he" ? "המשרה, הדרישות, הדוגמאות והתקציר המקצועי השמור נטענים אוטומטית. בחרו רק את סוג הראיון והשפה. הכלי מכין שאלות לתרגול ולא חוזה את שאלות המראיינים." : "Your saved role, requirements, examples and career summary are reused. Just choose the interview type and language. These are practice prompts, not predicted questions."}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={language === "he" ? "סוג הראיון" : "Interview type"}><select className="form-control" value={interviewPreparationDraft.quickKind || "General"} onChange={event => setInterviewPreparationDraft(current => ({ ...current, quickKind: event.target.value as InterviewKind }))}>{interviewKinds.map(kind => <option key={kind} value={kind}>{language === "he" ? ({ General: "כללי", Recruiter: "משאבי אנוש / גיוס", "Hiring manager": "מנהל מגייס", Executive: "הנהלה בכירה", Professional: "מקצועי" } as Record<InterviewKind,string>)[kind] : kind}</option>)}</select></Field>
+                <Field label={language === "he" ? "שפת הראיון" : "Interview language"}><select className="form-control" value={interviewPreparationDraft.quickLanguage || language} onChange={event => setInterviewPreparationDraft(current => ({ ...current, quickLanguage: event.target.value as Language }))}><option value="he">עברית</option><option value="en">English</option></select></Field>
+              </div>
+              <button className="primary-button" type="button" onClick={() => { if (interviewPreparationDraft.quickBrief && interviewPreparationDraft.quickBrief !== interviewPreparationDraft.quickBriefAutoText && !window.confirm(language === "he" ? "להחליף את ערכת ההכנה הנוכחית? השדות האחרים יישמרו." : "Replace this brief? Your other preparation fields will be preserved.")) return; setInterviewPreparationDraft(current => ({ ...current, quickKind: current.quickKind || "General", quickLanguage: current.quickLanguage || language, quickBriefLanguage: current.quickLanguage || language, quickBriefAutoText: undefined, quickBrief: buildInterviewQuickBrief(interviewPrepApplication, userProfile, current.quickKind || "General", current.quickLanguage || language, (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "") })); }}><WandSparkles className="h-4 w-4" />{language === "he" ? "הכנת ערכת הראיון שלי" : "Create my interview brief"}</button>
+              {interviewPreparationDraft.quickBrief !== undefined && <div className="interview-brief-result">
+                <div className="interview-brief-toolbar"><div><strong>{language === "he" ? "ערכת ההכנה שלך" : "Your interview brief"}</strong><small>{language === "he" ? "מבוססת על המידע ששמרתם" : "Based on your saved information"}</small></div><button className="secondary-button" type="button" onClick={async () => { try { await navigator.clipboard.writeText(interviewPreparationDraft.quickBrief || ""); setNotice(language === "he" ? "ערכת ההכנה הועתקה." : "Interview brief copied."); } catch { setNotice(language === "he" ? "אפשר לסמן ולהעתיק את הטקסט ידנית." : "Select and copy the text manually."); } }}><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div>
+                <div className="interview-brief-cards" dir={(interviewPreparationDraft.quickBriefLanguage || interviewPreparationDraft.quickLanguage || language) === "he" ? "rtl" : "ltr"}>{interviewPreparationDraft.quickBrief.split(/\n\n+/).filter(Boolean).map((section,index) => { const [heading,...body] = section.split("\n"); if (index < 2) return <article className="interview-brief-card interview-brief-meta" key={index}><h5>{heading}</h5>{body.length > 0 && <p>{body.join("\n")}</p>}</article>; const Icon = [UserIcon, MessageSquareIcon, StarIcon, FileText, Target, CircleHelp, BuildingIcon][Math.min(index - 2, 6)]; return <details className="interview-brief-row" key={index} open={index === 2}><summary><span className="interview-brief-icon"><Icon className="h-4 w-4" aria-hidden="true" /></span><span>{heading}</span><ChevronDown className="interview-brief-chevron h-4 w-4" aria-hidden="true" /></summary><p>{body.join("\n")}</p></details>; })}</div>
+                <details className="message-premium-disclosure interview-brief-edit"><summary>{language === "he" ? "עריכת ערכת ההכנה" : "Edit interview brief"}</summary><Field label={language === "he" ? "ערכת הכנה אישית לעריכה" : "Editable personal interview brief"}><textarea dir={(interviewPreparationDraft.quickBriefLanguage || interviewPreparationDraft.quickLanguage || language) === "he" ? "rtl" : "ltr"} rows={12} className="form-control resize-y" value={interviewPreparationDraft.quickBrief} onChange={event => setInterviewPreparationDraft(current => ({ ...current, quickBrief: event.target.value }))} /></Field></details>
+                <p className="message-template-caption">{language === "he" ? "הערכה נשמרת עם המועמדות בעת שמירת ההכנה." : "Save preparation to keep this brief with your application."}</p>
+              </div>}
+            </section>
             <section className="workspace-evidence-map" aria-label={language === "he" ? "הצעות הכנה לעריכה" : "Editable preparation suggestions"}>
               <h4>{language === "he" ? "הצעות הכנה מהדרישות והדוגמאות השמורות" : "Preparation suggestions from saved requirements and examples"}</h4>
               <p>{language === "he" ? "שאלות לתרגול, לא תחזית לשאלות החברה או הערכה של היכולות שלכם. דוגמה חסרה פירושה שלא נשמרה דוגמה מקושרת. הוסיפו הצעה לשדות למטה, ערכו ושמרו." : "Practice prompts, not predicted company questions or an assessment of your abilities. A missing example means no linked example is saved. Add a suggestion to the fields below, edit, and save."}</p>
