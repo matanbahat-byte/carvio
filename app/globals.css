@@ -11217,3 +11217,14 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .home-search-first-note{display:none}
 .carvio-workspace-language{margin-bottom:.5rem}
 }
+
+/* Design 2.0 Home: continue where you left off (real saved data only) */
+.home-continue{margin:0 0 20px;padding:16px 18px;border:1px solid #dcebe7;border-radius:20px;background:#fff;color:#172b39}
+.home-continue h2{margin:0 0 10px;font-size:1.05rem;font-weight:800;color:#172b39}
+.home-continue-items{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.home-continue-item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 14px;border:1px solid #e3eeea;border-radius:14px;background:#f8fafc;color:#172b39;text-align:start;cursor:pointer}
+.home-continue-item:hover,.home-continue-item:focus-visible{border-color:#f472b6;outline:none}
+.home-continue-item span{display:grid;min-width:0}
+.home-continue-item strong{font-size:.95rem;overflow-wrap:anywhere}
+.home-continue-item small{font-size:.78rem;color:#3b5565;overflow-wrap:anywhere}
+.home-continue-item em{flex:none;font-style:normal;font-size:.82rem;font-weight:800;color:#0f766e}
