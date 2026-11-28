@@ -3945,6 +3945,16 @@ function WorkspaceHome() {
         </nav>
 
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
+          <section className="home-search-first" aria-labelledby="home-search-first-title">
+            <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "איזו משרה מחפשים?" : "What job are you looking for?"}</h2><p>{language === "he" ? "בחרו תפקיד ומיקום. נפתח חיפושים מותאמים במקורות המשרות, בלי משרות מומצאות." : "Pick a role and place. We open tailored searches at job sources, with no invented listings."}</p></div>
+            <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { switchView("search"); runJobSearch(); } }}>
+              <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" list="carvio-role-options" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /></label>
+              <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{localizedSearchFilter(country, language)}</option>)}</select></label>
+              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
+              <button className="home-search-first-cta" disabled={!(resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other")} type="submit"><Search aria-hidden="true" className="h-4 w-4" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</button>
+            </form>
+            {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "הפרטים נשמרו מהחיפוש האחרון שלכם במכשיר הזה." : "Prefilled from your last search on this device."}</p>}
+          </section>
           {renderCareerToolsSection("workspace")}
           <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
             <div className="relative flex flex-wrap items-start justify-between gap-3">
