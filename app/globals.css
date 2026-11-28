@@ -11191,3 +11191,17 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 /* Design 2.0 typography: Inter (EN), Heebo (HE), self-hosted by next/font */
 .carvio-shell,.carvio-welcome{font-family:var(--font-inter),Inter,ui-sans-serif,-apple-system,"Segoe UI",Arial,sans-serif}
 .carvio-shell[dir="rtl"],.carvio-welcome[dir="rtl"],.carvio-shell[dir="rtl"] .welcome-copy h1,.carvio-welcome[dir="rtl"] .welcome-copy h1{font-family:var(--font-heebo),Heebo,"Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif}
+
+/* Design 2.0 Home: search-first block */
+.home-search-first{display:grid;gap:14px;margin:0 0 20px;padding:22px;border:1px solid #dcebe7;border-radius:24px;background:#fff;box-shadow:0 6px 24px rgba(23,43,57,.06);color:#172b39}
+.home-search-first h2{margin:0;font-size:1.5rem;line-height:1.2;font-weight:800;color:#172b39}
+.home-search-first p{margin:4px 0 0;font-size:.92rem;color:#3b5565}
+.home-search-first-form{display:grid;gap:12px;grid-template-columns:1.4fr 1fr 1fr auto;align-items:end}
+.home-search-first-form label{display:grid;gap:6px;font-size:.8rem;font-weight:700;color:#172b39;min-width:0}
+.home-search-first-form .form-control{min-height:48px;width:100%}
+.home-search-first-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border:0;border-radius:14px;background:#0f766e;color:#fff;font-weight:800;font-size:.95rem;cursor:pointer}
+.home-search-first-cta:hover:not(:disabled){background:#115e59}
+.home-search-first-cta:disabled{background:#cbd5e1;color:#475569;cursor:not-allowed}
+.home-search-first-cta:focus-visible{outline:3px solid #f472b6;outline-offset:2px}
+.home-search-first-note{font-size:.78rem!important;color:#51697a!important}
+@media (max-width:900px){.home-search-first{padding:16px;border-radius:20px}.home-search-first h2{font-size:1.25rem}.home-search-first-form{grid-template-columns:1fr}.home-search-first-cta{width:100%}}
