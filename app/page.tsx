@@ -3954,6 +3954,21 @@ function WorkspaceHome() {
             </form>
             {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
           </section>
+          {(() => {
+            const he = language === "he";
+            const lastApplication = uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0];
+            const hasCvDraft = rewriteState.current.trim().length > 0;
+            if (!lastApplication && !hasCvDraft) return null;
+            return (
+              <section className="home-continue" aria-labelledby="home-continue-title">
+                <h2 id="home-continue-title">{he ? "ממשיכים מאיפה שעצרתם" : "Continue where you left off"}</h2>
+                <div className="home-continue-items">
+                  {lastApplication && <button className="home-continue-item" type="button" onClick={() => { setWorkspaceApplicationId(lastApplication.id); switchView("applications"); }}><span><strong>{lastApplication.role}</strong><small>{lastApplication.company}{lastApplication.location ? ` · ${lastApplication.location}` : ""}</small></span><em>{he ? "פתיחה במעקב" : "Open in tracker"}</em></button>}
+                  {hasCvDraft && <button className="home-continue-item" type="button" onClick={() => openCareerTool("cv")}><span><strong>{he ? "טיוטת התאמת קורות חיים" : "CV match draft"}</strong><small>{he ? "נשמרה במכשיר הזה" : "Saved on this device"}</small></span><em>{he ? "המשך עריכה" : "Keep editing"}</em></button>}
+                </div>
+              </section>
+            );
+          })()}
           {renderCareerToolsSection("workspace")}
           <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
             <div className="relative flex flex-wrap items-start justify-between gap-3">
