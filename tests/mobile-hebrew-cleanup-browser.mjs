@@ -11,9 +11,9 @@ try{for(const language of ['he','en']){
  await page.getByText(language==='he'?/^יש לכם משרה שמורה אחת\./:/^You have 1 saved opportunity\./).waitFor();
  const entry=page.getByRole('button',{name:language==='he'?'שמירת משרה מקישור':'Save a job from a link',exact:true});
  const compact=(await entry.boundingBox()).y;
- const oldSpacing=await page.addStyleTag({content:'@media(max-width:767px){.carvio-workspace-language{margin-bottom:.75rem!important}.carvio-public-search-shortcut{margin-bottom:.75rem!important}}'});
- const previous=(await entry.boundingBox()).y;assert.ok(previous-compact>=6,'Capture should still be at least 6px earlier than the old spacing (the language bar now keeps a 12px gap to stay clear of the first button)');await oldSpacing.evaluate(e=>e.remove());
- for(const control of [page.locator('.carvio-language-switch'),page.locator('.carvio-public-search-shortcut')]){const b=await control.boundingBox();assert.ok(b.height>=44&&b.x>=0&&b.x+b.width<=390);}
+ const oldSpacing=await page.addStyleTag({content:'@media(max-width:767px){.carvio-workspace-language{margin-bottom:1.25rem!important}}'});
+ const previous=(await entry.boundingBox()).y;assert.ok(previous-compact>=6,'Capture should stay at least 6px earlier than a roomier 20px language-bar gap (the phone gap is now 8px; the redundant New search shortcut was removed because the search block replaces it)');await oldSpacing.evaluate(e=>e.remove());
+ for(const control of [page.locator('.carvio-language-switch'),page.locator('.home-search-first-cta')]){const b=await control.boundingBox();assert.ok(b.height>=44&&b.x>=0&&b.x+b.width<=390);}
  const records=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('carvio.applications.v1')));
  const original=(await records())[0];
  for(const [suffix,custom] of [['987654321',false],['987654322',true]]){
