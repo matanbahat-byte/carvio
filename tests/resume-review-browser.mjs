@@ -7,10 +7,12 @@ try {
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
   await context.addInitScript(language=>sessionStorage.setItem('carvio.language.v1',JSON.stringify(language)),language);
   const page=await context.newPage();page.on('dialog', dialog=>dialog.accept());await page.goto(`${base}/?workspace=1&demo=1`);
-  if(width>=768) await page.locator('.calm-desktop-nav .calm-nav-button').nth(4).click();
-  else {await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(1).click();}
-  await page.locator('.tools-picker button').filter({hasText:/Match your CV|התאמת קורות חיים/}).first().click();
+  // Use the visible one-click home entry; the old Tools-menu button is intentionally hidden on Home.
+  const cvEntry=page.locator('#home-career-tools [data-home-career-tool="cv"]');
+  await cvEntry.waitFor({state:'visible'});
+  await cvEntry.click();
   const review=page.locator('#cv-lab');
+  await review.waitFor({state:'visible'});
   const source=review.getByRole('textbox',{name:language==='he'?'טקסט קורות החיים לבדיקה':'CV text for review'});
   const draft=()=>review.getByRole('textbox',{name:language==='he'?'טיוטה נקייה להעתקה':'Clean draft to copy'});
   for(const cv of ['Skills: SQL, Excel\n• Reduced costs by 20%\n• Supported 12 employees\n\n\nResponsible for sales\nHelped 3 teams','כישורים: אקסל\n• צמצמתי עלויות ב־20%\n• סייעתי ל־12 עובדים']) {
