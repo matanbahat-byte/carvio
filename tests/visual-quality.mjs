@@ -67,11 +67,12 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
    await moreMenu.locator('button').nth(2).click();
    await page.locator('.tools-picker').waitFor({state:'visible'});
    assert.equal(await page.locator('.calm-mobile-nav button').count(),5,name+': tabs must remain after entering Tools');
-   for(const [tab,target] of [[2,'#applications'],[1,'#search-results'],[3,'#networking'],[0,'#dashboard']]){
+   for(const [tab,target] of [[2,'#applications'],[1,'#job-search'],[3,'#networking'],[0,'#dashboard']]){
      await page.goto(`${base}/?welcome=1`);
      await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
      await page.locator('.carvio-welcome .calm-mobile-nav button').nth(tab).click();
      await page.locator(target).waitFor({state:'visible'});
+     if(tab===1)assert.ok(await page.locator('#job-search input[list="carvio-role-options"]').isVisible(),name+': search form should be ready before a query');
      assert.equal(new URL(page.url()).searchParams.get('workspace'),'1',name+': welcome tab must enter workspace');
    }
  }
