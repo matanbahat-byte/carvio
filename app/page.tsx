@@ -94,6 +94,9 @@ import {
   WandSparkles,
   Wrench,
   User as UserIcon, MessageSquare as MessageSquareIcon, Star as StarIcon, Building2 as BuildingIcon,
+  Briefcase,
+  Camera,
+  MessageCircle,
 } from "lucide-react";
 import {AUTH_RETURN_KEY,parseAuthReturn} from "@/lib/auth-return";
 import { CloudAccount, WelcomeAccountAccess, type CloudAccountStatus, type CloudWorkspacePayload } from "@/components/cloud-account";
@@ -3092,7 +3095,7 @@ function WorkspaceHome() {
       setResumeText(first.extractedText.slice(0, 30000));
     }
     const ready = additions.filter((item) => item.extractedText).length;
-    setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review ✨` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
+    setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
   }
 
   function selectResume(resume: ResumeFile) {
@@ -3658,7 +3661,7 @@ function WorkspaceHome() {
       return;
     }
     setGeneratedPost(generateSocialPost(postProfile, language));
-    setNotice(language === "he" ? "טיוטת הפוסט מוכנה לעריכה ✨" : "Your post draft is ready to edit ✨");
+    setNotice(language === "he" ? "טיוטת הפוסט מוכנה לעריכה" : "Your post draft is ready to edit");
   }
 
   async function sharePost() {
@@ -4446,7 +4449,7 @@ function WorkspaceHome() {
               <div className="space-y-5">
                 <fieldset>
                   <legend className="text-sm font-semibold text-slate-200">{language === "he" ? "1. איפה מפרסמים?" : "1. Where are you posting?"}</legend>
-                  <div className="mt-3 grid grid-cols-3 gap-2">{([["LinkedIn", "💼"], ["Instagram", "📸"], ["Facebook", "💬"]] as [SocialPlatform, string][]).map(([platform, emoji]) => <button aria-pressed={postProfile.platform === platform} className={`social-platform-card ${postProfile.platform === platform ? "social-platform-card-active" : ""}`} key={platform} onClick={() => setPostProfile({ ...postProfile, platform })} type="button"><span className="text-2xl">{emoji}</span><span>{platform}</span></button>)}</div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">{([["LinkedIn", Briefcase], ["Instagram", Camera], ["Facebook", MessageCircle]] as [SocialPlatform, typeof Briefcase][]).map(([platform, PlatformIcon]) => <button aria-pressed={postProfile.platform === platform} className={`social-platform-card ${postProfile.platform === platform ? "social-platform-card-active" : ""}`} key={platform} onClick={() => setPostProfile({ ...postProfile, platform })} type="button"><PlatformIcon aria-hidden="true" className="h-6 w-6" /><span>{platform}</span></button>)}</div>
                 </fieldset>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={language === "he" ? "נושא הפוסט" : "Post topic"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, topic: event.target.value })} placeholder={language === "he" ? "למשל: מנהיגות בתקופה של שינוי" : "e.g. Leading through change"} value={postProfile.topic} /></Field>
@@ -4460,7 +4463,7 @@ function WorkspaceHome() {
                 <button className="primary-button social-generate-button w-full sm:w-auto" onClick={createPostDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת פוסט" : "Create my post"}</button>
               </div>
               <div className="social-preview">
-                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-orange-300">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div><span className="text-3xl">{postProfile.platform === "LinkedIn" ? "💼" : postProfile.platform === "Instagram" ? "📸" : "💬"}</span></div>
+                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-orange-300">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div>{(() => { const PlatformIcon = postProfile.platform === "LinkedIn" ? Briefcase : postProfile.platform === "Instagram" ? Camera : MessageCircle; return <PlatformIcon aria-hidden="true" className="h-8 w-8" />; })()}</div>
                 <textarea aria-label="Social post draft" className="form-control mt-5 min-h-96 resize-y text-base leading-7" onChange={(event) => setGeneratedPost(event.target.value)} placeholder={language === "he" ? "אפשר לכתוב כאן פוסט באופן עצמאי, או להשתמש באשף ליצירת טיוטה." : "Write your own post here, or use the assistant to create a draft."} value={generatedPost} />
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button className="secondary-button" disabled={!generatedPost.trim()} onClick={() => { void navigator.clipboard.writeText(generatedPost); setNotice(language === "he" ? "הפוסט הועתק 📋" : "Post copied 📋"); }} type="button"><Copy className="h-4 w-4" /> {language === "he" ? "העתקה" : "Copy"}</button>
@@ -4500,10 +4503,10 @@ function WorkspaceHome() {
           <div className="mt-6 grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
             <div className="space-y-3">
               <div className="flex items-center justify-between text-sm"><span className="text-slate-400">{language === "he" ? "גרסאות שמורות" : "Saved versions"}</span><span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-300">{resumes.length}/6</span></div>
-              {resumes.length === 0 ? <div className="rounded-2xl border border-dashed border-emerald-400/20 bg-emerald-400/5 p-8 text-center"><FileText className="mx-auto h-9 w-9 text-emerald-300" /><p className="mt-3 font-medium">{language === "he" ? "העלאת קורות החיים הראשונים" : "Upload your first CV"}</p><p className="mt-2 text-sm leading-6 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט במכשיר. מקבצים סרוקים יש להדביק טקסט." : "Text-based PDF, DOCX, and text files can be read on this device. For scanned files, paste the text."}</p></div> : resumes.map((resume) => <div className={`content-card flex w-full items-center gap-3 text-left ${selectedResumeId === resume.id ? "border-emerald-400/35 bg-emerald-400/5" : ""}`} key={resume.id}><button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => selectResume(resume)} type="button"><div className="rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><FileCheck2 className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-100">{resume.name}</p><p className="mt-1 text-xs text-slate-500">{formatFileSize(resume.size)} · {language === "he" ? (resume.extractedText ? "מוכן לבדיקה ✨" : "נדרש טקסט לעריכה") : (resume.extractedText ? "Review ready ✨" : "Needs editable text")}</p></div></button><button aria-label={language === "he" ? "הסרת קורות החיים" : "Remove CV"} className="icon-button h-8 w-8" onClick={() => removeResume(resume)} type="button"><X className="h-4 w-4" /></button></div>)}
+              {resumes.length === 0 ? <div className="rounded-2xl border border-dashed border-emerald-400/20 bg-emerald-400/5 p-8 text-center"><FileText className="mx-auto h-9 w-9 text-emerald-300" /><p className="mt-3 font-medium">{language === "he" ? "העלאת קורות החיים הראשונים" : "Upload your first CV"}</p><p className="mt-2 text-sm leading-6 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט במכשיר. מקבצים סרוקים יש להדביק טקסט." : "Text-based PDF, DOCX, and text files can be read on this device. For scanned files, paste the text."}</p></div> : resumes.map((resume) => <div className={`content-card flex w-full items-center gap-3 text-left ${selectedResumeId === resume.id ? "border-emerald-400/35 bg-emerald-400/5" : ""}`} key={resume.id}><button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => selectResume(resume)} type="button"><div className="rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><FileCheck2 className="h-5 w-5" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-100">{resume.name}</p><p className="mt-1 text-xs text-slate-500"><bdi>{formatFileSize(resume.size)}</bdi> · {language === "he" ? (resume.extractedText ? "מוכן לבדיקה" : "נדרש טקסט לעריכה") : (resume.extractedText ? "Review ready" : "Needs editable text")}</p></div></button><button aria-label={language === "he" ? "הסרת קורות החיים" : "Remove CV"} className="icon-button h-8 w-8" onClick={() => removeResume(resume)} type="button"><X className="h-4 w-4" /></button></div>)}
             </div>
             <div className="cv-review-surface rounded-2xl border border-white/10 bg-slate-950/55 p-5">
-              <div className="flex items-center gap-3"><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700"><WandSparkles className="h-5 w-5" /></div><div><h3 className="font-semibold">{language === "he" ? "בדיקה מקצועית של קורות החיים ✨" : "Professional CV review ✨"}</h3><p className="text-xs text-slate-500">{language === "he" ? "בדיקת פיילוט פרטית, מבוססת כללים, במכשיר הזה" : "Private, rules-based pilot review on this device"}</p></div></div>
+              <div className="flex items-center gap-3"><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700"><WandSparkles className="h-5 w-5" /></div><div><h3 className="font-semibold">{language === "he" ? "בדיקה מקצועית של קורות החיים" : "Professional CV review"}</h3><p className="text-xs text-slate-500">{language === "he" ? "בדיקת פיילוט פרטית, מבוססת כללים, במכשיר הזה" : "Private, rules-based pilot review on this device"}</p></div></div>
               <div className="mt-5 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4" role="status">
                 {!resumeProcessing && !resumeText.trim() && selectedResumeReadState && <p className="text-sm">{selectedResumeReadState === "too-large" ? (language === "he" ? "הקובץ גדול מ־10MB. העלו קובץ קטן יותר או הדביקו טקסט." : "This file exceeds 10 MB. Upload a smaller file or paste text.") : selectedResumeReadState === "unsupported" ? (language === "he" ? "פורמט הקובץ אינו נתמך. הדביקו את התוכן כטקסט." : "This file format is unsupported. Paste its text instead.") : selectedResumeReadState === "error" ? (language === "he" ? "קריאת הקובץ נכשלה. אפשר לנסות קובץ אחר או להדביק טקסט." : "The file couldn’t be read. Try another file or paste text.") : (language === "he" ? "לא נמצא טקסט קריא; ייתכן שזהו קובץ סרוק." : "No readable text was found; this may be a scanned file.")}</p>}
                 <p className="text-sm font-semibold">{resumeProcessing ? (language === "he" ? "קוראים את הקובץ…" : "Reading your file…") : resumeText.trim() ? (language === "he" ? "הטקסט מוכן לבדיקה" : "Your text is ready for review") : selectedResumeId ? (language === "he" ? "לא חולץ טקסט מהקובץ שנבחר" : "No text could be extracted from the selected file") : (language === "he" ? "העלו קובץ או הדביקו טקסט כדי להתחיל" : "Upload a file or paste text to begin")}</p>
