@@ -11205,3 +11205,15 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .home-search-first-cta:focus-visible{outline:3px solid #f472b6;outline-offset:2px}
 .home-search-first-note{font-size:.78rem!important;color:#51697a!important}
 @media (max-width:900px){.home-search-first{padding:16px;border-radius:20px}.home-search-first h2{font-size:1.25rem}.home-search-first-form{grid-template-columns:1fr}.home-search-first-cta{width:100%}}
+
+/* Design 2.0 Home: tighter phone search block */
+@media (max-width:900px){
+.home-search-first{gap:10px;padding:14px}
+.home-search-first h2{font-size:1.15rem}
+.home-search-first p{font-size:.84rem;margin-top:2px}
+.home-search-first-form{grid-template-columns:1fr 1fr;gap:10px}
+.home-search-first-form label:first-child,.home-search-first-cta{grid-column:1/-1}
+.home-search-first-form .form-control,.home-search-first-cta{min-height:44px}
+.home-search-first-note{display:none}
+.carvio-workspace-language{margin-bottom:.5rem}
+}
