@@ -11233,3 +11233,15 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 @media (max-width:900px){.first-job-decision figure{display:none}}
 .first-job-decision-actions .dashboard-v2-primary{background:#0f766e;color:#fff;border-color:#0f766e;min-height:44px}
 .first-job-decision-actions .dashboard-v2-primary:hover{background:#115e59}
+
+/* Stage A: compact home hierarchy */
+.carvio-shell .home-search-first h2{font-size:clamp(1.5rem,2.5vw,2rem);line-height:1.25}
+.carvio-shell .home-career-tools{padding:1rem;border-radius:1rem;box-shadow:none}
+.carvio-shell .home-career-tool{box-shadow:none;border-radius:.85rem}
+.carvio-shell .home-career-tool::after{display:none}
+.carvio-shell .home-career-tool-copy strong{font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.carvio-shell .home-career-tool-copy small{font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
+.carvio-shell .home-career-tool:focus-visible{outline:2px solid #0f766e;outline-offset:3px}
+@media(min-width:901px){.carvio-shell .home-career-tools-grid{gap:.85rem}.carvio-shell .home-career-tool{min-height:96px;padding:1rem}.carvio-shell .home-career-tool-icon{width:2.75rem;height:2.75rem}}
+@media(max-width:600px){.carvio-shell .home-career-tools{padding:.75rem}.carvio-shell .home-career-tools-heading{margin-bottom:.5rem}.carvio-shell .home-career-tools-grid{gap:.5rem}.carvio-shell .home-career-tool{min-height:56px;padding:.5rem .65rem}.carvio-shell .home-career-tool-copy small{font-size:.8125rem}.carvio-shell .home-search-first h2{font-size:1.5rem}.carvio-shell .home-search-first-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.carvio-shell .home-search-first-form{grid-template-columns:minmax(0,1fr)}.carvio-shell .home-career-tools-heading{flex-wrap:wrap}}
