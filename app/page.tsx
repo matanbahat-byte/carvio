@@ -4013,8 +4013,8 @@ function WorkspaceHome() {
 
           {applications.length === 0 && contacts.length === 0 && <section className="first-job-decision" aria-labelledby="first-job-decision-title">
             <div className="first-job-decision-copy">
-              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "הניצחון הראשון שלכם" : "Your first win"}</p>
-              <h1 id="first-job-decision-title">{language === "he" ? "יש משרה שאתם שוקלים כרגע?" : "Considering a job right now?"}</h1>
+              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "שמירת משרה" : "Save a job"}</p>
+              <h1 id="first-job-decision-title">{language === "he" ? "מצאתם משרה מעניינת?" : "Found an interesting job?"}</h1>
               <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
@@ -4832,12 +4832,13 @@ function WorkspaceHome() {
         </section>
       </div>
 
-      <nav aria-label="Mobile navigation" className="calm-mobile-nav">
+      <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
         {([
           ["home", House, copy.overview],
-          ["applications", BriefcaseBusiness, copy.applications],
           ["search", Search, copy.search],
+          ["applications", BriefcaseBusiness, copy.applications],
           ["networking", Users2, copy.networking],
+          ["tools", Wrench, copy.tools],
         ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={activeView === view ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${activeView === view ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => switchView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
         <button aria-expanded={showMobileMore} className={activeView === "tools" || activeView === "more" ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
         <button aria-label={language === "he" ? "הוספה מהירה" : "Quick add"} className="calm-quick-add" onClick={() => setShowQuickAdd(true)} type="button"><Plus className="h-5 w-5" /></button>
