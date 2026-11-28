@@ -3881,6 +3881,29 @@ function WorkspaceHome() {
     );
   }
 
+  function renderMobileNavigation(isLanding: boolean) {
+    const openMobileView = (view: AppView) => {
+      if (isLanding) enterWorkspace();
+      switchView(view);
+    };
+    return (
+      <>
+      <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
+        {([
+          ["home", House, copy.overview],
+          ["search", Search, copy.search],
+          ["applications", BriefcaseBusiness, copy.applications],
+          ["networking", Users2, copy.networking],
+                  ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
+        <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || activeView === "more")) ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
+        
+      </nav>
+      {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => openMobileView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => openMobileView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => { if (isLanding) enterWorkspace(); openCloudAccount("mobile_more"); }} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => { if (isLanding) enterWorkspace(); navigateToSection("preferences"); }} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
+
+      </>
+    );
+  }
+
   if (showLanding) {
     return (
       <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
@@ -3911,6 +3934,7 @@ function WorkspaceHome() {
           ].map(({ Icon, title, text }) => <article key={title}><Icon className="h-5 w-5" /><h2>{title}</h2><p>{text}</p></article>)}
         </section>
         <footer className="welcome-footer"><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
+        {renderMobileNavigation(true)}
       </main>
     );
   }
@@ -4823,17 +4847,7 @@ function WorkspaceHome() {
         </section>
       </div>
 
-      <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
-        {([
-          ["home", House, copy.overview],
-          ["search", Search, copy.search],
-          ["applications", BriefcaseBusiness, copy.applications],
-          ["networking", Users2, copy.networking],
-                  ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={activeView === view ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${activeView === view ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => switchView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-        <button aria-expanded={showMobileMore} className={activeView === "tools" || activeView === "more" || showMobileMore ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
-        
-      </nav>
-      {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => switchView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => switchView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => openCloudAccount("mobile_more")} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => navigateToSection("preferences")} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
+      {renderMobileNavigation(false)}
 
       {notice && <div aria-atomic="true" aria-live="polite" className="toast" role="status"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" /><span>{notice}</span>{offerClosureUndo && <button className="toast-undo" onClick={undoOfferClosure} type="button">{language === "he" ? "ביטול" : "Undo"}</button>}<button aria-label={language === "he" ? "סגירת ההודעה" : "Dismiss notification"} className="ml-1 rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={() => { setNotice(""); setOfferClosureUndo(null); }} type="button"><X className="h-4 w-4" /></button></div>}
 
