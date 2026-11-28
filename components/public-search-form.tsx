@@ -54,7 +54,7 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
   }
   return <>
     {saved && <button type="button" onClick={resumeSearch} className="mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>}
-    <form ref={formRef} data-find-search action="/find#search-sources" method="get" className={className} onSubmit={rememberSearch}>
+    <form ref={formRef} data-find-search action="/find" method="get" className={className} onSubmit={rememberSearch}>
     <input type="hidden" name="searchedAt" />
     {children}
   </form></>;

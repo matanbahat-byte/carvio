@@ -11304,3 +11304,8 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
   .carvio-welcome .mobile-more-menu button { color: #163f35 !important; }
   .carvio-welcome .mobile-more-menu small { color: #536b64 !important; }
 }
+
+/* Public search: task controls keep a consistent touch target in both directions. */
+.search-short-flow a, .search-short-flow button { min-height: 44px; }
+.search-short-flow input { font-size: 16px; }
+.search-short-flow #search-sources { scroll-margin-top: 0; }

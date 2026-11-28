@@ -35,7 +35,7 @@ import { clearLocalWorkspaceData } from "@/lib/local-data";
 import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-analytics";
 import { cleanJobDescription } from "@/lib/job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory } from "@/lib/job-requirements";
-import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -1592,6 +1592,16 @@ function WorkspaceHome() {
       window.localStorage.setItem(WORKSPACE_LAST_VISIT_KEY, today);
       workspaceStorage().removeItem(LANDING_KEY);
       setShowLanding(landingVisibleForUrl(window.location.search));
+      const captureRecovery = readStored<{draft: ApplicationDraft; url:string; text:string; step:"link"|"review"|"success"; savedId:string|null; edited:(keyof VerifiedJobDetails)[]} | null>("carvio.capture-review.v1", null);
+      if (captureRecovery && typeof captureRecovery.url === "string" && captureRecovery.draft && ["link","review","success"].includes(captureRecovery.step)) {
+        setApplicationDraft(captureRecovery.draft);
+        setSmartCaptureUrl(captureRecovery.url);
+        setSmartCaptureText(captureRecovery.text || "");
+        setSmartCaptureStep(captureRecovery.step);
+        setSmartCaptureSavedId(captureRecovery.savedId);
+        captureEditedFields.current = new Set(captureRecovery.edited || []);
+        setShowSmartCapture(true);
+      }
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timeout);
@@ -2531,11 +2541,11 @@ function WorkspaceHome() {
     }
   }
 
-  function smartCaptureApplication() {
+  function smartCaptureApplication(incomingUrl = smartCaptureUrl) {
     setSmartCaptureError("");
     let captured: ReturnType<typeof captureJobLink>;
     try {
-      captured = captureJobLink(smartCaptureUrl);
+      captured = captureJobLink(incomingUrl);
     } catch (error) {
       const searchPage = error instanceof Error && error.message === "Search results URL is not a job listing";
       setSmartCaptureError(searchPage ? (language === "he" ? "זהו קישור לעמוד חיפוש, לא למשרה. פתחו מודעת משרה מסוימת והעתיקו את הקישור שלה." : "That link opens search results, not a job. Open a specific listing and copy its URL.") : (language === "he" ? "יש להדביק קישור מלא שמתחיל ב־https:// או http://." : "Paste a complete https:// or http:// job URL."));
@@ -2559,6 +2569,40 @@ function WorkspaceHome() {
     });
     setSmartCaptureStep("review");
   }
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (showSmartCapture) workspaceStorage().setItem("carvio.capture-review.v1", JSON.stringify({draft:applicationDraft,url:smartCaptureUrl,text:smartCaptureText,step:smartCaptureStep,savedId:smartCaptureSavedId,edited:[...captureEditedFields.current]}));
+      else workspaceStorage().removeItem("carvio.capture-review.v1");
+    } catch { /* Storage unavailable: review remains usable in memory. */ }
+  }, [hydrated,showSmartCapture,applicationDraft,smartCaptureUrl,smartCaptureText,smartCaptureStep,smartCaptureSavedId]);
+
+  const captureHandoffConsumed = useRef(false);
+  const consumeCaptureHandoff = useEffectEvent(() => {
+    if (!hydrated || captureHandoffConsumed.current) return;
+    captureHandoffConsumed.current = true;
+    if (new URLSearchParams(window.location.search).get("captureReview") !== "1") return;
+    try {
+      const raw = sessionStorage.getItem("carvio.capture-handoff.v1");
+      if (!raw) return;
+      const pending = JSON.parse(raw);
+      captureJobLink(pending.url);
+      setSmartCaptureUrl(pending.url);
+      setLanguage(pending.language === "he" ? "he" : "en");
+      setShowSmartCapture(true);
+      smartCaptureApplication(pending.url);
+      sessionStorage.removeItem("carvio.capture-handoff.v1");
+      const params = new URLSearchParams(window.location.search);
+      params.delete("captureReview");
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+    } catch { /* Invalid or unavailable handoff never changes saved applications. */ }
+  });
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => consumeCaptureHandoff(), 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated]);
 
   function resetSmartCapture() {
     setShowSmartCapture(false);
@@ -2589,6 +2633,13 @@ function WorkspaceHome() {
     });
     setApplications((items) => [savedApplication, ...items]);
     recordActionEvent("application_created", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
+    try {
+      const started = Number(sessionStorage.getItem("carvio.journey-start"));
+      if (started > 0 && !sessionStorage.getItem("carvio.journey-meaningful")) {
+        emitProductEvent("first_meaningful_action", {activeSeconds:Math.max(0,Math.round((Date.now()-started)/1000)),method:"job_saved"});
+        sessionStorage.setItem("carvio.journey-meaningful","1");
+      }
+    } catch {}
     finishCapturedSave(savedApplication);
   }
 
@@ -2728,6 +2779,7 @@ function WorkspaceHome() {
   }
 
   function openInterviewPreparation(application: Application) {
+    emitProductEvent("career_tool_opened", {method:"interview"});
     setWorkspaceApplicationId(null);
     setInterviewPrepApplicationId(application.id);
     const initial = initialInterviewPreparation(application, { ...emptyApplication.interviewPreparation, ...application.interviewPreparation }, language);
@@ -2775,6 +2827,7 @@ function WorkspaceHome() {
   }
 
   function openCvSupport(application: Application, preserveDraft = false) {
+    emitProductEvent("career_tool_opened", {method:"cv"});
     if (!preserveDraft && !replaceRewriteDraft("")) return;
     setWorkspaceApplicationId(null);
     setCvEvidenceApplicationId(application.id);
@@ -3259,6 +3312,7 @@ function WorkspaceHome() {
   }
 
   function openOutreachForApplication(application: Application, preserveDraft = false, contactOverride?: Contact) {
+    emitProductEvent("career_tool_opened", {method:"outreach"});
     if (preserveDraft && messageContext?.applicationId) {
       applicationMessageDrafts.current.set(messageContext.applicationId, { profile: messageProfile, context: messageContext, body: generatedMessage, subject: messageSubjectDraft, provenance: draftProvenance, edited: draftManuallyEdited });
     }
@@ -4652,18 +4706,13 @@ function WorkspaceHome() {
           {showSearchResults && searchDraftChanged && <div className="search-stale-notice" role="status"><p>{language === "he" ? "פרטי החיפוש השתנו. הקישור הקודם הוסר כדי שלא תפתחו חיפוש ישן." : "Search details changed. The previous link is hidden so you cannot open an outdated search."}</p><button type="button" className="primary-button" disabled={!resolvedSearch.role || !resolvedSearch.country || resolvedSearch.country === "Other"} onClick={runJobSearch}>{language === "he" ? "עדכון החיפוש" : "Update search"}</button></div>}
           {showSearchResults && !searchDraftChanged && submittedSearchProfile && submittedSearch && <div aria-label={language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"} className="search-results-shell" id="search-results" tabIndex={-1}><div className="search-results-heading"><div><p className="font-semibold text-slate-200">{language === "he" ? `החיפוש שלכם בכל המקורות` : `Your search across sources`}</p><p className="text-sm text-slate-500">“{submittedSearch.role}” · {submittedSearch.location || submittedSearch.country} · {localizedSearchFilter(submittedSearchProfile.datePosted, language)}</p>{searchDraftChanged && <p className="search-draft-pending">{language === "he" ? "הפרטים השתנו. לחצו שוב על חיפוש כדי לעדכן את קישורי החיפוש." : "The details changed. Search again to update the search links."}</p>}</div><span><ShieldCheck className="h-4 w-4" />{language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"}</span></div>
           {<section className="search-return-capture" aria-label={language === "he" ? "שמירה לאחר החיפוש" : "Save after searching"}>
-            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? (openedSearchSource ? `מצאתם משהו ב־${openedSearchSource}?` : "כבר מצאתם משרה מעניינת?") : (openedSearchSource ? `Found something on ${openedSearchSource}?` : "Already found an interesting job?"))}</strong><p>{language === "he" ? "הדביקו קישור למודעה. נבדוק אם כבר שמרתם אותה, ואז תוכלו לאשר את הפרטים." : "Paste the listing URL. We will check whether you already saved it, then let you review the details."}</p></div>
+            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? (openedSearchSource ? `מצאתם משהו ב־${openedSearchSource}?` : "כבר מצאתם משרה מעניינת?") : (openedSearchSource ? `Found something on ${openedSearchSource}?` : "Already found an interesting job?"))}</strong><p>{language === "he" ? "מצאתם משרה? חזרו לכאן והדביקו את הקישור שלה" : "Found a job? Return here and paste its link"}</p></div>
             <label htmlFor="search-return-url">{language === "he" ? "קישור למשרה שמצאתם" : "Link to the job you found"}</label>
             <p id="search-return-url-hint" className="text-sm text-slate-300">{language === "he" ? "העתיקו את הקישור למודעת המשרה עצמה, ולא את עמוד תוצאות החיפוש." : "Copy the individual job listing link, not the search results page."}</p>
             <input id="search-return-url" type="url" className="form-control" aria-invalid={Boolean(smartCaptureError)} aria-describedby={smartCaptureError ? "search-return-url-hint search-return-url-error" : "search-return-url-hint"} value={smartCaptureUrl} onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} placeholder="https://…" />
             {smartCaptureError && <p id="search-return-url-error" role="alert">{smartCaptureError}</p>}
             <button className="primary-button" type="button" disabled={!smartCaptureUrl.trim()} onClick={() => { try { captureJobLink(smartCaptureUrl); } catch (error) { const searchPage = error instanceof Error && error.message === "Search results URL is not a job listing"; setSmartCaptureError(searchPage ? (language === "he" ? "זה קישור לתוצאות חיפוש. פתחו משרה מסוימת והעתיקו את הקישור שלה." : "This is a search results link. Open a specific job and copy its URL.") : (language === "he" ? "יש להדביק קישור תקין למשרה שמתחיל ב־https:// או http://." : "Paste a valid job URL starting with https:// or http://.")); return; } setSmartCaptureStep("link"); setShowSmartCapture(true); smartCaptureApplication(); }}>{language === "he" ? "בדיקה ושמירה ב־CARVIO" : "Review and save to CARVIO"}</button>
           </section>}
-          <div className="search-outcome-panel mb-4" role="region" aria-label={language === "he" ? "הצעד הבא בחיפוש" : "Your next search step"}>
-            <p className="font-semibold text-slate-100">{openedSearchSource ? (language === "he" ? `חזרתם מ־${openedSearchSource}? שומרים את המשרה שמצאתם` : `Back from ${openedSearchSource}? Save the job you found`) : (language === "he" ? "החיפוש מוכן — עכשיו בוחרים מקור ושומרים הזדמנות אחת" : "Your search is ready — choose a source and save one opportunity")}</p>
-            <p>{openedSearchSource ? (language === "he" ? "הדביקו את קישור המשרה בשדה שמעל כדי לבדוק ולשמור אותה. אם לא מצאתם משרה מתאימה, אפשר לנסות מקור אחר בהמשך העמוד." : "Paste the job URL into the field above to review and save it. If nothing matched, try another source below.") : (language === "he" ? "CARVIO אינו מציג כאן משרות מתוך LinkedIn או אתרים אחרים. פתחו מקור בלשונית חדשה, בחרו משרה מתאימה, העתיקו את הקישור וחזרו לשמור אותה כאן. בפעם הבאה תוכלו להמשיך מההזדמנות ששמרתם." : "CARVIO does not display LinkedIn or other sites’ job listings here. Open a source in a new tab, choose a relevant listing, copy its link, and return to save it here. Next time, continue from your saved opportunity.")}</p>
-            {!openedSearchSource && <div><button className="primary-button" onClick={() => setShowSmartCapture(true)} type="button"><Plus className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button></div>}
-          </div>
           <SearchSourceCards sources={submittedSearchSources} profile={submittedSearchProfile} language={language} careerUrl={officialSearchUrl(submittedSearchProfile, language)} anyTimeUrl={submittedSearchProfile.datePosted !== "Any time" ? googleJobSearch(submittedSearchProfile, language, { anyTime: true }).url : undefined} onCopy={(query) => { void copySearchQuery(query); }} onOpen={(sourceType) => { setOpenedSearchSource(sourceType); recordActionEvent("search_opened_by_source", "search", { sourceType }); }} filterNotice={(source) => <SearchFilterNotice source={source} language={language} onCopy={() => { void copySearchQuery(source.query); }} />} />
           {showCompanySearchLeads && <section className="job-inbox"><div className="job-inbox-heading"><div><p className="eyebrow text-emerald-300">{language === "he" ? "תיבת המשרות" : "Job inbox"}</p><h3>{language === "he" ? "נקודות פתיחה מותאמות לפרופיל שלך" : "Profile-matched starting points"}</h3><p>{language === "he" ? "Carvio מרכז מסלולי חיפוש ממוקדים, מסיר כפילויות ומאפשר לשמור כל הזדמנות. יש לאמת שהמשרה פעילה באתר המקור." : "Carvio organizes focused search leads, removes duplicates, and lets you save each opportunity. Always verify availability at the source."}</p></div><span>{jobInbox.length} {language === "he" ? "הצעות" : "leads"}</span></div><div className="job-inbox-list">{jobInbox.map((item) => { const saved = applications.some((application) => application.company.toLowerCase() === item.company.toLowerCase() && application.role.toLowerCase() === item.role.toLowerCase()); return <article className="job-inbox-card" key={item.id}><div className="job-inbox-logo">{item.company.slice(0, 1)}</div><div className="job-inbox-main"><div><strong>{item.role}</strong><span>{item.company} · {item.location}</span></div><p><span>🎯 {item.match}% {language === "he" ? "התאמה" : "match"}</span><span>🕒 {item.posted}</span><span>🔗 {item.source}</span></p><small>{item.reason}</small></div><div className="job-inbox-actions">{saved ? <span className="job-inbox-saved"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "במועמדויות" : "In Applications"}</span> : <><button onClick={() => saveInboxJob(item)} type="button"><Plus className="h-4 w-4" />{language === "he" ? "שמירה" : "Save"}</button><button onClick={() => saveInboxJob(item, true)} type="button">{language === "he" ? "כבר הגשתי" : "Already applied"}</button></>}<a href={item.url} rel="noreferrer" target="_blank">{language === "he" ? "בדיקה במקור" : "Verify & apply"}<ArrowUpRight className="h-4 w-4" /></a><button aria-label={language === "he" ? "הסתרת ההצעה" : "Hide lead"} onClick={() => setHiddenJobIds((items) => [...items, item.id])} type="button"><X className="h-4 w-4" /></button></div></article>; })}</div></section>}
           <div className="search-honesty-note"><CircleAlert className="h-5 w-5" /><div><strong>{language === "he" ? "מדוע עדיין חשוב לבדוק את המשרה?" : "Why should you still verify the listing?"}</strong><p>{language === "he" ? "Carvio שולח את השאילתה והמסננים המוצגים למעלה, אך אינו שולט בדירוג החיצוני. אם LinkedIn מציג “No matching jobs found”, השורות הממומנות או “Jobs you may be interested in” שמתחת אינן תוצאות של חיפוש Carvio ואין להתייחס אליהן כהתאמות. גם Indeed ו־Google עשויים להוסיף המלצות או תוצאות קרובות." : "Carvio sends the query and filters shown above but does not control external ranking. If LinkedIn says “No matching jobs found,” sponsored rows or “Jobs you may be interested in” below it are not Carvio search matches. Indeed and Google may also add nearby or personalized suggestions."}</p></div></div></div>}
@@ -4907,7 +4956,7 @@ function WorkspaceHome() {
               {smartCaptureText.trim() && <div className="smart-capture-detection"><span>{extractJobRequirements(smartCaptureText).length ? (language === "he" ? `${extractJobRequirements(smartCaptureText).length} דרישות זוהו מקומית. בדקו אותן לפני השמירה.` : `${extractJobRequirements(smartCaptureText).length} requirements detected locally. Review before saving.`) : (language === "he" ? "אין מספיק מידע לזיהוי דרישות ברורות. אפשר להדביק את סעיף הדרישות או להוסיף אותן ידנית." : "Not enough information to identify clear requirements. Paste the requirements section or add them manually.")}</span></div>}
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
               <p>{language === "he" ? "הקישור נשמר כמקור. CARVIO לא ימציא פרטים שלא נמצאו." : "The link stays as the source. CARVIO will not invent missing details."}</p>
-              <button className="primary-button w-full" onClick={smartCaptureApplication} type="button"><ArrowRight className="h-4 w-4" />{language === "he" ? "בדיקת הפרטים" : "Review details"}</button>
+              <button className="primary-button w-full" onClick={() => smartCaptureApplication()} type="button"><ArrowRight className="h-4 w-4" />{language === "he" ? "בדיקת הפרטים" : "Review details"}</button>
             </> : smartCaptureStep === "review" ? <>
               <div className="smart-capture-review-heading"><CheckCircle2 className="h-5 w-5" /><div><strong>{language === "he" ? "הקישור נקלט" : "Link captured"}</strong><small>{localizedSearchFilter(applicationDraft.source, language)} · {language === "he" ? "בדקו ותקנו לפי הצורך" : "Review and correct as needed"}</small></div></div>
               {activeView === "search" && !searchDraftChanged && submittedSearch?.role && <p className="text-sm text-slate-500">{language === "he" ? "בדקו את הפרטים המוצעים מול המודעה. כאשר הפרטים זמינים במקור, נציג אותם במקום פרטי החיפוש." : "Check suggested details against the listing. When the source provides details, they replace the search suggestions."}</p>}
@@ -4925,7 +4974,11 @@ function WorkspaceHome() {
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
               <div className="smart-capture-review-actions"><button className="secondary-button" onClick={() => { setSmartCaptureStep("link"); setSmartCaptureError(""); }} type="button">{language === "he" ? "חזרה" : "Back"}</button><button className="secondary-button" onClick={openCapturedApplicationDetails} type="button">{language === "he" ? "פרטים נוספים" : "More details"}</button><button className="primary-button" onClick={saveSmartCapture} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "שמירת המשרה" : "Save job"}</button></div>
               <JobAvailabilityCheck url={applicationDraft.jobUrl} language={language} onVerifiedDetails={applyVerifiedCaptureDetails} />
-            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small>{formatDate(language, applicationDraft.nextStepDue, true)} · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
+            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small>{formatDate(language, applicationDraft.nextStepDue, true)} · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
+<button className="primary-button" type="button" onClick={() => { resetSmartCapture(); openCvSupport(applicationDraft as Application, true); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
+<button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openOutreachForApplication(applicationDraft as Application); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
+<button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openInterviewPreparation(applicationDraft as Application); }}>{language === "he" ? "הכנה לראיון" : "Prepare for interview"}</button>
+</div><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
           </div>
         </Modal>
       )}
