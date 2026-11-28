@@ -9,7 +9,7 @@ try {
   const page=await context.newPage();page.on('dialog', dialog=>dialog.accept());await page.goto(`${base}/?workspace=1&demo=1`);
   if(width>=768) await page.locator('.calm-desktop-nav .calm-nav-button').nth(4).click();
   else {await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(1).click();}
-  await page.locator('.tools-picker button').nth(2).click();
+  await page.locator('.tools-picker button').filter({hasText:/Match your CV|התאמת קורות חיים/}).first().click();
   const review=page.locator('#cv-lab');
   const source=review.getByRole('textbox',{name:language==='he'?'טקסט קורות החיים לבדיקה':'CV text for review'});
   const draft=()=>review.getByRole('textbox',{name:language==='he'?'טיוטה נקייה להעתקה':'Clean draft to copy'});
