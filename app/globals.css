@@ -11114,8 +11114,8 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 }
 
 /* Free tools: the badge's fuchsia carries into the tool frames. Hover shimmer is desktop-only and stops for reduced motion. */
-.home-career-tools { border-color: color-mix(in srgb,#c026d3 32%, var(--cv-border)); }
-.home-career-tool { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid color-mix(in srgb,#c026d3 42%, var(--cv-border)); box-shadow: 0 0 0 3px rgba(192,38,211,.05); transition: border-color .2s, box-shadow .2s, background .2s; }
+.home-career-tools { border-color: rgba(192,38,211,.55); }
+.home-career-tool { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid rgba(192,38,211,.75); box-shadow: 0 0 0 3px rgba(192,38,211,.05); transition: border-color .2s, box-shadow .2s, background .2s; }
 .home-career-tool::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(105deg, transparent 35%, rgba(217,70,239,.20) 50%, transparent 65%); transform:translateX(-130%); }
 .home-career-tool:focus-visible { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.22); outline-color:#c026d3; }
 .home-career-tool:active { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.18); }
@@ -11154,7 +11154,7 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .flow-next-step { margin:.25rem 0 .6rem; padding:.6rem .8rem; border-radius:.8rem; font-size:.84rem; line-height:1.5; background:color-mix(in srgb,#0f766e 7%,#ffffff); color:#0f172a; }
 .flow-next-step[data-state="needed"] { background:#fdf2f8; color:#701a75; }
 /* The Tools list is the full version of the Overview tool cards: same pink frame and hover. */
-.tools-picker button { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid color-mix(in srgb,#c026d3 42%, #cfe3df); transition: border-color .2s, box-shadow .2s; }
+.tools-picker button { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid rgba(192,38,211,.75); transition: border-color .2s, box-shadow .2s; }
 .tools-picker button::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(105deg, transparent 35%, rgba(217,70,239,.20) 50%, transparent 65%); transform:translateX(-130%); }
 .tools-picker button:focus-visible, .tools-picker button:active { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.2); }
 @media (hover:hover) and (pointer:fine) {
@@ -11164,3 +11164,6 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 [dir="rtl"] .tools-picker button::after { transform:translateX(-130%); }
 @media (prefers-reduced-motion: reduce) { .tools-picker button::after { animation:none !important; } }
 @media (max-width: 600px) { .tools-picker { gap:.75rem; } }
+/* Keep the floating language toggle clear of the first button below it. */
+.carvio-language-bar { min-height: 3.25rem; }
+@media (max-width: 767px) { .carvio-language-bar.carvio-workspace-language { margin-bottom: .75rem; } }
