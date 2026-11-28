@@ -11187,3 +11187,7 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 }
 .home-career-tool-copy small, .carvio-welcome .home-career-tool-copy small { display:block; }
 @media (max-width: 900px) { .home-career-tool { min-height:64px; } .home-career-tool-copy small { font-size:.72rem; } }
+
+/* Design 2.0 typography: Inter (EN), Heebo (HE), self-hosted by next/font */
+.carvio-shell,.carvio-welcome{font-family:var(--font-inter),Inter,ui-sans-serif,-apple-system,"Segoe UI",Arial,sans-serif}
+.carvio-shell[dir="rtl"],.carvio-welcome[dir="rtl"],.carvio-shell[dir="rtl"] .welcome-copy h1,.carvio-welcome[dir="rtl"] .welcome-copy h1{font-family:var(--font-heebo),Heebo,"Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif}
