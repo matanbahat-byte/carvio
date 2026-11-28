@@ -3944,12 +3944,13 @@ function WorkspaceHome() {
         </nav>
 
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
+          {applications.length === 0 && contacts.length === 0 && <header className="home-value-header"><h1>{language === "he" ? "חיפוש העבודה שלך, במקום אחד." : "Your job search, all in one place."}</h1><p>{language === "he" ? "חפשו משרות, התאימו קורות חיים והתכוננו לראיונות – בחינם." : "Find jobs, tailor your CV and prepare for interviews — for free."}</p></header>}
           <section className="home-search-first" aria-labelledby="home-search-first-title">
             <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "איזו משרה מחפשים?" : "What job are you looking for?"}</h2><p>{language === "he" ? "בחרו תפקיד ומיקום, ונפתח את החיפוש באתרי משרות כמו LinkedIn, Indeed ו־Google Jobs." : "Pick a role and place. We open your search on job sites like LinkedIn, Indeed and Google Jobs."}</p></div>
             <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { switchView("search"); runJobSearch(); } }}>
               <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /></label>
               <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{localizedSearchFilter(country, language)}</option>)}</select></label>
-              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
+              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "כל המדינה" : "Whole country"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
               <button className="home-search-first-cta" disabled={!(resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other")} type="submit"><Search aria-hidden="true" className="h-4 w-4" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</button>
             </form>
             {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
@@ -4013,8 +4014,8 @@ function WorkspaceHome() {
 
           {applications.length === 0 && contacts.length === 0 && <section className="first-job-decision" aria-labelledby="first-job-decision-title">
             <div className="first-job-decision-copy">
-              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "הניצחון הראשון שלכם" : "Your first win"}</p>
-              <h1 id="first-job-decision-title">{language === "he" ? "יש משרה שאתם שוקלים כרגע?" : "Considering a job right now?"}</h1>
+              <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "מתחילים מכאן" : "Start here"}</p>
+              <h2 id="first-job-decision-title">{language === "he" ? "מצאתם משרה מעניינת?" : "Found an interesting job?"}</h2>
               <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
@@ -4834,14 +4835,15 @@ function WorkspaceHome() {
 
       <nav aria-label="Mobile navigation" className="calm-mobile-nav">
         {([
-          ["home", House, copy.overview],
+          ["home", House, language === "he" ? "בית" : "Home"],
+          ["search", Search, language === "he" ? "חיפוש" : "Search"],
           ["applications", BriefcaseBusiness, copy.applications],
-          ["search", Search, copy.search],
-          ["networking", Users2, copy.networking],
+          ["networking", Users2, language === "he" ? "קשרים" : "Contacts"],
+          ["tools", Wrench, copy.tools],
         ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={activeView === view ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${activeView === view ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => switchView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-        <button aria-expanded={showMobileMore} className={activeView === "tools" || activeView === "more" ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
         <button aria-label={language === "he" ? "הוספה מהירה" : "Quick add"} className="calm-quick-add" onClick={() => setShowQuickAdd(true)} type="button"><Plus className="h-5 w-5" /></button>
       </nav>
+      <button aria-expanded={showMobileMore} aria-label={language === "he" ? "עוד: תובנות, חשבון והגדרות" : "More: insights, account and settings"} className="calm-mobile-more-top" onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /></button>
       {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => switchView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => switchView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => openCloudAccount("mobile_more")} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => navigateToSection("preferences")} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
 
       {notice && <div aria-atomic="true" aria-live="polite" className="toast" role="status"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" /><span>{notice}</span>{offerClosureUndo && <button className="toast-undo" onClick={undoOfferClosure} type="button">{language === "he" ? "ביטול" : "Undo"}</button>}<button aria-label={language === "he" ? "סגירת ההודעה" : "Dismiss notification"} className="ml-1 rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={() => { setNotice(""); setOfferClosureUndo(null); }} type="button"><X className="h-4 w-4" /></button></div>}
