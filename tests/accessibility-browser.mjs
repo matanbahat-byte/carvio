@@ -12,7 +12,7 @@ try{for(const width of [390,1366])for(const lang of ['he','en']){
  await page.goto(`${base}/find?lang=${lang}`);await page.locator('form[data-find-search]').waitFor();await scan('find');
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});await scan('home');
  if(width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(4).click();else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(1).click();}
- await page.locator('.tools-picker button').nth(2).click();await scan('cv');
+ await page.locator('.tools-picker button').filter({hasText:/Match your CV|התאמת קורות חיים/}).first().click();await scan('cv');
  await context.close();
 }}finally{await browser.close();}
 console.log(JSON.stringify(report.map(r=>({width:r.width,lang:r.lang,label:r.label,violations:r.violations.map(v=>v.id)})),null,2));
