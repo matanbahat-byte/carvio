@@ -499,6 +499,20 @@ const emptyContact: ContactDraft = {
 };
 
 // Synthetic sample CV and profile, used only in the labelled demo workspace. Not a real person.
+// One identity per tool, shared by the Overview cards and the Tools list so the same tool never appears under two names.
+const HOME_TOOL_IDS = ["studio", "interview", "cv"] as const;
+const PICKER_TOOL_IDS = ["studio", "interview", "cv", "offer", "social"] as const;
+function careerToolMeta(language: string) {
+  const he = language === "he";
+  return {
+    studio: { Icon: MessagesSquare, title: he ? "כתיבת פנייה אישית" : "Write a personal message", detail: he ? "פנייה, מעקב או הודעת תודה" : "Outreach, follow-up or thank-you" },
+    interview: { Icon: Target, title: he ? "הכנה לראיון" : "Prepare for an interview", detail: he ? "שאלות ותרגול לפי המשרה" : "Role-specific questions and practice" },
+    cv: { Icon: FileCheck2, title: he ? "התאמת קורות חיים למשרה" : "Match your CV to a job", detail: he ? "שורות מתאימות, פערים וסדר מוצע" : "Matching lines, gaps and a suggested order" },
+    offer: { Icon: Scale, title: he ? "בדיקת הצעה" : "Review an offer", detail: he ? "תנאים, פערים ושאלות להחלטה" : "Terms, gaps, and decision questions" },
+    social: { Icon: Sparkles, title: he ? "כתיבת פוסט מקצועי" : "Write a professional post", detail: he ? "רעיון קצר לפרסום בשליטתכם" : "A concise draft you control" },
+  } as const;
+}
+
 const demoResume: ResumeFile = {
   id: "demo-cv", name: "Sample CV (demo, fictional).txt", size: 900, type: "text/plain", addedAt: "2026-07-01", readState: "ready",
   extractedText: [
@@ -3861,11 +3875,7 @@ function WorkspaceHome() {
           <button type="button" className="home-career-tools-all" onClick={() => { if (where === "landing") { setPendingCareerTool("all"); enterWorkspace(); } else switchView("tools"); }}>{language === "he" ? "כל הכלים" : "All tools"} <ArrowUpRight aria-hidden="true" /></button>
         </div>
         <div className="home-career-tools-grid">
-          {([
-            { id: "studio", Icon: MessagesSquare, title: language === "he" ? "כתיבת פנייה אישית" : "Write a personal message", detail: language === "he" ? "למגייס, למנהל או לרפרל" : "To a recruiter, manager or referral" },
-            { id: "interview", Icon: Target, title: language === "he" ? "הכנה לראיון" : "Prepare for an interview", detail: language === "he" ? "שאלות ותרגול לפי המשרה" : "Role-specific questions and practice" },
-            { id: "cv", Icon: FileCheck2, title: language === "he" ? "התאמת קורות חיים" : "Tailor your CV", detail: language === "he" ? "חידוד קורות החיים למשרה" : "Refine your CV for the role" },
-          ] as const).map(({ id, Icon, title, detail }) => (
+          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
             <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") { setPendingCareerTool(id); enterWorkspace(); } else { switchView("tools"); openCareerTool(id); } }}>
               <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
               <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
@@ -4361,11 +4371,7 @@ function WorkspaceHome() {
         <section className={`calm-view panel tools-hub ${activeView !== "tools" ? "calm-view-hidden" : ""}`} id="career-tools">
           <div className="tools-hub-heading"><div><p className="eyebrow"><Wrench className="h-4 w-4" />{language === "he" ? "כלי קריירה" : "Career tools"}</p><h2>{language === "he" ? "מה תרצו לעשות עכשיו?" : "What do you want to do now?"}</h2><p>{language === "he" ? "בחרו משימה אחת. רק הכלי הנחוץ ייפתח." : "Choose one task. Only the tool you need will open."}</p></div></div>
           <div className="tools-picker" role="list">
-            <button onClick={() => openCareerTool("studio")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-pink"><MessagesSquare className="h-5 w-5" /></span><span><strong>{language === "he" ? "כתיבת הודעה" : "Write a message"}</strong><small>{language === "he" ? "פנייה, מעקב או הודעת תודה" : "Outreach, follow-up, or thank-you"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("cv")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-green"><FileCheck2 className="h-5 w-5" /></span><span><strong>{language === "he" ? "בדיקת קורות חיים" : "Review my CV"}</strong><small>{language === "he" ? "שמירת גרסה ובדיקת מבנה" : "Save a version and review its structure"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("interview")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-amber"><Target className="h-5 w-5" /></span><span><strong>{language === "he" ? "הכנה לראיון" : "Prepare for an interview"}</strong><small>{language === "he" ? "סיפורים, ראיות ושאלות" : "Stories, evidence, and questions"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("offer")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-blue"><Scale className="h-5 w-5" /></span><span><strong>{language === "he" ? "בדיקת הצעה" : "Review an offer"}</strong><small>{language === "he" ? "תנאים, פערים ושאלות להחלטה" : "Terms, gaps, and decision questions"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
-            <button onClick={() => openCareerTool("social")} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-orange"><Sparkles className="h-5 w-5" /></span><span><strong>{language === "he" ? "כתיבת פוסט מקצועי" : "Write a professional post"}</strong><small>{language === "he" ? "רעיון קצר לפרסום בשליטתכם" : "A concise draft you control"}</small></span><ArrowUpRight className="h-4 w-4" /></button>
+            {PICKER_TOOL_IDS.map(id => { const meta = careerToolMeta(language)[id]; return <button key={id} onClick={() => openCareerTool(id)} role="listitem" type="button"><span className="tools-picker-icon tools-picker-icon-pink"><meta.Icon className="h-5 w-5" /></span><span><strong>{meta.title}</strong><small>{meta.detail}</small></span></button>; })}
           </div>
         </section>
 
