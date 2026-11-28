@@ -11298,3 +11298,41 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
  .carvio-shell .first-job-decision{padding:.85rem}
  .carvio-shell .first-job-decision-actions button{min-height:44px}
 }
+
+/* Keep the same five-tab mobile navigation visible on the public welcome screen.
+   Match the workspace's bottom placement without covering the final content. */
+@media (max-width: 767px) {
+  .carvio-welcome {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom)) !important;
+  }
+  .carvio-welcome .calm-mobile-nav {
+    position: fixed !important;
+    top: auto !important;
+    bottom: max(.45rem, env(safe-area-inset-bottom)) !important;
+    right: .45rem !important;
+    left: .45rem !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    background: rgba(255,255,255,.98) !important;
+    border: 1px solid #d6e5df !important;
+    box-shadow: 0 -8px 24px rgba(20,55,46,.09) !important;
+  }
+  .carvio-welcome .calm-mobile-nav > button {
+    min-height: 48px !important;
+    min-width: 0 !important;
+    color: #61746e !important;
+  }
+  .carvio-welcome .calm-mobile-nav > .calm-mobile-tab-active {
+    color: #087b6d !important;
+    background: #ccfbf1 !important;
+  }
+  .carvio-welcome .mobile-more-menu {
+    top: auto !important;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;
+    max-height: 65dvh;
+    overflow-y: auto;
+    border: 1px solid #d6e5df !important;
+    background: #fff !important;
+  }
+  .carvio-welcome .mobile-more-menu button { color: #163f35 !important; }
+  .carvio-welcome .mobile-more-menu small { color: #536b64 !important; }
+}

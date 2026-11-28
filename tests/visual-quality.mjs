@@ -53,6 +53,29 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  };
  const closeDialog=async()=>{await page.keyboard.press('Escape');const dialog=page.getByRole('dialog').filter({visible:true}).last();if(await dialog.isVisible().catch(()=>false)){const close=dialog.getByRole('button',{name:/close|סגיר/i}).first();if(await close.isVisible().catch(()=>false))await close.click();}};
  await page.goto(`${base}/`);await page.locator('.carvio-welcome').waitFor();await capture('landing');
+ if(viewport.width<768){
+   const mobileNav=page.locator('.carvio-welcome .calm-mobile-nav');
+   await mobileNav.waitFor({state:'visible'});
+   assert.equal(await mobileNav.locator('button').count(),5,name+': welcome screen must have five bottom tabs');
+   const position=await mobileNav.boundingBox();
+   assert.ok(position&&position.y>=viewport.height-140&&position.y+position.height<=viewport.height+2,name+': welcome navigation must sit at viewport bottom');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': welcome nav overflow');
+   await mobileNav.locator('button').nth(4).click();
+   const moreMenu=page.locator('.carvio-welcome .mobile-more-menu');
+   await moreMenu.waitFor({state:'visible'});
+   await capture('landing-more');
+   await moreMenu.locator('button').nth(2).click();
+   await page.locator('.tools-picker').waitFor({state:'visible'});
+   assert.equal(await page.locator('.calm-mobile-nav button').count(),5,name+': tabs must remain after entering Tools');
+   for(const [tab,target] of [[2,'#applications'],[1,'#job-search'],[3,'#networking'],[0,'#dashboard']]){
+     await page.goto(`${base}/?welcome=1`);
+     await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
+     await page.locator('.carvio-welcome .calm-mobile-nav button').nth(tab).click();
+     await page.locator(target).waitFor({state:'visible'});
+     if(tab===1)assert.ok(await page.locator('#job-search input[list="carvio-role-options"]').isVisible(),name+': search form should be ready before a query');
+     assert.equal(new URL(page.url()).searchParams.get('workspace'),'1',name+': welcome tab must enter workspace');
+   }
+ }
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  if(!process.env.CARVIO_VISUAL_REPORT_ONLY)assert.equal(await page.evaluate(()=>document.documentElement.dataset.carvioTheme),'light',name+': legacy theme overrode light');
  const storedData=await page.evaluate(()=>Object.fromEntries(['carvio.applications.v1','carvio.contacts.v1','carvio.resumes.v1'].map(key=>[key,sessionStorage.getItem(key)])));
