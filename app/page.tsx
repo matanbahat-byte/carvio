@@ -1372,7 +1372,6 @@ function WorkspaceHome() {
   const [searchTaskDraft, setSearchTaskDraft] = useState({ role: "", location: "", action: "", due: "" });
   const [hydrated, setHydrated] = useState(false);
   const [showLanding, setShowLanding] = useState(false);
-  const [pendingCareerTool, setPendingCareerTool] = useState<CareerTool | "all" | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [applicationDraft, setApplicationDraft] = useState<ApplicationDraft>(emptyApplication);
@@ -1855,14 +1854,6 @@ function WorkspaceHome() {
       : "";
     return { title, support, urgency, target: "applications" };
   }, [actionApplication, language]);
-
-  useEffect(() => {
-    if (!pendingCareerTool || showLanding) return;
-    const tool = pendingCareerTool;
-    setPendingCareerTool(null);
-    switchView("tools");
-    if (tool !== "all") openCareerTool(tool);
-  });
 
   function enterWorkspace() {
     window.history.pushState({ carvioView: "workspace" }, "", demoMode ? "/?workspace=1&demo=1" : "/?workspace=1");
@@ -3879,7 +3870,7 @@ function WorkspaceHome() {
         </div>
         <div className="home-career-tools-grid">
           {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
-            <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") { setPendingCareerTool(id); enterWorkspace(); } else { switchView("tools"); openCareerTool(id); } }}>
+            <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
               <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
               <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
               <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
