@@ -3964,7 +3964,7 @@ function WorkspaceHome() {
                 <h2 id="home-continue-title">{he ? "ממשיכים מאיפה שעצרתם" : "Continue where you left off"}</h2>
                 <div className="home-continue-items">
                   {lastApplication && <button className="home-continue-item" type="button" onClick={() => { setWorkspaceApplicationId(lastApplication.id); switchView("applications"); }}><span><strong>{lastApplication.role}</strong><small>{lastApplication.company}{lastApplication.location ? ` · ${lastApplication.location}` : ""}</small></span><em>{he ? "פתיחה במעקב" : "Open in tracker"}</em></button>}
-                  {hasCvDraft && <button className="home-continue-item" type="button" onClick={() => openCareerTool("cv")}><span><strong>{he ? "טיוטת התאמת קורות חיים" : "CV match draft"}</strong><small>{he ? "נשמרה במכשיר הזה" : "Saved on this device"}</small></span><em>{he ? "המשך עריכה" : "Keep editing"}</em></button>}
+                  {hasCvDraft && <button className="home-continue-item" type="button" onClick={() => { switchView("tools"); openCareerTool("cv"); }}><span><strong>{he ? "טיוטת התאמת קורות חיים" : "CV match draft"}</strong><small>{he ? "נשמרה במכשיר הזה" : "Saved on this device"}</small></span><em>{he ? "המשך עריכה" : "Keep editing"}</em></button>}
                 </div>
               </section>
             );
