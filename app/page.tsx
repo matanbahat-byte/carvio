@@ -3970,7 +3970,7 @@ function WorkspaceHome() {
             );
           })()}
           {renderCareerToolsSection("workspace")}
-          <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
+          {(applications.length > 0 || contacts.length > 0) && <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
             <div className="relative flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="mb-2 flex items-center gap-2 text-xs font-extrabold tracking-wide text-teal-700"><Sparkles className="h-4 w-4" />{language === "he" ? "ההזדמנויות הבאות שלכם" : "YOUR NEXT OPPORTUNITIES"}</p>
@@ -3979,7 +3979,7 @@ function WorkspaceHome() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => setShowSmartCapture(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
-              <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
+              <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
               </div>
             </div>
             {applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).length > 0 && (
@@ -4008,31 +4008,19 @@ function WorkspaceHome() {
                 </div>
                 <p className="relative mt-3 text-xs leading-5 text-slate-600">{language === "he" ? "אלו קישורים לחיפושים מותאמים, לא משרות שנאספו או אומתו על ידי CARVIO. בדקו את המיקום והמסננים באתר המקור." : "These are personalized search links, not listings collected or verified by CARVIO. Check location and filters at the source."}</p>
               </>
-            ) : (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm text-slate-700">{language === "he" ? "כדי להציג חיפוש רלוונטי, הגדירו תפקיד ומיקום ועדכנו מסננים ישנים במידת הצורך." : "Set a role and location, and review outdated filters, to see a relevant search."}</p>
-                <a href={`/find?lang=${language}`} className="rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold !text-white transition hover:bg-teal-800">{language === "he" ? "מציאת משרות" : "Find jobs"}</a>
-              </div>
-            )}
-          </section>
+            ) : null}
+          </section>}
 
           {applications.length === 0 && contacts.length === 0 && <section className="first-job-decision" aria-labelledby="first-job-decision-title">
             <div className="first-job-decision-copy">
               <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "הניצחון הראשון שלכם" : "Your first win"}</p>
               <h1 id="first-job-decision-title">{language === "he" ? "יש משרה שאתם שוקלים כרגע?" : "Considering a job right now?"}</h1>
               <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
-              <ol>
-                <li><span>1</span>{language === "he" ? "מוסיפים משרה אמיתית" : "Add a real opportunity"}</li>
-                <li><span>2</span>{language === "he" ? "בוחרים פעולה אחת" : "Choose one next action"}</li>
-                <li><span>3</span>{language === "he" ? "קובעים מועד לחזרה" : "Schedule when to return"}</li>
-              </ol>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
-                <button onClick={() => switchView("search")} type="button">{language === "he" ? "אין לי משרה עדיין — לחיפוש" : "I do not have one yet — search"}</button>
               </div>
               <small><ShieldCheck className="h-4 w-4" />{language === "he" ? "נשמר בסביבת העבודה שלכם. לא נמציא התאמה או ניסיון." : "Saved in your workspace. We never invent fit or experience."}</small>
             </div>
-            <figure aria-hidden="true"><Image alt="" fill priority sizes="(max-width: 700px) calc(100vw - 3rem), 360px" src="/carvio-next-action-recovery-v1.jpg" /></figure>
           </section>}
           {applications.length > 0 && <section aria-label={language === "he" ? "המשך מהנקודה שבה עצרתם" : "Pick up where you left off"} className="mb-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4 sm:p-5">
             <p className="text-xs font-semibold text-emerald-300">{language === "he" ? "ברוכים השבים · ממשיכים מכאן" : "Welcome back · pick up here"}</p>
