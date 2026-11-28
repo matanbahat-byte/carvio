@@ -11228,3 +11228,8 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .home-continue-item strong{font-size:.95rem;overflow-wrap:anywhere}
 .home-continue-item small{font-size:.78rem;color:#3b5565;overflow-wrap:anywhere}
 .home-continue-item em{flex:none;font-style:normal;font-size:.82rem;font-weight:800;color:#0f766e}
+
+/* Design 2.0: fewer decorative blocks on phone */
+@media (max-width:900px){.first-job-decision figure{display:none}}
+.first-job-decision-actions .dashboard-v2-primary{background:#0f766e;color:#fff;border-color:#0f766e;min-height:44px}
+.first-job-decision-actions .dashboard-v2-primary:hover{background:#115e59}
