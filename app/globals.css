@@ -11284,3 +11284,17 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{border:2px solid #ff1493;box-shadow:0 0 0 2px #ff14931a,0 0 13px #ff14934d;background:linear-gradient(145deg,#fff 35%,#fff0fa)}
 .carvio-shell .home-career-tools-free,.carvio-welcome .home-career-tools-free{background:#ff1493;color:#210019;border:1px solid #ff1493;box-shadow:0 0 12px #ff149380,inset 0 1px 0 #ffffff88}
 @media(hover:hover) and (pointer:fine){.carvio-shell .home-career-tool:hover,.carvio-welcome .home-career-tool:hover{border-color:#ff1493;box-shadow:0 0 0 3px #ff149333,0 0 22px #ff149366}}
+
+/* Stage A: five mobile destinations and compact job capture. */
+.carvio-shell .first-job-decision{grid-template-columns:minmax(0,1fr);gap:.65rem;padding:1rem 1.15rem;border-radius:1rem;box-shadow:none}
+.carvio-shell .first-job-decision-copy h1{font-size:1.2rem;line-height:1.35;margin:.35rem 0}
+.carvio-shell .first-job-decision-copy > p:not(.dashboard-v2-label){font-size:.875rem;line-height:1.5;margin:.25rem 0}
+.carvio-shell .first-job-decision-actions{margin-block:.65rem}
+@media(max-width:767px){
+ .carvio-shell{padding-top:.65rem!important;padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))!important}
+ .carvio-shell .calm-mobile-nav{top:auto!important;bottom:max(.45rem,env(safe-area-inset-bottom))!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ .carvio-shell .calm-mobile-nav > button{min-height:48px!important;min-width:0!important}
+ .carvio-shell .mobile-more-menu{top:auto!important;bottom:calc(4.5rem + env(safe-area-inset-bottom))!important;max-height:65dvh;overflow-y:auto}
+ .carvio-shell .first-job-decision{padding:.85rem}
+ .carvio-shell .first-job-decision-actions button{min-height:44px}
+}
