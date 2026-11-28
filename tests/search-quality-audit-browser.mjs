@@ -9,9 +9,9 @@ try{for(const {i,language,width}of scenarios){
  const context=await browser.newContext({viewport:{width,height:844}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`${base}/find?lang=${language}`);
  for(const [name,value]of [['q',role],['country',country],['city',city]])await page.locator(`input[name=${name}]`).fill(value);
- await Promise.all([page.waitForURL(u=>u.searchParams.get('q')===role&&u.hash==='#search-sources'),page.locator('form button[type=submit]').click()]);
+ await Promise.all([page.waitForURL(u=>u.searchParams.get('q')===role&&u.hash===''&&u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  const links=await page.locator('[data-search-provider]').evaluateAll(els=>els.map(el=>({id:el.dataset.searchProvider,url:el.href})));
- assert.equal(links.length,4);assert.ok((await page.locator('#search-sources').innerText()).includes(language==='he'?'שאר המקורות פותחים חיפוש חיצוני, שתוצאותיו לא אומתו.':'Other sources open external searches whose results are not verified.'));assert.deepEqual(errors,[]);
+ assert.equal(links.length,4);assert.ok((await page.locator('#search-sources').innerText()).includes(language==='he'?'המקורות נפתחים בחיפוש חיצוני. בדקו התאמה וזמינות באתר המקור.':'Sources open external searches. Check relevance and availability on the source site.'));assert.deepEqual(errors,[]);
  const urls=Object.fromEntries(links.map(l=>[l.id,new URL(l.url)]));
  const keyword=urls.linkedin.searchParams.get('keywords'),indeed=urls.indeed.searchParams.get('q'),careers=urls.careers.searchParams.get('q');
  const checks={localIndeed:urls.indeed.hostname===domain,roleTranslation:[keyword,indeed].every(q=>q.includes(translation)),verifiedEmployerRoute:urls.careers.pathname==='/company-jobs'&&careers===role&&!!urls.careers.searchParams.get('country')&&!!urls.careers.searchParams.get('city'),noAutomaticAdjacentRoles:!(/Director|Head of/.test(keyword)&&!/Director|Head of/.test(role)),googleRoleParity:!keyword.includes(' OR ')||keyword.split(' OR ').every(term=>decodeURIComponent(urls.google.searchParams.get('q')).includes(term.replace(/[()]/g,''))),noHorizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)};

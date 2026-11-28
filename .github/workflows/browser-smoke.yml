@@ -43,3 +43,38 @@ jobs:
           path: artifacts/browser-smoke/
           if-no-files-found: ignore
           retention-days: 3
+
+  short-search-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.58.2 axe-core@4.11.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build -- --webpack
+      - name: Validate candidate shortened search in both languages and five widths
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3120 > /tmp/carvio-candidate.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3120/find > /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/short-search-browser.mjs
+          node tests/short-search-followthrough-browser.mjs
+          node tests/short-search-analytics-browser.mjs
+        env:
+          CARVIO_BASE_URL: http://127.0.0.1:3120
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: short-search-candidate
+          path: artifacts/short-search/
+          if-no-files-found: ignore
+          retention-days: 7

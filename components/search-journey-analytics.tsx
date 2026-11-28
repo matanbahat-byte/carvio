@@ -6,10 +6,10 @@ import { emitProductEvent } from "@/lib/product-analytics";
 export function SearchJourneyAnalytics({searchKey}:{searchKey:string}) {
  useEffect(()=>{
   const store=window.sessionStorage;
-  try {
+  const timer=window.setTimeout(()=>{try {
    if(!store.getItem("carvio.journey-start")) store.setItem("carvio.journey-start",String(Date.now()));
    if(store.getItem("carvio.journey-search")!==searchKey){emitProductEvent("search_submitted",{screen:"find"});store.setItem("carvio.journey-search",searchKey);}
-  } catch { /* Analytics never blocks searching. */ }
+  } catch { /* Analytics never blocks searching. */ }},0);
   const click=(event:MouseEvent)=>{
    const link=(event.target as Element)?.closest<HTMLAnchorElement>("a[data-search-provider]");
    if(!link)return;
@@ -27,7 +27,7 @@ export function SearchJourneyAnalytics({searchKey}:{searchKey:string}) {
    }catch{}
   };
   document.addEventListener("click",click);document.addEventListener("visibilitychange",visibility);
-  return ()=>{document.removeEventListener("click",click);document.removeEventListener("visibilitychange",visibility);};
+  return ()=>{window.clearTimeout(timer);document.removeEventListener("click",click);document.removeEventListener("visibilitychange",visibility);};
  },[searchKey]);
  return null;
 }

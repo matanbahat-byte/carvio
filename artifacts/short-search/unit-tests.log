@@ -1,0 +1,469 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> carvio@0.1.0 test
+> node --test tests/*.test.mjs
+
+(node:26) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/activation.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ first job decision defaults to tomorrow at 10:00 local time (2.017906ms)
+✔ first job decision requires a real opportunity and a scheduled next move (0.429625ms)
+(node:27) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/analytics-account-session.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ same account callback and reload preserve session (2.624976ms)
+✔ account switch and sign-out rotate session IDs (0.387451ms)
+✔ anonymous identity is not reused for authenticated account (0.730492ms)
+✔ redirect/reload account switches cannot revive the previous account session (3.557639ms)
+✔ signed-out reload invalidates the previous authenticated session (0.738552ms)
+(node:33) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/analytics-active-time.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ short visits retain precise seconds instead of rounding up in 15s ticks (2.250299ms)
+✔ background and unfocused periods never add active time or duplicate telemetry (0.347859ms)
+✔ idle focused tab caps at 60 seconds even if timers were suspended (0.201723ms)
+✔ ongoing interaction extends the activity window without counting idle gaps (0.224475ms)
+✔ only focused foreground tab contributes when switching between tabs (0.396293ms)
+(node:34) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/analytics-delivery.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ restricted storage getters and all methods are optional and never throw (3.293962ms)
+✔ rejected send promises resolve safely and retry preserves exact row identity (7.744219ms)
+✔ unknown and signed-out interactions cannot be reassigned to a later account (0.596498ms)
+✔ in-flight A failure cannot restore A events into B queue or acknowledge for B (0.916657ms)
+✔ overlapping flushes and repeated same-account callbacks do not duplicate batches (0.522309ms)
+✔ server error retains same-account batch; optional callback failures do not reject (0.613628ms)
+✔ unavailable event identifier generation never breaks the underlying interaction (0.410474ms)
+✔ a session-start row keeps its ID across remounts and acknowledgement loss (0.462494ms)
+(node:35) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/application-context-tool.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ exact structured stages select one tool; unknown or ambiguous actions select none (1.035527ms)
+(node:41) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/apply-readiness.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ ready requires source, useful description, organized requirements and real evidence (2.391878ms)
+✔ missing context recommends research without inventing a fit score (1.102108ms)
+✔ Hebrew output identifies a concrete uncovered requirement (0.852997ms)
+(node:42) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/auth-return.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ return marker accepts only local application IDs and supported language within one day (5.669189ms)
+(node:43) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/backup-links.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ legacy backups without new link fields remain valid and unmodified (1.286335ms)
+✔ valid structured links survive JSON roundtrip including unlinked saved evidence (0.405837ms)
+✔ malformed links are rejected before restoration rather than coerced or partially applied (0.412164ms)
+(node:90) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/career-message-context.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ saved career context prefers job-specific evidence and role (1.471321ms)
+✔ CV choices are explicit short excerpts, not contact details or duplicates (0.818532ms)
+(node:98) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/cloud-sync.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ first sign-in unions the two phone applications with an existing desktop workspace (52.286217ms)
+✔ different records and different fields merge without overwriting concurrent work (11.102711ms)
+✔ same-field conflicts preserve both inputs and block automatic overwrite (4.573292ms)
+✔ deletions propagate only when the other device did not edit the deleted record (23.940118ms)
+✔ checkpoint digests do not duplicate document or contact contents (2.298063ms)
+✔ automatic push and pull persist applications, contacts and saved searches across independent devices (57.454369ms)
+✔ an interrupted read never replaces local data or claims a checkpoint (0.55845ms)
+✔ local recovery failure stops cloud changes (11.990249ms)
+✔ an account switch cancels an outstanding read before any upload or restore (0.497422ms)
+✔ edits made during a slow write survive and are replayed using the new revision (23.296655ms)
+✔ compare-and-swap races retry by re-reading and merging the other device (14.714552ms)
+✔ concurrent edit timestamps do not turn independent field changes into a conflict (3.45702ms)
+✔ older clients preserve future root fields in cloud snapshots (3.166391ms)
+✔ cloud-only future fields do not cause an older UI to enter a restore loop (24.294284ms)
+(node:99) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/cloud-workspace.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ first save inserts only and cannot overwrite a cloud workspace created by another device (6.774598ms)
+✔ two devices with the same baseline cannot overwrite each other silently (2.151555ms)
+✔ a baseline from one account cannot update a different account row (0.669156ms)
+✔ network failures propagate without reporting a successful save (0.747837ms)
+✔ local owner and revision must match the signed-in account before upload (0.482121ms)
+✔ invalid or newer schema snapshots cannot replace a local workspace (0.698628ms)
+(node:100) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/company-job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ country is required from location/associated office, never company description or HQ (6.144278ms)
+✔ city aliases and conservative radius never override country; unsupported expansion fails closed (0.994251ms)
+✔ closed deadlines, talent pools, incorrect roles and invalid listing URLs are excluded (2.015402ms)
+✔ published list is followed by a fresh detail check and closed/unknown details fail closed (8.872902ms)
+✔ removed posting never survives a new search or open recheck; requested job is not lost to result cap (6.501146ms)
+✔ employer link preserves selected country city radius and language without using Google (0.699654ms)
+(node:116) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/completion-loop.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ completion options follow the application stage without inventing progress (2.939811ms)
+✔ completion options are available in Hebrew (0.694462ms)
+(node:117) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/contact-links.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ same name never supplies an unrelated contact email (1.822971ms)
+✔ explicit contact order takes precedence over contact-list order and reverse links (6.048861ms)
+✔ only an unambiguous reverse ID link can be used as fallback (0.370672ms)
+(node:131) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/cv-draft.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ current edits and previous copy round trip together; repeated identical generation retains the backup (6.615504ms)
+✔ missing storage starts empty; malformed/unknown persisted versions fail closed (0.708609ms)
+✔ failed storage write cannot replace just the draft while losing its backup (0.613377ms)
+(node:132) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/cv-job-fit.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ selects and reorders only the CV own lines, never rewrites or adds (4.662008ms)
+✔ empty inputs produce no invented content (0.305628ms)
+(node:149) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/decision-support.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ local activation and seven-day measurement show explicit denominators and incomplete windows (4.134236ms)
+✔ goal metrics count explicit assessments and company ranges, not salary expectations (2.828887ms)
+✔ readiness describes prerequisites without a synthetic fit percentage (0.674023ms)
+✔ partial legacy records are accepted, malformed values rejected before restore writes (0.86071ms)
+✔ AI evidence requires concrete fields and explicit requirement IDs; never invents numbers (0.793348ms)
+✔ all template tones preserve standalone claims and block anchorless drafts (1.498445ms)
+✔ all five goals and legacy intent migration are deterministic (0.677675ms)
+✔ source migration preserves legacy text, URL and existing application status (1.019856ms)
+✔ source outcomes exclude Considering and require five submitted records for a rate (0.860681ms)
+✔ personal anchors and independent value sentences never fabricate claims (0.541038ms)
+✔ link/unlink use IDs, deduplicate and do not mutate source data (0.475877ms)
+✔ analytics never store company names, emails, CVs or draft content (0.368463ms)
+✔ local activation ignores unidentifiable sessions, invalid/future events and duplicate starts (0.384424ms)
+✔ local time to first value follows chronological sessions rather than sync array order (0.264096ms)
+(node:166) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/evidence-links.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ outreach from application or explicitly linked contact resolves the same shared evidence (2.140111ms)
+✔ legacy outreach evidence remains available without adding a structured record (0.238097ms)
+✔ restore roundtrip preserves requirement IDs and therefore saved evidence links (1.498837ms)
+✔ CV context includes explicitly linked evidence and keeps unsupported requirements as gaps in both languages (0.623931ms)
+✔ legacy-only CV context remains readable and empty inputs make no claims (0.546658ms)
+✔ display resolves links by ID without persisting copies or counting duplicate notes (0.301035ms)
+✔ reusing evidence creates explicit links without duplicating text or mutating inputs (0.613981ms)
+✔ unlinking all keeps the original evidence and unrelated records (0.289421ms)
+✔ cross-application evidence is never modified (0.581469ms)
+(node:167) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/role-intent.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ VP HR shorthand, punctuation, Hebrew and equivalent titles keep executive HR intent (3.312257ms)
+✔ provider links contain complete quoted HR titles, never bare VP OR HR or compressed vphr (6.357081ms)
+✔ title matching ignores HR in company names and excludes lower ranks and other VP functions (0.983956ms)
+✔ executive HR Google routes target title matches in the Web view and preserve filters (2.714322ms)
+(node:179) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/free-job-board-cache.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ reuses successful responses until expiry, then refreshes (31.195994ms)
+✔ coalesces simultaneous requests for same board (19.370821ms)
+✔ does not cache failed requests (2.108404ms)
+✔ invalid boards never reach network (0.283269ms)
+✔ caller mutation cannot poison cached job details (1.272181ms)
+(node:181) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/free-job-board-fetch.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ fetches only the fixed official endpoint and normalizes result (10.386407ms)
+✔ fails closed on invalid board, non-JSON, oversized and failing response (9.039219ms)
+✔ rejects oversized content-length before consuming response body (1.042821ms)
+✔ rejects oversized streaming response before fully buffering it (2.969863ms)
+(node:187) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/free-job-sources.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ constructs public board URLs without keys or user-controlled hosts (2.926446ms)
+✔ normalizes Greenhouse listings and rejects missing or foreign-host links (1.068978ms)
+✔ normalizes Lever listings without inventing fields (0.540263ms)
+✔ deduplicates identical links without dropping distinct postings (0.709069ms)
+✔ parses real Lever millisecond timestamps and Greenhouse published dates (1.436781ms)
+✔ accepts employer-hosted Greenhouse job only when gh_jid matches API record (0.576647ms)
+✔ uses official EU Lever API host only for explicit EU region (0.39268ms)
+✔ rejects Lever links belonging to a different board or region (1.862316ms)
+✔ deduplicates tracked URLs for one ATS posting without collapsing distinct employers (0.369725ms)
+✔ rejects official Greenhouse links for another board or posting ID (0.717787ms)
+✔ rejects unsupported ATS providers at runtime rather than treating them as Lever (0.368948ms)
+✔ rejects ambiguous duplicate Greenhouse gh_jid parameters on employer-hosted URLs (0.460131ms)
+✔ requires exact official Greenhouse board/jobs/id path structure (0.633326ms)
+✔ rejects local and private employer-hosted Greenhouse application links (1.302143ms)
+✔ fails closed on malformed runtime board configuration (0.754106ms)
+✔ rejects credentialed and custom-port official Greenhouse URLs (0.487449ms)
+✔ normalization drops repeated ATS IDs with distinct tracking URLs (0.563032ms)
+✔ rejects Lever posting URL with a different posting ID (0.344853ms)
+✔ rejects nested Lever paths even when the posting ID matches (0.392924ms)
+(node:196) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Google searches web page content without forcing title or quoted city/country (6.230961ms)
+✔ Google escape hatch removes only time filtering and preserves explicit search intent (1.05387ms)
+✔ career route covers company career pages and ATS hosts without requiring one exact location phrase (2.938864ms)
+✔ Hebrew roles and unknown countries encode safely without invented country codes (0.818319ms)
+✔ all search routes are identified by ID, with Google and career links in both languages (15.086849ms)
+✔ company-site route cannot escape employer platforms through generic career words (2.051738ms)
+(node:201) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Hebrew display labels preserve canonical English values and unknown sources (7.156212ms)
+✔ translated country presentation does not affect generated search URLs or profiles (4.486865ms)
+(node:222) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/interview-preparation.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ practice suggestions use saved examples and identify missing examples without claiming missing ability (1.065174ms)
+✔ only explicit links for this application provide evidence; legacy examples remain (0.27307ms)
+✔ no examples and no requirements have honest empty states in both languages (0.876141ms)
+✔ explicit additions preserve manual content, avoid duplicates, and survive saved application reopen (0.288703ms)
+✔ first-open drafts fill empty preparation fields and never replace saved or manual content (0.816151ms)
+(node:228) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/interview-quick-brief.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ personalized brief includes only saved experience and role-specific practice (2.897752ms)
+✔ Hebrew and description fallback honestly identify missing evidence (1.150278ms)
+✔ quick brief quotes saved CV lines as unproven, labelled leads and never invents stories (1.854738ms)
+✔ numbers alone are not outcomes (0.69019ms)
+✔ result is split out only when a clause states an outcome (0.393739ms)
+✔ a qualitative outcome without a number is kept and no number is invented (0.231819ms)
+(node:235) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-availability.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ only fixed public ATS hosts and exact job routes can trigger requests (2.13257ms)
+✔ published requires matching structured job identity and title (9.113087ms)
+✔ 404 alone never proves closure; a valid board must also omit the posting (1.866114ms)
+✔ blocked, redirected, malformed and unavailable sources remain unknown (16.754376ms)
+✔ unsupported destinations are not fetched and Lever matches posting IDs (1.752195ms)
+✔ unconfirmed identities and board-only availability do not supply autofill details (2.105627ms)
+✔ verified Greenhouse HTML is converted into bounded plain-text JD (4.165299ms)
+✔ verified Lever plain description is preserved, unknown listings never supply JD (5.140507ms)
+✔ Lever imports all sections and source organization metadata without guessing (2.945384ms)
+✔ intro-only Lever descriptions are explicitly partial and company is never guessed from the board slug (0.846713ms)
+(node:237) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-description.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ decodes nested markup before removing tags and scripts, preserving list boundaries (3.524332ms)
+✔ numeric entities, malformed entities and code fragments are bounded and safe plain text (3.589502ms)
+✔ retains full long descriptions and decodes common punctuation entities (6.555168ms)
+(node:239) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-requirements.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ preserves responsibilities and tools beside a signaled requirement (11.857407ms)
+✔ handles Hebrew lines and semicolons without inventing content (8.170984ms)
+✔ empty text stays empty and repeated requirements are deduplicated (7.462162ms)
+✔ retains all four units in the reported case and labels AWS as optional (0.934974ms)
+✔ recognizes standalone skills across separators and languages (6.30662ms)
+✔ encoded ATS HTML preserves requirement sections and excludes code and marketing (0.961452ms)
+✔ marketing-only prose and code do not produce guessed requirements (0.444064ms)
+✔ Hebrew HTML requirements and preferred skills remain distinguishable (0.429362ms)
+✔ source qualification headings stop before compensation and additional marketing (1.171721ms)
+(node:258) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ broader and career-page routes preserve role and location without claiming verified listings (6.210509ms)
+✔ role edits and reload preserve explicit preferences and prompt review (1.45048ms)
+✔ first search starts with a week; stored explicit time choice is preserved (0.23694ms)
+✔ preferred skills and unmapped industry are disclosed, not silently enforced (0.903216ms)
+✔ required typed or chip-selected skills follow one explicit AND path (0.96858ms)
+✔ all relevant field edits invalidate an old snapshot (0.78716ms)
+✔ country change clears old city; following city update retains the new one (0.629507ms)
+✔ 24 hours to week changes only posting time, not user intent (0.958207ms)
+✔ Hebrew and punctuation survive URL encoding without extra exclusions (1.819991ms)
+✔ LinkedIn contract, internship, part-time and workplace parameters are mapped (4.496825ms)
+✔ skills cover the requested role families and unknown roles get no fake tailoring (1.470558ms)
+✔ each source discloses unsupported preferences (0.572882ms)
+✔ captured URLs keep their source without inventing role or company (1.084346ms)
+✔ known company ATS links are classified as company career pages (0.233833ms)
+✔ job link identity ignores tracking tags on either the old or incoming URL (0.39885ms)
+✔ job link identity preserves query and fragment identifiers used by job boards (0.702827ms)
+✔ search result pages cannot be mistaken for individual job opportunities (0.847457ms)
+✔ LinkedIn collections are search pages, not individual postings (0.23688ms)
+(node:260) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/local-data.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ local deletion removes product data and analytics identifiers but preserves preferences (2.568226ms)
+(node:274) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/message-follow-up.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ contact outreach plans against its explicit contact, even when an application is linked (2.22656ms)
+✔ application-only outreach uses its explicit application; missing context never guesses (0.312491ms)
+✔ follow-up date retains local calendar day across month boundaries without mutating clock (0.554864ms)
+✔ captured jobs swap their old review default for a dated follow-up when applied (0.846712ms)
+(node:283) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/message-provenance.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ generation provenance includes only nonempty fields actually used by the template (2.817908ms)
+✔ snapshot is stable after edits and both language cards disclose stale inputs and manual editing (19.593155ms)
+(node:293) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/product-analytics.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ analytics properties keep funnel dimensions and remove personal content (2.51481ms)
+✔ acquisition attribution remains coarse and never stores full URLs (0.855854ms)
+✔ duration buckets retain only coarse engagement ranges (0.233618ms)
+✔ return-visit day keys use the browser local calendar (0.546773ms)
+✔ return prompt appears only after a visit on an earlier local day (0.337934ms)
+✔ analytics properties reject nonfinite numbers and oversized values (0.668172ms)
+(node:300) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ public handoff retains explicit criteria without adding hidden workspace filters (5.314168ms)
+✔ Hebrew handoff supports optional city and bounds input without mutating shared defaults (0.74496ms)
+✔ handoff requires an explicit workspace search and retains its language (1.178663ms)
+✔ public search handoff retains a valid timestamp without inventing one for old links (1.324513ms)
+(node:301) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/recommendations.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ same snapshot and clock return identical recommendations without mutation (5.045757ms)
+✔ Considering remains a saved action, not an application follow-up (0.493764ms)
+✔ completed first action suggests a neutral next move without implying submission (2.873103ms)
+✔ Interview and Offer dates take precedence over undated actions (25.143772ms)
+✔ tomorrow is labeled explicitly instead of appearing as today (0.668193ms)
+✔ a date-only deadline remains due today until the local calendar day ends (0.379659ms)
+✔ closed records never emit ordinary overdue actions (0.45603ms)
+✔ overdue recommendations stay bounded and dismissed actions respect changed labels (1.003659ms)
+✔ networking intent promotes explicit contact actions without inventing urgency (1.086313ms)
+✔ recommendation explanations disclose their basis without inventing a confidence score (1.099462ms)
+✔ stale review identifies only open records with genuinely old activity or deadlines (0.33057ms)
+✔ overdue saved actions retain their text and open the opportunity without assuming submission (0.526502ms)
+(node:309) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/resume-review.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ existing skills, bullets and numbers are acknowledged in either interface language (3.864805ms)
+✔ Hebrew source and responsibility wording are preserved (0.428063ms)
+✔ unrecognized markers do not establish missing achievements (0.550481ms)
+(node:319) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/schedule.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ a meeting never hides a separate action deadline (1.597562ms)
+✔ invalid and empty dates do not create calendar rows (0.71564ms)
+✔ date-only deadlines retain local calendar date and last until end of day (0.829912ms)
+(node:328) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ outbound search benchmark: Software Engineer / Israel / Tel Aviv (6.862643ms)
+✔ outbound search benchmark: מהנדס תוכנה / Israel / תל אביב (1.887353ms)
+✔ outbound search benchmark: HR Director / Israel /  (1.820617ms)
+✔ outbound search benchmark: מנהל משאבי אנוש / Israel /  (0.957998ms)
+✔ outbound search benchmark: Supply Chain Manager / Netherlands / Amsterdam (1.461668ms)
+✔ outbound search benchmark: Product Manager / Germany / Berlin (3.680893ms)
+✔ outbound search benchmark: Data Analyst / Israel / Haifa (0.641938ms)
+✔ outbound search benchmark: מנהל תפעול / Israel /  (0.644972ms)
+✔ outbound search benchmark: Accountant / Israel / Jerusalem (5.427257ms)
+✔ outbound search benchmark: רואה חשבון / Israel / ירושלים (1.583647ms)
+✔ outbound search benchmark: Teacher / Netherlands / Haarlem (0.682144ms)
+✔ outbound search benchmark: Registered Nurse / Germany / Düsseldorf (0.897241ms)
+✔ outbound search benchmark: Graphic Designer / Spain / Madrid (2.02581ms)
+✔ outbound search benchmark: Electrician / Portugal / Lisbon (0.847186ms)
+✔ outbound search benchmark: Marketing Manager / France / Paris (0.619841ms)
+✔ outbound search benchmark: HRBP / United Kingdom / London (1.600643ms)
+✔ outbound search benchmark: QA Engineer / Israel / Beer Sheva (0.679142ms)
+✔ outbound search benchmark: מפתח תוכנה / Israel / חיפה (0.919361ms)
+✔ outbound search benchmark: Operations Manager / Ireland / Dublin (11.25199ms)
+✔ outbound search benchmark: Data Scientist / United States / Boston (0.73066ms)
+(node:330) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ explicit country alias routes providers correctly: ישראל (7.07775ms)
+✔ explicit country alias routes providers correctly: הולנד (2.427492ms)
+✔ explicit country alias routes providers correctly: גרמניה (3.200957ms)
+✔ explicit country alias routes providers correctly:  israel  (1.405059ms)
+✔ explicit country alias routes providers correctly: ארצות הברית (3.914237ms)
+✔ explicit country alias routes providers correctly: אירלנד (1.411134ms)
+✔ explicit country alias routes providers correctly: אוסטרליה (1.121832ms)
+✔ explicit country alias routes providers correctly: italy (0.964285ms)
+✔ unknown countries do not inherit an inferred country bias (0.781507ms)
+(node:350) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ selected title alternatives reach every source with location and mandatory keywords preserved (9.961337ms)
+✔ title suggestions are opt-in, respect seniority, support Hebrew, and never guess unknown roles (2.007503ms)
+✔ selected alternatives deduplicate, cap at four and survive profile restore (0.591622ms)
+✔ alternative title controls disclose selection and render in both languages (18.730174ms)
+✔ posting identity deduplicates LinkedIn country hosts and slugs without merging distinct jobs (1.098849ms)
+(node:351) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ bilingual role equivalents preserve responsibility and unknown senior titles remain literal (4.790166ms)
+✔ searches, employer boards and duplicate postings cannot masquerade as separate saved jobs (1.961017ms)
+(node:363) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ unquoted job title and spaced location: Software Engineer (5.616636ms)
+✔ unquoted job title and spaced location: מנהל משאבי אנוש (1.519813ms)
+✔ unquoted job title and spaced location: Supply Chain Manager (0.763943ms)
+✔ unquoted alternatives retain required skills and exclusion phrases (1.198705ms)
+(node:372) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/job-search.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ shared search carries only encoded criteria and interface language and no account or timing data (3.68273ms)
+(node:373) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/components/usage-intent-picker.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ goal picker renders every canonical variant, including skipped empty use (11.211996ms)
+(node:379) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/ux-context.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ completed application actions count as meaningful momentum (1.445807ms)
+✔ planned future work is not counted and old events expire (0.235573ms)
+✔ the same entity is not double-counted in the seven day window (0.139203ms)
+✔ greetings follow the browser local hour (0.281741ms)
+✔ calendar day offsets use local calendar dates rather than elapsed hours (0.651876ms)
+(node:398) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/815f7c761d56/carvio/lib/workspace-access.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/815f7c761d56/carvio/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ guest workspace stays local and preserves every existing record (1.135729ms)
+✔ first authenticated access protects existing data without moving or uploading it (0.190601ms)
+✔ logout and account switch cannot open a previous account workspace; original account can return (0.301805ms)
+✔ blocked reads and failed owner assignment fail closed (0.210598ms)
+✔ another-tab owner update is respected on the next access check (0.401693ms)
+✔ blocked localStorage property getter fails closed before acquiring storage (0.296919ms)
+ℹ tests 268
+ℹ suites 0
+ℹ pass 268
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2052.010642

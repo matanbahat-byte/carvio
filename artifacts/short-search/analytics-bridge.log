@@ -1,0 +1,6 @@
+▲ Next.js 16.2.10
+- Local:         http://127.0.0.1:43661
+- Network:       http://127.0.0.1:43661
+✓ Ready in 162ms
+PASS analytics he: one event per stage despite reload, elapsed time, no job URLs or personal fields; bridge only, no backend guest persistence claim
+PASS analytics en: one event per stage despite reload, elapsed time, no job URLs or personal fields; bridge only, no backend guest persistence claim

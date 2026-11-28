@@ -1,0 +1,8 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[BABEL] Note: The code generator has deoptimised the styling of /workspace/scratch/815f7c761d56/carvio/app/page.tsx as it exceeds the max of 500KB.
+
+/workspace/scratch/815f7c761d56/carvio/app/page.tsx
+   117:7   warning  'ANALYTICS_SAMPLE_PACK_KEY' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  5009:21  warning  'pct' is assigned a value but never used                        @typescript-eslint/no-unused-vars
+
+✖ 2 problems (0 errors, 2 warnings)

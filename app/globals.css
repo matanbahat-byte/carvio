@@ -11309,3 +11309,8 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .search-short-flow a, .search-short-flow button { min-height: 44px; }
 .search-short-flow input { font-size: 16px; }
 .search-short-flow #search-sources { scroll-margin-top: 0; }
+.modal-dialog-shell:has(.smart-capture) button,
+.modal-dialog-shell:has(.smart-capture) input,
+.modal-dialog-shell:has(.smart-capture) select,
+.modal-dialog-shell:has(.smart-capture) summary { min-height: 44px; min-width: 44px; }
+.modal-dialog-shell:has(.smart-capture) input { font-size: 16px; }
