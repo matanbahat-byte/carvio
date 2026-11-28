@@ -11233,3 +11233,41 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 @media (max-width:900px){.first-job-decision figure{display:none}}
 .first-job-decision-actions .dashboard-v2-primary{background:#0f766e;color:#fff;border-color:#0f766e;min-height:44px}
 .first-job-decision-actions .dashboard-v2-primary:hover{background:#115e59}
+
+/* Design 2.0: 44px minimum touch targets on Home utilities */
+.hero-utility-actions button,.hero-utility-actions a{min-height:44px}
+.hero-icon-button{min-width:44px;min-height:44px}
+.calm-quick-add{min-width:44px;min-height:44px}
+
+/* Design 2.0 phone nav: bottom bar (Home, Job Search, Applications, Contacts, Tools), safe-area aware */
+@media (max-width: 767px) {
+  .calm-mobile-nav {
+    top: auto !important;
+    bottom: max(0.35rem, env(safe-area-inset-bottom)) !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+  .calm-mobile-nav > button:not(.calm-quick-add) { min-height: 3rem !important; min-width: 44px; }
+  .calm-mobile-nav > .calm-quick-add {
+    position: fixed !important;
+    inset-inline-end: 0.75rem;
+    bottom: calc(4.6rem + env(safe-area-inset-bottom)) !important;
+    width: 3rem !important; height: 3rem !important;
+    box-shadow: 0 6px 18px rgba(15,118,110,.28);
+  }
+  .carvio-shell { padding-top: calc(3.4rem + env(safe-area-inset-top)) !important; padding-bottom: calc(6.2rem + env(safe-area-inset-bottom)) !important; }
+  .calm-mobile-more-top {
+    position: fixed; z-index: 1000; top: max(0.4rem, env(safe-area-inset-top)); inset-inline-end: 0.5rem;
+    width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--cv-border-strong, #cbd5e1); border-radius: 0.9rem; background: #fff; color: #0f172a;
+  }
+  .mobile-more-menu { top: calc(3.4rem + env(safe-area-inset-top)) !important; }
+}
+@media (min-width: 768px) { .calm-mobile-more-top { display: none; } }
+@media (max-width: 767px) {
+  .calm-mobile-nav > button:not(.calm-quick-add) { font-size: clamp(0.62rem, 3vw, 0.7rem) !important; }
+}
+.home-value-header{margin:.25rem 0 .75rem}
+.home-value-header h1{margin:0;font-size:clamp(1.5rem,5.6vw,2rem);line-height:1.2;font-weight:800;color:#0f172a;letter-spacing:-.01em}
+.home-value-header p{margin:.3rem 0 0;font-size:.95rem;line-height:1.5;color:#475569}
+.home-value-header{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important}
+body:has(.modal-overlay) .calm-mobile-more-top{display:none !important}
