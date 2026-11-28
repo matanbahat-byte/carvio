@@ -17,7 +17,7 @@ try{for(const width of [390,1366].filter(x=>!process.env.CARVIO_QA_WIDTH||String
  const generate=()=>review.getByRole('button',{name:language==='he'?'יצירת טיוטה נקייה':'Create clean draft',exact:true});
  const restore=()=>review.getByRole('button',{name:language==='he'?'שחזור הטיוטה הקודמת':'Restore previous draft',exact:true});
  const read=()=>page.evaluate(({key,demo})=>JSON.parse((demo?sessionStorage:localStorage).getItem(key)),{key,demo});
- const openCv=async()=>{if(width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(4).click();else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(1).click();}await page.locator('.tools-picker button').filter({hasText:/Match your CV|התאמת קורות חיים/}).first().click();await generate().waitFor();};
+ const openCv=async()=>{const entry=page.locator('#home-career-tools [data-home-career-tool="cv"]');await entry.waitFor({state:'visible'});await entry.click();await review.waitFor({state:'visible'});await generate().waitFor({state:'visible'});};
  const fillSource=async text=>{if(!await source().isVisible())await review.getByText(language==='he'?'הדבקת טקסט או עריכת הטקסט שחולץ':'Paste text or edit extracted text',{exact:true}).click();await source().fill(text);};
  const answer=async(button,accept)=>{const pending=page.waitForEvent('dialog',{timeout:15000}),click=button.click();const dialog=await pending;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),language==='he'?/עותק קודם/:/previous copy/);await (accept?dialog.accept():dialog.dismiss());await click;};
  await openCv();await fillSource('Original source');await generate().click();await draft().fill('Manual A\nעריכה מקורית');
