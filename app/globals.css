@@ -11245,3 +11245,37 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 @media(min-width:901px){.carvio-shell .home-career-tools-grid{gap:.85rem}.carvio-shell .home-career-tool{min-height:96px;padding:1rem}.carvio-shell .home-career-tool-icon{width:2.75rem;height:2.75rem}}
 @media(max-width:600px){.carvio-shell .home-career-tools{padding:.75rem}.carvio-shell .home-career-tools-heading{margin-bottom:.5rem}.carvio-shell .home-career-tools-grid{gap:.5rem}.carvio-shell .home-career-tool{min-height:56px;padding:.5rem .65rem}.carvio-shell .home-career-tool-copy small{font-size:.8125rem}.carvio-shell .home-search-first h2{font-size:1.5rem}.carvio-shell .home-search-first-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.carvio-shell .home-search-first-form{grid-template-columns:minmax(0,1fr)}.carvio-shell .home-career-tools-heading{flex-wrap:wrap}}
+
+/* Premium career action gloss */
+.carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{
+ position:relative;isolation:isolate;overflow:hidden;
+ border:1.5px solid #e879b9;
+ background:linear-gradient(145deg,#fff 15%,#fff7fc 65%,#fdf0f8);
+ box-shadow:0 0 0 2px #ec489914,0 3px 12px #ec48991f,inset 0 1px 0 #fff;
+ transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+.carvio-shell .home-career-tools-free,.carvio-welcome .home-career-tools-free{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:linear-gradient(145deg,#fff0f8,#f9a8d4);
+ color:#831843;border:1px solid #ec4899;
+ box-shadow:0 0 0 2px #ec48991a,0 2px 10px #ec489940,inset 0 1px 0 #fff;
+ padding:.3rem .7rem;font-weight:800;
+}
+.carvio-shell .home-career-tool::after,.carvio-welcome .home-career-tool::after,
+.carvio-shell .home-career-tools-free::after,.carvio-welcome .home-career-tools-free::after{
+ content:"";display:block;position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.85) 49%,transparent 68%);
+ transform:translateX(-130%);opacity:0;
+}
+@keyframes carvio-career-gloss{0%{transform:translateX(-130%);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateX(130%);opacity:0}}
+@media(hover:hover) and (pointer:fine){
+ .carvio-shell .home-career-tool:hover,.carvio-welcome .home-career-tool:hover{transform:translateY(-2px);border-color:#db2777;box-shadow:0 0 0 3px #ec489926,0 8px 22px #ec489933}
+ .carvio-shell .home-career-tool:hover::after,.carvio-welcome .home-career-tool:hover::after,
+ .carvio-shell .home-career-tools-free:hover::after,.carvio-welcome .home-career-tools-free:hover::after{animation:carvio-career-gloss .8s ease-out both}
+}
+.carvio-shell .home-career-tool:active::after,.carvio-welcome .home-career-tool:active::after,
+.carvio-shell .home-career-tool:focus-visible::after,.carvio-welcome .home-career-tool:focus-visible::after{animation:carvio-career-gloss .8s ease-out both}
+@media(prefers-reduced-motion:reduce){
+ .carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{transition:none;transform:none}
+ .carvio-shell .home-career-tool::after,.carvio-welcome .home-career-tool::after,.carvio-shell .home-career-tools-free::after,.carvio-welcome .home-career-tools-free::after{animation:none!important;opacity:0}
+}
