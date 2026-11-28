@@ -11176,3 +11176,14 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .home-career-tool:nth-child(3) .home-career-tool-icon { background:#fce7f3; color:#be185d; }
 .home-career-tool-arrow { color:#be185d; }
 .home-career-tool-copy strong { color:#172b39; }
+/* Design 2.0 palette: pale-pink free badge, neutral resting frames, pink only on hover/focus. One-line value stays visible on phone. */
+.home-career-tools-free { background:#fce7f3; color:#9d174d; border:1px solid #fbcfe8; }
+.home-career-tools { border:1px solid #dcebe7; box-shadow:0 8px 24px rgba(23,43,57,.05); }
+.home-career-tool { border:1px solid #e3eeea; box-shadow:0 4px 14px rgba(23,43,57,.06); }
+.tools-picker button { border:1px solid #e3eeea; box-shadow:0 4px 14px rgba(23,43,57,.05); }
+.home-career-tool:focus-visible, .home-career-tool:active, .tools-picker button:focus-visible, .tools-picker button:active { border-color:#f472b6; box-shadow:0 0 0 3px rgba(244,114,182,.25); }
+@media (hover:hover) and (pointer:fine) {
+  .home-career-tool:hover, .tools-picker button:hover { border-color:#f472b6; box-shadow:0 8px 22px rgba(236,72,153,.16); }
+}
+.home-career-tool-copy small, .carvio-welcome .home-career-tool-copy small { display:block; }
+@media (max-width: 900px) { .home-career-tool { min-height:64px; } .home-career-tool-copy small { font-size:.72rem; } }
