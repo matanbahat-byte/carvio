@@ -11154,7 +11154,7 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .flow-next-step { margin:.25rem 0 .6rem; padding:.6rem .8rem; border-radius:.8rem; font-size:.84rem; line-height:1.5; background:color-mix(in srgb,#0f766e 7%,#ffffff); color:#0f172a; }
 .flow-next-step[data-state="needed"] { background:#fdf2f8; color:#701a75; }
 /* The Tools list is the full version of the Overview tool cards: same pink frame and hover. */
-.tools-picker button { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid rgba(192,38,211,.75); transition: border-color .2s, box-shadow .2s; }
+.tools-picker button { position:relative; overflow:hidden; isolation:isolate; border:1px solid rgba(192,38,211,.4); transition: border-color .2s, box-shadow .2s; }
 .tools-picker button::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(105deg, transparent 35%, rgba(217,70,239,.20) 50%, transparent 65%); transform:translateX(-130%); }
 .tools-picker button:focus-visible, .tools-picker button:active { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.2); }
 @media (hover:hover) and (pointer:fine) {
@@ -11167,3 +11167,12 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 /* Keep the floating language toggle clear of the first button below it. */
 .carvio-language-bar { min-height: 3.25rem; }
 @media (max-width: 767px) { .carvio-language-bar.carvio-workspace-language { margin-bottom: .75rem; } }
+/* Home direction: calm mint panel, soft white tool cards, one tinted icon tile per tool, fuchsia kept as a thin accent. */
+.home-career-tools { background:#f1fbf8; border:1px solid rgba(192,38,211,.28); border-radius:1.5rem; box-shadow:0 10px 30px rgba(23,43,57,.06); }
+.home-career-tool { background:#ffffff; border:1px solid rgba(192,38,211,.4); border-radius:1.1rem; box-shadow:0 6px 18px rgba(23,43,57,.07); }
+.home-career-tool-icon { border-radius:.8rem; }
+.home-career-tool:nth-child(1) .home-career-tool-icon { background:#cff5e8; color:#0f766e; }
+.home-career-tool:nth-child(2) .home-career-tool-icon { background:#e2f4f1; color:#115e59; }
+.home-career-tool:nth-child(3) .home-career-tool-icon { background:#fce7f3; color:#be185d; }
+.home-career-tool-arrow { color:#be185d; }
+.home-career-tool-copy strong { color:#172b39; }
