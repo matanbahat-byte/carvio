@@ -11140,16 +11140,27 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 
 /* Flow guidance shared by the tools: what is ready, what is needed now, what comes next. */
 .flow-steps { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.5rem; }
-.flow-steps li { display:flex; align-items:center; gap:.7rem; padding:.7rem .85rem; border:1px solid var(--cv-border,#cfe3df); border-radius:.9rem; background:var(--cv-surface,#fff); }
-.flow-steps li[data-state="done"] { background:color-mix(in srgb,var(--cv-primary,#0f766e) 6%,var(--cv-surface,#fff)); }
-.flow-steps li[data-state="now"] { border-color:var(--cv-primary,#0f766e); box-shadow:0 0 0 3px color-mix(in srgb,var(--cv-primary,#0f766e) 14%,transparent); }
-.flow-steps li[data-state="next"] { opacity:.72; }
-.flow-steps-dot { flex:none; width:1.7rem; height:1.7rem; display:grid; place-items:center; border-radius:999px; font-size:.78rem; font-weight:800; background:color-mix(in srgb,var(--cv-primary,#0f766e) 12%,transparent); color:var(--cv-primary-ink,#115e59); }
-.flow-steps li[data-state="done"] .flow-steps-dot { background:var(--cv-primary,#0f766e); color:#fff; }
+.flow-steps li { display:flex; align-items:center; gap:.7rem; padding:.7rem .85rem; border:1px solid #cfe3df; border-radius:.9rem; background:#ffffff; }
+.flow-steps li[data-state="done"] { background:color-mix(in srgb,#0f766e 6%,#ffffff); }
+.flow-steps li[data-state="now"] { border-color:#0f766e; box-shadow:0 0 0 3px color-mix(in srgb,#0f766e 14%,transparent); }
+.flow-steps li[data-state="next"] { border-style:dashed; }
+.flow-steps-dot { flex:none; width:1.7rem; height:1.7rem; display:grid; place-items:center; border-radius:999px; font-size:.78rem; font-weight:800; background:color-mix(in srgb,#0f766e 12%,transparent); color:#115e59; }
+.flow-steps li[data-state="done"] .flow-steps-dot { background:#0f766e; color:#fff; }
 .flow-steps-copy { display:grid; gap:.15rem; min-width:0; flex:1; }
-.flow-steps-copy strong { font-size:.9rem; color:var(--cv-text,#0f172a); }
-.flow-steps-copy small { font-size:.78rem; line-height:1.45; color:var(--cv-muted,#475569); }
-.flow-steps-cta { flex:none; min-height:44px; padding:.4rem .9rem; border-radius:999px; border:0; background:var(--cv-primary,#0f766e); color:#fff; font-weight:750; font-size:.82rem; }
+.flow-steps-copy strong { font-size:.9rem; color:#0f172a; }
+.flow-steps-copy small { font-size:.78rem; line-height:1.45; color:#475569; }
+.flow-steps-cta { flex:none; min-height:44px; padding:.4rem .9rem; border-radius:999px; border:0; background:#0f766e; color:#fff; font-weight:750; font-size:.82rem; }
 @media (max-width:600px) { .flow-steps li { flex-wrap:wrap; } .flow-steps-cta { width:100%; } }
-.flow-next-step { margin:.25rem 0 .6rem; padding:.6rem .8rem; border-radius:.8rem; font-size:.84rem; line-height:1.5; background:color-mix(in srgb,var(--cv-primary,#0f766e) 7%,var(--cv-surface,#fff)); color:var(--cv-text,#0f172a); }
+.flow-next-step { margin:.25rem 0 .6rem; padding:.6rem .8rem; border-radius:.8rem; font-size:.84rem; line-height:1.5; background:color-mix(in srgb,#0f766e 7%,#ffffff); color:#0f172a; }
 .flow-next-step[data-state="needed"] { background:#fdf2f8; color:#701a75; }
+/* The Tools list is the full version of the Overview tool cards: same pink frame and hover. */
+.tools-picker button { position:relative; overflow:hidden; isolation:isolate; border:1.5px solid color-mix(in srgb,#c026d3 42%, #cfe3df); transition: border-color .2s, box-shadow .2s; }
+.tools-picker button::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(105deg, transparent 35%, rgba(217,70,239,.20) 50%, transparent 65%); transform:translateX(-130%); }
+.tools-picker button:focus-visible, .tools-picker button:active { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.2); }
+@media (hover:hover) and (pointer:fine) {
+  .tools-picker button:hover { border-color:#c026d3; box-shadow:0 0 0 3px rgba(192,38,211,.14), 0 8px 24px rgba(192,38,211,.20); }
+  .tools-picker button:hover::after { animation: cv-pink-shimmer .9s ease-out 1; }
+}
+[dir="rtl"] .tools-picker button::after { transform:translateX(-130%); }
+@media (prefers-reduced-motion: reduce) { .tools-picker button::after { animation:none !important; } }
+@media (max-width: 600px) { .tools-picker { gap:.75rem; } }
