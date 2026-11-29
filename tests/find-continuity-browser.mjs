@@ -22,6 +22,7 @@ try{for(const lang of ['he','en']){
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),role);assert.equal((await read()).lastSearchedAt,saved.lastSearchedAt);
  // A public visitor must not overwrite preferences belonging to an authenticated account.
  await page.evaluate(()=>localStorage.setItem('carvio.cloud-local-owner.v1','qa-other-owner'));
+ await page.evaluate(()=>{const d=document.querySelector('#edit-search');if(d)d.open=true;});
  await page.locator('input[name=q]').fill('Different Role');await Promise.all([page.waitForURL(u=>u.searchParams.get('q')==='Different Role'),page.locator('form[data-find-search] button[type=submit]').click()]);
  assert.equal((await read()).role,role);
  console.log(`PASS continuity ${lang}: anonymous mobile round trip/reload, canonical shared profile, timestamp preserved, owned workspace protected`);await context.close();
