@@ -20,7 +20,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA source role',company:'QA source company',location:'Tel Aviv',jobDescription:'Requirements\nSQL\n3 years of experience',descriptionStatus:'available'}}}));
  await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill(lang==='he'?'מנהל משאבי אנוש':'VP HR');await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
  await Promise.all([page.waitForURL(u=>u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
- await page.locator('#public-job-url').waitFor();await page.waitForTimeout(500);
+ await page.locator('#public-job-url').waitFor({state:'attached'});await page.waitForTimeout(500);
  assert.equal(await page.evaluate(()=>scrollY),0,'Search starts at top');
  const sources=page.locator('a[data-search-provider]');assert.equal(await sources.first().getAttribute('data-search-provider'),'linkedin');
  for(const source of await sources.all()){assert.equal(await source.getAttribute('target'),'_blank');const box=await source.boundingBox();assert.ok(box.height>=44);}
@@ -33,7 +33,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  assert.deepEqual(violations.map(v=>({id:v.id,nodes:v.nodes.length})),[],'Public search accessibility');
  if([390,1440].includes(width))await page.screenshot({path:`${artifactDir}/after-${lang}-${width}.png`,fullPage:true,caret:'initial'});
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),lang==='he'?'מנהל משאבי אנוש':'VP HR');
- await page.waitForFunction(()=>!document.querySelector('#public-job-url').form.querySelector('button').disabled);
+ await page.locator('details').filter({has:page.locator('#public-job-url')}).locator('summary').first().click();await page.locator('#public-job-url').waitFor();await page.waitForFunction(()=>!document.querySelector('#public-job-url').form.querySelector('button').disabled);
  const [external]=await Promise.all([context.waitForEvent('page'),sources.first().click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
  await page.locator('#public-job-url').fill('https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012');
  await page.locator('#public-job-url').locator('..').getByRole('button',{name:lang==='he'?'בדיקת הפרטים':'Review details',exact:true}).click();
