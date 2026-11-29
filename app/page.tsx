@@ -3918,15 +3918,15 @@ function WorkspaceHome() {
           <div>
             <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
             <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "הצעד הבא בקריירה שלך" : "Your next career move"}</h2>
-            <p>{language === "he" ? "כלים אישיים שמתחילים מהמידע שכבר שמרת." : "Personal career tools that start with the information you have saved."}</p>
+            <p>{language === "he" ? "להתבלט, להגיע מוכנים ולהתקדם בקריירה." : "Stand out. Feel prepared. Get ahead."}</p>
           </div>
           
         </div>
         <div className="home-career-tools-grid">
-          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
+          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
             <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
               <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
-              <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
+              <span className="home-career-tool-copy"><strong>{title}</strong><small>{language === "he" ? (id === HOME_TOOL_IDS[0] ? "ליצור רושם ראשוני חזק" : id === HOME_TOOL_IDS[1] ? "להתכונן בביטחון" : "לגלות חוזקות ופערים") : (id === HOME_TOOL_IDS[0] ? "Make a stronger first impression" : id === HOME_TOOL_IDS[1] ? "Practice with confidence" : "Discover your strengths and gaps")}</small></span>
               <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
             </button>
           ))}
@@ -4069,7 +4069,7 @@ function WorkspaceHome() {
             <div className="first-job-decision-copy">
               <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "שמירת משרה" : "Save a job"}</p>
               <h1 id="first-job-decision-title">{language === "he" ? "מצאתם משרה מעניינת?" : "Found an interesting job?"}</h1>
-              <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
+              <p>{language === "he" ? "שמרו את המשרה ותכננו את הצעד הבא." : "Save it and plan your next move."}</p>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
               </div>
