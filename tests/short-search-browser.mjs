@@ -18,7 +18,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  // Explicit network fixture, never presented as live results or saved to a customer account.
  await context.route('https://www.linkedin.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>External source test boundary</title>'}));
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA source role',company:'QA source company',location:'Tel Aviv',jobDescription:'Requirements\nSQL\n3 years of experience',descriptionStatus:'available'}}}));
- await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill(lang==='he'?'מנהל משאבי אנוש':'VP HR');await page.locator('input[name=country]').fill(lang==='he'?'ישראל':'Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
+ await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill(lang==='he'?'מנהל משאבי אנוש':'VP HR');await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
  await Promise.all([page.waitForURL(u=>u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  await page.locator('#public-job-url').waitFor();await page.waitForTimeout(500);
  assert.equal(await page.evaluate(()=>scrollY),0,'Search starts at top');
