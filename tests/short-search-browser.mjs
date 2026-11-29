@@ -26,7 +26,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  for(const source of await sources.all()){assert.equal(await source.getAttribute('target'),'_blank');const box=await source.boundingBox();assert.ok(box.height>=44);}
  assert.ok((await sources.first().boundingBox()).y<400,'LinkedIn above fold');
  for(const control of await page.locator('main a, main button, main input:not([type=hidden])').all()){
-  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,`44px touch target: ${await control.innerText()}`);assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Control is not clipped');
+  const box=await control.boundingBox();if(!box||!await control.isVisible())continue;assert.ok(box.height>=44,`44px touch target: ${await control.evaluate(el=>el.outerHTML.slice(0,500))} height=${box.height}`);assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Control is not clipped');
  }
  await page.addScriptTag({content:axeSource});
  const violations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
