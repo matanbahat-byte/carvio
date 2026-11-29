@@ -6,7 +6,7 @@ try{for(const lang of ['he','en']){
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
  const role=lang==='he'?'מנהל משאבי אנוש':'Software Engineer';
  await page.goto(`${base}/find?lang=${lang}`);
- await page.locator('input[name=q]').fill(role);await page.locator('input[name=country]').fill(lang==='he'?'ישראל':'Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
+ await page.locator('input[name=q]').fill(role);await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
  await Promise.all([page.waitForURL(u=>u.hash===''&&u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.search-profile.v1')));
  const saved=await read();assert.equal(saved.role,role);assert.equal(saved.country,'Israel');assert.equal(saved.location,'Tel Aviv');assert.ok(Number.isFinite(Date.parse(saved.lastSearchedAt)));
@@ -17,7 +17,7 @@ try{for(const lang of ['he','en']){
  assert.equal((await read()).lastSearchedAt,saved.lastSearchedAt);
  await page.getByRole('link',{name:lang==='he'?'שינוי חיפוש':'Edit search',exact:true}).click();
  await page.waitForURL('**/find?*');
- for(const [key,value] of [['q',role],['country','Israel'],['city','Tel Aviv']])assert.equal(await page.locator(`input[name=${key}]`).inputValue(),value);
+ for(const [key,value] of [['q',role],['country','Israel'],['city','Tel Aviv']])assert.equal(await page.locator(`${key==='country'?'select':'input'}[name=${key}]`).inputValue(),value);
  assert.equal(new URL(page.url()).searchParams.get('searchedAt'),saved.lastSearchedAt);
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),role);assert.equal((await read()).lastSearchedAt,saved.lastSearchedAt);
  // A public visitor must not overwrite preferences belonging to an authenticated account.
