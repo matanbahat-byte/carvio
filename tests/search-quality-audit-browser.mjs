@@ -8,7 +8,7 @@ try{for(const {i,language,width}of scenarios){
  const [role,country,city,translation,domain]=cases[i];
  const context=await browser.newContext({viewport:{width,height:844}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`${base}/find?lang=${language}`);
- for(const [name,value]of [['q',role],['country',country],['city',city]])await page.locator(`input[name=${name}]`).fill(value);
+ for(const [name,value]of [['q',role],['country',country],['city',city]])name==='country' ? await page.locator('select[name=country]').selectOption(value) : await page.locator(`input[name=${name}]`).fill(value);
  await Promise.all([page.waitForURL(u=>u.searchParams.get('q')===role&&u.hash===''&&u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  const links=await page.locator('[data-search-provider]').evaluateAll(els=>els.map(el=>({id:el.dataset.searchProvider,url:el.href})));
  assert.equal(links.length,4);assert.ok((await page.locator('#search-sources').innerText()).includes(language==='he'?'המקורות נפתחים בחיפוש חיצוני. בדקו התאמה וזמינות באתר המקור.':'Sources open external searches. Check relevance and availability on the source site.'));assert.deepEqual(errors,[]);
