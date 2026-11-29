@@ -20,7 +20,7 @@ for(const language of ['he','en'])for(const width of [390,1440]){
  assert.equal(new URL(await edit.getAttribute('href'),base).searchParams.get('lang'),language);
  await button.click();await page.locator('#search-results').waitFor();
  assert.equal(await page.locator('input[list=carvio-role-options]').inputValue(),profile.role);
- assert.equal(await page.locator('input[list=carvio-city-options]').inputValue(),profile.location);
+ assert.equal(await page.getByPlaceholder(language==='he'?'הקלד עיר':'Enter city',{exact:true}).first().inputValue(),profile.location);
  assert.equal(await page.getByRole('combobox',{name:language==='he'?'מדינה':'Country',exact:true}).inputValue(),profile.country);
  const source=page.locator('a[href*="linkedin.com/jobs/search"]:visible').first();
  await source.waitFor();assert.ok(new URL(await source.getAttribute('href')).searchParams.get('location').includes('Tel Aviv'));
