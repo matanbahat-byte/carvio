@@ -11328,3 +11328,10 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .carvio-shell .first-job-decision-copy small{font-size:.75rem;line-height:1.4}
 .carvio-shell .calm-mobile-nav > .calm-mobile-applications:not(.calm-mobile-tab-active),.carvio-welcome .calm-mobile-nav > .calm-mobile-applications:not(.calm-mobile-tab-active){background:transparent!important;color:#64748b!important}
 @media(prefers-reduced-motion:reduce){.home-career-tools-free::before,.home-career-tools-free::after{animation:none}.carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{transition:none;transform:none!important}}
+
+/* Shared career workspace CTA */
+@property --workspace-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.career-workspace-cta { --workspace-angle: 0deg; border: 2px solid transparent !important; background: linear-gradient(#f4fffb,#e7faf5) padding-box, conic-gradient(from var(--workspace-angle), #0f766e, #5eead4, #f9a8d4, #0f766e) border-box !important; min-height: 44px; box-shadow: 0 3px 12px #0f766e26; animation: workspace-border-spin 5s linear infinite; }
+@keyframes workspace-border-spin { to { --workspace-angle: 360deg; } }
+.career-workspace-cta:hover { box-shadow: 0 4px 16px #0f766e40; }
+@media (prefers-reduced-motion: reduce) { .career-workspace-cta { animation: none; } }
