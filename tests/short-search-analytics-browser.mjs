@@ -6,7 +6,7 @@ const base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:43661';
 for(const lang of ['he','en']){
  const browser=await chromium.launch(launch);
  try{
- const context=await browser.newContext({viewport:{width:390,height:900}}),page=await context.newPage();
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:900}}),page=await context.newPage();
  await protectHostedPreview(context,base);
  await context.addInitScript(()=>window.addEventListener('carvio:product-event',event=>{
   const events=JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]');events.push(event.detail);sessionStorage.setItem('qa.journey-events',JSON.stringify(events));

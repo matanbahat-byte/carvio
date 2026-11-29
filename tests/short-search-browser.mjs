@@ -12,7 +12,7 @@ await mkdir(artifactDir,{recursive:true});
 for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  const browser=await chromium.launch(launch);
  try {
- const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage();
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width,height:900}}),page=await context.newPage();
  await protectHostedPreview(context,base);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  // Explicit network fixture, never presented as live results or saved to a customer account.

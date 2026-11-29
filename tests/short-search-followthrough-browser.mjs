@@ -6,7 +6,7 @@ const base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:43661';
 for(const lang of ['he','en']){
  const browser=await chromium.launch(launch);
  try{
- const context=await browser.newContext({viewport:{width:390,height:900}});let page=await context.newPage();
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:900}});let page=await context.newPage();
  await protectHostedPreview(context,base);
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA role',company:'QA company',location:'Tel Aviv',jobDescription:'Requirements\nSQL',descriptionStatus:'available'}}}));
  const url='https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012';
