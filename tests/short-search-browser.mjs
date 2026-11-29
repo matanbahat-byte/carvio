@@ -1,3 +1,4 @@
+import {protectHostedPreview} from './hosted-preview-access.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -6,11 +7,13 @@ const axeSource=await readFile(process.env.CARVIO_AXE_SOURCE||require.resolve('a
 const {chromium}=await import(process.env.CARVIO_PLAYWRIGHT_MODULE||'playwright');
 let launch={headless:true};if(process.env.CARVIO_CHROMIUM_PACKAGE){const {default:c}=await import(process.env.CARVIO_CHROMIUM_PACKAGE);launch={...launch,args:c.args,executablePath:await c.executablePath()};}
 const base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:43661';
-await mkdir('artifacts/short-search',{recursive:true});
+const artifactDir=process.env.CARVIO_ARTIFACT_DIR||'artifacts/short-search';
+await mkdir(artifactDir,{recursive:true});
 for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  const browser=await chromium.launch(launch);
  try {
  const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage();
+ await protectHostedPreview(context,base);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  // Explicit network fixture, never presented as live results or saved to a customer account.
  await context.route('https://www.linkedin.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>External source test boundary</title>'}));
@@ -28,7 +31,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await page.addScriptTag({content:axeSource});
  const violations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
  assert.deepEqual(violations.map(v=>({id:v.id,nodes:v.nodes.length})),[],'Public search accessibility');
- if([390,1440].includes(width))await page.screenshot({path:`artifacts/short-search/after-${lang}-${width}.png`,fullPage:true,caret:'initial'});
+ if([390,1440].includes(width))await page.screenshot({path:`${artifactDir}/after-${lang}-${width}.png`,fullPage:true,caret:'initial'});
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),lang==='he'?'מנהל משאבי אנוש':'VP HR');
  await page.waitForFunction(()=>!document.querySelector('#public-job-url').form.querySelector('button').disabled);
  const [external]=await Promise.all([context.waitForEvent('page'),sources.first().click()]);await external.waitForLoadState();await external.close();await page.bringToFront();

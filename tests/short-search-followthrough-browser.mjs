@@ -1,3 +1,4 @@
+import {protectHostedPreview} from './hosted-preview-access.mjs';
 import assert from 'node:assert/strict';
 const {chromium}=await import(process.env.CARVIO_PLAYWRIGHT_MODULE||'playwright');
 let launch={headless:true};if(process.env.CARVIO_CHROMIUM_PACKAGE){const {default:c}=await import(process.env.CARVIO_CHROMIUM_PACKAGE);launch={...launch,args:c.args,executablePath:await c.executablePath()};}
@@ -6,6 +7,7 @@ for(const lang of ['he','en']){
  const browser=await chromium.launch(launch);
  try{
  const context=await browser.newContext({viewport:{width:390,height:900}});let page=await context.newPage();
+ await protectHostedPreview(context,base);
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA role',company:'QA company',location:'Tel Aviv',jobDescription:'Requirements\nSQL',descriptionStatus:'available'}}}));
  const url='https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012';
  const enter=async(link)=>{
