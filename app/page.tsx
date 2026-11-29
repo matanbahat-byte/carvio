@@ -406,7 +406,7 @@ type QuickUpdateDraft = Pick<Application, "status" | "trafficLight" | "nextStep"
 
 
 const roleSuggestions = ["Supply Chain Manager", "Operations Manager", "Procurement Manager", "Logistics Manager", "HR Business Partner", "Senior HR Business Partner", "People Partner", "HR Manager", "People Operations Manager", "Talent Acquisition Partner", "Organizational Development Manager", "Employee Experience Manager"];
-const countryOptions = ["Netherlands", "Israel", "United Kingdom", "Germany", "France", "Spain", "Portugal", "Belgium", "United States", "Canada", "Other"];
+const countryOptions = ["Netherlands", "Israel", "United Kingdom", "Germany", "France", "Spain", "Portugal", "Belgium", "United States", "Canada", "Ireland", "Australia", "Italy", "Other"];
 const pilotQuestions = [
   "How easy was it to understand what Carvio does?",
   "How easy was it to add and manage applications?",
