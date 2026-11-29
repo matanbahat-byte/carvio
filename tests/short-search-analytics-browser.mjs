@@ -17,7 +17,7 @@ for(const lang of ['he','en']){
  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]').some(e=>e.eventName==='search_submitted'));
  await page.reload();await page.waitForFunction(()=>!document.querySelector('#public-job-url').form.querySelector('button').disabled);
  const [external]=await Promise.all([context.waitForEvent('page'),page.locator('[data-search-provider=linkedin]').click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
- await page.locator('#public-job-url').fill('https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012');
+ await page.locator('details').filter({has:page.locator('#public-job-url')}).locator('summary').first().click();await page.locator('#public-job-url').fill('https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012');
  await page.locator('#public-job-url').dispatchEvent('paste');
  await page.locator('#public-job-url').locator('..').getByRole('button',{name:lang==='he'?'בדיקת הפרטים':'Review details',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#capture-company')?.value==='QA company');
