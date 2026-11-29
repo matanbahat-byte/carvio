@@ -428,7 +428,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   const supplement = skills.map(quote);
   const negative = exclusions.map((term) => `-${quote(term)}`);
   const indeedRoles = searchRoleTerms(clean);
-  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => isExecutiveHrSearch(clean.role)?quote(role):role.replace(/["“”]/g, "").trim()).join(" OR ")})` : clean.role.replace(/["“”]/g, "").trim();
+  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => `title:${quote(role)}`).join(" OR ")})` : `title:${quote(clean.role)}`;
   const indeedQuery = [indeedRoleQuery, ...supplement.map((term) => `AND ${term}`), ...negative, clean.workModel ? `AND ${quote(clean.workModel)}` : ""].filter(Boolean).join(" ");
   const google = googleJobSearch(profile, language);
   const indeedAge = clean.datePosted === "Past 24 hours" ? "1" : clean.datePosted === "Past week" ? "7" : clean.datePosted === "Past month" ? "30" : "";
@@ -443,7 +443,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   if (linkedInEmployment[clean.employmentType]) linkedInParams.set("f_JT", linkedInEmployment[clean.employmentType]);
   if (linkedInWorkModel[clean.workModel]) linkedInParams.set("f_WT", linkedInWorkModel[clean.workModel]);
   const indeedEmployment: Record<string, string> = { "Full-time": "fulltime", "Part-time": "parttime", Contract: "contract", Temporary: "temporary", Internship: "internship" };
-  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location, radius: clean.radius, sort: "date" });
+  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location, radius: clean.radius });
   if (indeedAge) indeedParams.set("fromage", indeedAge);
   if (indeedEmployment[clean.employmentType]) indeedParams.set("jt", indeedEmployment[clean.employmentType]);
   const freshnessLabel = language === "he"
