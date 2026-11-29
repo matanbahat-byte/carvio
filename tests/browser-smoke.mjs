@@ -33,7 +33,9 @@ try {
       if (await homeForm.count()) {
         // Search-first Home: the form is on the page itself (no intermediate click).
         await homeForm.locator("input").first().fill("Supply Chain Manager");
-        await homeForm.locator("select").first().selectOption({ label: "Israel" });
+        // Country options carry a flag prefix (for example "🇮🇱 Israel"), so match by visible name.
+        const homeCountry = homeForm.locator("select").first();
+        await homeCountry.selectOption(await homeCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
         assert.ok(await searchEntry.first().isEnabled(), name + ": home search CTA disabled after valid role and country");
         await searchEntry.first().click();
       } else {
@@ -41,7 +43,8 @@ try {
         const roleInput = page.locator('input[list="carvio-role-options"]');
         await roleInput.waitFor({ state: "visible", timeout: 10000 });
         await roleInput.fill("Supply Chain Manager");
-        await page.locator(".search-form-grid select").first().selectOption({ label: "Israel" });
+        const searchCountry = page.locator(".search-form-grid select").first();
+        await searchCountry.selectOption(await searchCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
         const launch = page.locator(".search-launch-button");
         assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
         await launch.click();
@@ -63,7 +66,7 @@ try {
       assert.ok(destinations.every((url) => ["linkedin.com", "google.com", "indeed.com"].some((host) => isHost(url, host))), name + ": unexpected or deceptive search source hostname");
       // Source links need discernible labels for keyboard and screen-reader users.
       const sourceLabels = await searchCards.evaluateAll((links) => links.map((a) =>
-        (a.getAttribute("aria-label") || a.innerText || a.getAttribute("title") || "").trim()
+        (a.getAttribute("aria-label") || a.innerText || a.textContent || a.getAttribute("title") || "").trim()
       ));
       assert.ok(sourceLabels.every((label) => label.length > 0), name + ": unlabeled external search link");
       // Returning to CARVIO after visiting an external search source must preserve a usable workspace.
@@ -79,9 +82,12 @@ try {
       assert.deepEqual(exceptions, [], name + ": browser exception after search return");
       const returnEntry = page.locator(".first-job-decision-actions button, .home-search-first-cta").filter({ hasText: /search|לחיפוש/i });
       const returnRole = page.locator('input[list="carvio-role-options"]');
+      // After a reload the app resumes the saved search on /find: the search summary with its source links stays usable.
+      const returnResults = page.locator("a[data-search-provider]");
       assert.ok(
         (await returnEntry.count() > 0 && await returnEntry.first().isVisible()) ||
-        (await returnRole.count() > 0 && await returnRole.first().isVisible()),
+        (await returnRole.count() > 0 && await returnRole.first().isVisible()) ||
+        (await returnResults.count() > 0 && await returnResults.first().isVisible()),
         name + ": search is no longer accessible after reload"
       );
       console.log("PASS " + name + " search return | workspace usable after reload");

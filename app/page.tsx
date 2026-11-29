@@ -35,7 +35,7 @@ import { greetingForHour, meaningfulMomentum } from "@/lib/ux-context";
 import { clearLocalWorkspaceData } from "@/lib/local-data";
 import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-analytics";
 import { cleanJobDescription } from "@/lib/job-description";
-import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory } from "@/lib/job-requirements";
+import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory, withLegacyRequirements } from "@/lib/job-requirements";
 import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -843,7 +843,8 @@ function relativeDemoApplications() {
   return demoApplications.map((item, index) => ({ ...item, appliedDate: date(-7 - index), lastActivityAt: new Date().toISOString(), nextStepDue: item.nextStepDue ? `${date(1 + index)}T10:00` : "", eventDateTime: item.eventDateTime ? `${date(2 + index)}T11:00` : "", processStages: item.processStages?.map((stage, i) => ({ ...stage, date: date(-3 + i), dateTime: undefined })) }));
 }
 
-function normalizeApplication(value: Partial<Application>): Application {
+function normalizeApplication(input: Partial<Application>): Application {
+  const value = withLegacyRequirements(input);
   const storedOffer = value.offerDetails;
   const negotiationStatuses: NegotiationStatus[] = ["Not discussed", "In discussion", "Agreed", "Declined"];
   const decisionOutcomes: OfferDecisionOutcome[] = ["Undecided", "Accepted", "Declined", "More time requested"];
