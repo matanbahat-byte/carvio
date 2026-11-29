@@ -28,6 +28,7 @@ import Image from "next/image";
 import { applicationContextTool } from "@/lib/application-context-tool";
 import { readCvDraft, writeCvDraft, replaceCvDraft, emptyCvDraft, type CvDraft } from "@/lib/cv-draft";
 import { reviewResumeText, cleanResumeDraft } from "@/lib/resume-review";
+import { countryOptions, countryLabel } from "@/lib/country-options";
 import { readPublicSearchHandoff, selectedRoleAlternatives, suggestedRoleAlternatives, googleJobSearch, officialSearchUrl, changeSearchRole, searchPreferencesNeedReview, emptySearchProfile, sanitizeSearchProfile, normalizedSearchProfile, migrateSearchProfile, nextSearchDateWindow, skillSuggestionsForRole, localizedSearchFilter, companyJobSearchRoute, jobSearchSources, searchProfileChanged, broadenSearchProfile, patchSearchProfile, captureJobLink, jobLinkIdentity, savedJobListingUrl, uniqueSavedJobs, type SearchProfile, type SearchOutcome, type JobSearchSource } from "@/lib/job-search";
 import { agendaEntries, scheduledTimestamp } from "@/lib/schedule";
 import { greetingForHour, meaningfulMomentum } from "@/lib/ux-context";
@@ -406,11 +407,6 @@ type QuickUpdateDraft = Pick<Application, "status" | "trafficLight" | "nextStep"
 
 
 const roleSuggestions = ["Supply Chain Manager", "Operations Manager", "Procurement Manager", "Logistics Manager", "HR Business Partner", "Senior HR Business Partner", "People Partner", "HR Manager", "People Operations Manager", "Talent Acquisition Partner", "Organizational Development Manager", "Employee Experience Manager"];
-const countryNamesEn = new Intl.DisplayNames(["en"], { type: "region" });
-const countryNamesHe = new Intl.DisplayNames(["he"], { type: "region" });
-const countryRegions = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ").map(code => ({ code, name: countryNamesEn.of(code) || code }));
-const countryOptions = countryRegions.map(region => region.name).sort((a,b) => a === b ? 0 : a === "Israel" ? -1 : b === "Israel" ? 1 : a.localeCompare(b, "en"));
-function countryLabel(country: string, language: string) { const region = countryRegions.find(item => item.name === country); const name = language === "he" && region ? countryNamesHe.of(region.code) || country : country; const flag = region ? String.fromCodePoint(...Array.from(region.code, letter => 0x1F1E6 + letter.charCodeAt(0) - 65)) : ""; return flag ? `${flag} ${name}` : name; }
 const pilotQuestions = [
   "How easy was it to understand what Carvio does?",
   "How easy was it to add and manage applications?",
@@ -421,18 +417,6 @@ const pilotQuestions = [
   "How supportive and appropriate was Carvio Reset?",
   "How likely are you to use Carvio again next week?",
 ];
-const citySuggestions: Record<string, string[]> = {
-  Netherlands: ["Amsterdam", "Rotterdam", "The Hague", "Utrecht", "Eindhoven", "Haarlem", "Leiden"],
-  Israel: ["Tel Aviv", "Herzliya", "Ramat Gan", "Haifa", "Jerusalem", "Petah Tikva", "Ra'anana"],
-  "United Kingdom": ["London", "Manchester", "Birmingham", "Edinburgh", "Bristol"],
-  Germany: ["Berlin", "Munich", "Hamburg", "Frankfurt", "Cologne"],
-  France: ["Paris", "Lyon", "Marseille", "Toulouse"],
-  Spain: ["Madrid", "Barcelona", "Valencia", "Malaga"],
-  Portugal: ["Lisbon", "Porto", "Braga"],
-  Belgium: ["Brussels", "Antwerp", "Ghent"],
-  "United States": ["New York", "San Francisco", "Los Angeles", "Chicago", "Boston", "Austin", "Seattle"],
-  Canada: ["Toronto", "Vancouver", "Montreal", "Calgary"],
-};
 const emptyMessageProfile: MessageProfile = { recipientType: "Recruiter", tone: "Warm & professional", intent: "Introduce myself", recipientName: "", recipientEmail: "", company: "", role: "", senderName: "", value: "", context: "" };
 
 const statusStyles: Record<ApplicationStatus, string> = {
@@ -4022,7 +4006,7 @@ function WorkspaceHome() {
             <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { window.location.assign(`/find?lang=${language}&q=${encodeURIComponent(resolvedSearch.role)}&country=${encodeURIComponent(resolvedSearch.country)}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(new Date().toISOString())}`); } }}>
               <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /></label>
               <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{countryLabel(country, language)}</option>)}</select></label>
-              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
+              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /></label>
               <button className="home-search-first-cta" disabled={!(resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other")} type="submit"><Search aria-hidden="true" className="h-4 w-4" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</button>
             </form>
             {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
@@ -4669,7 +4653,7 @@ function WorkspaceHome() {
             <Field label={language === "he" ? "תפקיד יעד" : "Target role"}><input className="form-control" list="carvio-role-options" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /><datalist id="carvio-role-options">{roleSuggestions.map((role) => <option key={role} value={role} />)}</datalist></Field>
             {searchPreferencesNeedReview(searchProfile) && <p className="search-skills-helper" role="status">{language === "he" ? "התפקיד השתנה. ההעדפות הקודמות נשמרו — בדקו את הכישורים והמסננים לפני החיפוש." : "Role changed. Your previous preferences are preserved — review skills and filters before searching."}</p>}
             <Field label={language === "he" ? "מדינה" : "Country"}><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{searchProfile.country === "Other" && <option value="Other" disabled>{language === "he" ? "בחרו מדינה נתמכת — חיפוש גלובלי אינו זמין" : "Choose a supported country — global search is unavailable"}</option>}{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{countryLabel(country, language)}</option>)}</select></Field>
-            <Field label={language === "he" ? "עיר או אזור (אופציונלי)" : "City / area (optional)"}><input className="form-control" list="carvio-city-options" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "למשל אמסטרדם — ניתן להשאיר ריק" : "e.g. Amsterdam — leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></Field>
+            <Field label={language === "he" ? "עיר או אזור (אופציונלי)" : "City / area (optional)"}><input className="form-control" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "למשל אמסטרדם — ניתן להשאיר ריק" : "e.g. Amsterdam — leave blank for country-wide"} value={searchProfile.location} /></Field>
             <Field label={language === "he" ? "רדיוס חיפוש" : "Search radius"}><select className="form-control" onChange={(event) => updateSearchProfile({ radius: event.target.value })} value={searchProfile.radius}>{["5", "10", "25", "50", "100"].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}</select></Field>
             <Field label={language === "he" ? "דרגה" : "Seniority"}><select className="form-control" onChange={(event) => updateSearchProfile({ seniority: event.target.value })} value={searchProfile.seniority}><option value="">{language === "he" ? "כל דרגה" : "Any level"}</option>{["Entry level", "Associate", "Mid-Senior level", "Director", "Executive"].map((value) => <option key={value} value={value}>{localizedSearchFilter(value, language)}</option>)}</select></Field>
             <Field label={language === "he" ? "סוג העסקה" : "Employment type"}><select className="form-control" onChange={(event) => updateSearchProfile({ employmentType: event.target.value })} value={searchProfile.employmentType}><option value="">{language === "he" ? "כל סוג" : "Any type"}</option>{["Full-time", "Part-time", "Contract", "Temporary", "Internship"].map((value) => <option key={value} value={value}>{localizedSearchFilter(value, language)}</option>)}</select></Field>
