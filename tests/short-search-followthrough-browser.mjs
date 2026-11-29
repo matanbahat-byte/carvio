@@ -12,7 +12,7 @@ for(const lang of ['he','en']){
  const url='https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012';
  const enter=async(link)=>{
   await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel`);
-  await page.locator('#public-job-url').fill(link);
+  await page.locator('details').filter({has:page.locator('#public-job-url')}).locator('summary').first().click();await page.locator('#public-job-url').fill(link);
   await page.locator('#public-job-url').locator('..').getByRole('button',{name:lang==='he'?'בדיקת הפרטים':'Review details',exact:true}).click();
  };
  await enter(url);await page.locator('#capture-company').waitFor();await page.waitForFunction(()=>document.querySelector('#capture-company')?.value==='QA company');
