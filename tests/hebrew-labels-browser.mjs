@@ -15,7 +15,7 @@ try{for(const language of ['he','en'])for(const width of [390,1440]){
  assert.equal(original.source,'Company careers');assert.equal(original.priority,'Medium');
  await page.keyboard.press('Escape');await nav.nth(width<768?1:2).click();
  const countries=page.getByRole('combobox',{name:language==='he'?'מדינה':'Country',exact:true});
- assert.equal(await countries.inputValue(),'Israel');assert.equal(await countries.locator('option[value=Israel]').innerText(),language==='he'?'ישראל':'Israel');assert.equal(await countries.locator('option[value="United States"]').innerText(),language==='he'?'ארצות הברית':'United States');
+ assert.equal(await countries.inputValue(),'Israel');assert.ok((await countries.locator('option[value=Israel]').innerText()).endsWith(language==='he'?'ישראל':'Israel'));assert.ok((await countries.locator('option[value="United States"]').innerText()).endsWith(language==='he'?'ארצות הברית':'United States'));
  const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('carvio.search-profile.v1')));assert.equal(stored.country,'Israel');assert.equal(stored.location,'Tel Aviv');
  assert.deepEqual(await page.evaluate(()=>{const a=JSON.parse(sessionStorage.getItem('carvio.applications.v1'))[0];return {source:a.source,priority:a.priority,jobUrl:a.jobUrl};}),original);
  await page.goto(`${base}/find?lang=${language}`);assert.ok((await page.locator('form').locator('..').innerText()).includes(language==='he'?'הצעד הבא בקריירה':'FIND YOUR NEXT MOVE'));

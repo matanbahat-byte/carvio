@@ -28,6 +28,7 @@ import Image from "next/image";
 import { applicationContextTool } from "@/lib/application-context-tool";
 import { readCvDraft, writeCvDraft, replaceCvDraft, emptyCvDraft, type CvDraft } from "@/lib/cv-draft";
 import { reviewResumeText, cleanResumeDraft } from "@/lib/resume-review";
+import { countryOptions, countryLabel } from "@/lib/country-options";
 import { readPublicSearchHandoff, selectedRoleAlternatives, suggestedRoleAlternatives, googleJobSearch, officialSearchUrl, changeSearchRole, searchPreferencesNeedReview, emptySearchProfile, sanitizeSearchProfile, normalizedSearchProfile, migrateSearchProfile, nextSearchDateWindow, skillSuggestionsForRole, localizedSearchFilter, companyJobSearchRoute, jobSearchSources, searchProfileChanged, broadenSearchProfile, patchSearchProfile, captureJobLink, jobLinkIdentity, savedJobListingUrl, uniqueSavedJobs, type SearchProfile, type SearchOutcome, type JobSearchSource } from "@/lib/job-search";
 import { agendaEntries, scheduledTimestamp } from "@/lib/schedule";
 import { greetingForHour, meaningfulMomentum } from "@/lib/ux-context";
@@ -35,7 +36,7 @@ import { clearLocalWorkspaceData } from "@/lib/local-data";
 import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-analytics";
 import { cleanJobDescription } from "@/lib/job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory } from "@/lib/job-requirements";
-import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -406,7 +407,6 @@ type QuickUpdateDraft = Pick<Application, "status" | "trafficLight" | "nextStep"
 
 
 const roleSuggestions = ["Supply Chain Manager", "Operations Manager", "Procurement Manager", "Logistics Manager", "HR Business Partner", "Senior HR Business Partner", "People Partner", "HR Manager", "People Operations Manager", "Talent Acquisition Partner", "Organizational Development Manager", "Employee Experience Manager"];
-const countryOptions = ["Netherlands", "Israel", "United Kingdom", "Germany", "France", "Spain", "Portugal", "Belgium", "United States", "Canada", "Other"];
 const pilotQuestions = [
   "How easy was it to understand what Carvio does?",
   "How easy was it to add and manage applications?",
@@ -417,18 +417,6 @@ const pilotQuestions = [
   "How supportive and appropriate was Carvio Reset?",
   "How likely are you to use Carvio again next week?",
 ];
-const citySuggestions: Record<string, string[]> = {
-  Netherlands: ["Amsterdam", "Rotterdam", "The Hague", "Utrecht", "Eindhoven", "Haarlem", "Leiden"],
-  Israel: ["Tel Aviv", "Herzliya", "Ramat Gan", "Haifa", "Jerusalem", "Petah Tikva", "Ra'anana"],
-  "United Kingdom": ["London", "Manchester", "Birmingham", "Edinburgh", "Bristol"],
-  Germany: ["Berlin", "Munich", "Hamburg", "Frankfurt", "Cologne"],
-  France: ["Paris", "Lyon", "Marseille", "Toulouse"],
-  Spain: ["Madrid", "Barcelona", "Valencia", "Malaga"],
-  Portugal: ["Lisbon", "Porto", "Braga"],
-  Belgium: ["Brussels", "Antwerp", "Ghent"],
-  "United States": ["New York", "San Francisco", "Los Angeles", "Chicago", "Boston", "Austin", "Seattle"],
-  Canada: ["Toronto", "Vancouver", "Montreal", "Calgary"],
-};
 const emptyMessageProfile: MessageProfile = { recipientType: "Recruiter", tone: "Warm & professional", intent: "Introduce myself", recipientName: "", recipientEmail: "", company: "", role: "", senderName: "", value: "", context: "" };
 
 const statusStyles: Record<ApplicationStatus, string> = {
@@ -1592,6 +1580,16 @@ function WorkspaceHome() {
       window.localStorage.setItem(WORKSPACE_LAST_VISIT_KEY, today);
       workspaceStorage().removeItem(LANDING_KEY);
       setShowLanding(landingVisibleForUrl(window.location.search));
+      const captureRecovery = readStored<{draft: ApplicationDraft; url:string; text:string; step:"link"|"review"|"success"; savedId:string|null; edited:(keyof VerifiedJobDetails)[]} | null>("carvio.capture-review.v1", null);
+      if (captureRecovery && typeof captureRecovery.url === "string" && captureRecovery.draft && ["link","review","success"].includes(captureRecovery.step)) {
+        setApplicationDraft(captureRecovery.draft);
+        setSmartCaptureUrl(captureRecovery.url);
+        setSmartCaptureText(captureRecovery.text || "");
+        setSmartCaptureStep(captureRecovery.step);
+        setSmartCaptureSavedId(captureRecovery.savedId);
+        captureEditedFields.current = new Set(captureRecovery.edited || []);
+        setShowSmartCapture(true);
+      }
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timeout);
@@ -2531,11 +2529,11 @@ function WorkspaceHome() {
     }
   }
 
-  function smartCaptureApplication() {
+  function smartCaptureApplication(incomingUrl = smartCaptureUrl) {
     setSmartCaptureError("");
     let captured: ReturnType<typeof captureJobLink>;
     try {
-      captured = captureJobLink(smartCaptureUrl);
+      captured = captureJobLink(incomingUrl);
     } catch (error) {
       const searchPage = error instanceof Error && error.message === "Search results URL is not a job listing";
       setSmartCaptureError(searchPage ? (language === "he" ? "זהו קישור לעמוד חיפוש, לא למשרה. פתחו מודעת משרה מסוימת והעתיקו את הקישור שלה." : "That link opens search results, not a job. Open a specific listing and copy its URL.") : (language === "he" ? "יש להדביק קישור מלא שמתחיל ב־https:// או http://." : "Paste a complete https:// or http:// job URL."));
@@ -2559,6 +2557,40 @@ function WorkspaceHome() {
     });
     setSmartCaptureStep("review");
   }
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (showSmartCapture) workspaceStorage().setItem("carvio.capture-review.v1", JSON.stringify({draft:applicationDraft,url:smartCaptureUrl,text:smartCaptureText,step:smartCaptureStep,savedId:smartCaptureSavedId,edited:[...captureEditedFields.current]}));
+      else workspaceStorage().removeItem("carvio.capture-review.v1");
+    } catch { /* Storage unavailable: review remains usable in memory. */ }
+  }, [hydrated,showSmartCapture,applicationDraft,smartCaptureUrl,smartCaptureText,smartCaptureStep,smartCaptureSavedId]);
+
+  const captureHandoffConsumed = useRef(false);
+  const consumeCaptureHandoff = useEffectEvent(() => {
+    if (!hydrated || captureHandoffConsumed.current) return;
+    captureHandoffConsumed.current = true;
+    if (new URLSearchParams(window.location.search).get("captureReview") !== "1") return;
+    try {
+      const raw = sessionStorage.getItem("carvio.capture-handoff.v1");
+      if (!raw) return;
+      const pending = JSON.parse(raw);
+      captureJobLink(pending.url);
+      setSmartCaptureUrl(pending.url);
+      setLanguage(pending.language === "he" ? "he" : "en");
+      setShowSmartCapture(true);
+      smartCaptureApplication(pending.url);
+      sessionStorage.removeItem("carvio.capture-handoff.v1");
+      const params = new URLSearchParams(window.location.search);
+      params.delete("captureReview");
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+    } catch { /* Invalid or unavailable handoff never changes saved applications. */ }
+  });
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => consumeCaptureHandoff(), 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated]);
 
   function resetSmartCapture() {
     setShowSmartCapture(false);
@@ -2589,6 +2621,13 @@ function WorkspaceHome() {
     });
     setApplications((items) => [savedApplication, ...items]);
     recordActionEvent("application_created", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
+    try {
+      const started = Number(sessionStorage.getItem("carvio.journey-start"));
+      if (started > 0 && !sessionStorage.getItem("carvio.journey-meaningful")) {
+        emitProductEvent("first_meaningful_action", {elapsedSeconds:Math.max(0,Math.round((Date.now()-started)/1000)),method:"job_saved"});
+        sessionStorage.setItem("carvio.journey-meaningful","1");
+      }
+    } catch {}
     finishCapturedSave(savedApplication);
   }
 
@@ -2728,6 +2767,7 @@ function WorkspaceHome() {
   }
 
   function openInterviewPreparation(application: Application) {
+    emitProductEvent("career_tool_opened", {method:"interview"});
     setWorkspaceApplicationId(null);
     setInterviewPrepApplicationId(application.id);
     const initial = initialInterviewPreparation(application, { ...emptyApplication.interviewPreparation, ...application.interviewPreparation }, language);
@@ -2775,6 +2815,7 @@ function WorkspaceHome() {
   }
 
   function openCvSupport(application: Application, preserveDraft = false) {
+    emitProductEvent("career_tool_opened", {method:"cv"});
     if (!preserveDraft && !replaceRewriteDraft("")) return;
     setWorkspaceApplicationId(null);
     setCvEvidenceApplicationId(application.id);
@@ -3259,6 +3300,7 @@ function WorkspaceHome() {
   }
 
   function openOutreachForApplication(application: Application, preserveDraft = false, contactOverride?: Contact) {
+    emitProductEvent("career_tool_opened", {method:"outreach"});
     if (preserveDraft && messageContext?.applicationId) {
       applicationMessageDrafts.current.set(messageContext.applicationId, { profile: messageProfile, context: messageContext, body: generatedMessage, subject: messageSubjectDraft, provenance: draftProvenance, edited: draftManuallyEdited });
     }
@@ -3864,15 +3906,15 @@ function WorkspaceHome() {
           <div>
             <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
             <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "הצעד הבא בקריירה שלך" : "Your next career move"}</h2>
-            <p>{language === "he" ? "כלים אישיים שמתחילים מהמידע שכבר שמרת." : "Personal career tools that start with the information you have saved."}</p>
+            <p>{language === "he" ? "להתבלט, להגיע מוכנים ולהתקדם בקריירה." : "Stand out. Feel prepared. Get ahead."}</p>
           </div>
           
         </div>
         <div className="home-career-tools-grid">
-          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
+          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
             <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
               <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
-              <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
+              <span className="home-career-tool-copy"><strong>{title}</strong><small>{language === "he" ? (id === HOME_TOOL_IDS[0] ? "ליצור רושם ראשוני חזק" : id === HOME_TOOL_IDS[1] ? "להתכונן בביטחון" : "לגלות חוזקות ופערים") : (id === HOME_TOOL_IDS[0] ? "Make a stronger first impression" : id === HOME_TOOL_IDS[1] ? "Practice with confidence" : "Discover your strengths and gaps")}</small></span>
               <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
             </button>
           ))}
@@ -3961,10 +4003,10 @@ function WorkspaceHome() {
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
           <section className="home-search-first" aria-labelledby="home-search-first-title">
             <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "חיפוש העבודה שלכם, במקום אחד" : "Your job search, all in one place"}</h2><p>{language === "he" ? "חפשו משרות באתרי דרושים, התאימו קורות חיים והתכוננו לראיונות — בחינם." : "Search on job sites, tailor your CV and prepare for interviews — for free."}</p></div>
-            <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { switchView("search"); runJobSearch(); } }}>
-              <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /></label>
-              <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{localizedSearchFilter(country, language)}</option>)}</select></label>
-              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" list="carvio-city-options-home" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "ניתן להשאיר ריק" : "Leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options-home">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></label>
+            <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { window.location.assign(`/find?lang=${language}&q=${encodeURIComponent(resolvedSearch.role)}&country=${encodeURIComponent(resolvedSearch.country)}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(new Date().toISOString())}`); } }}>
+              <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "הקלד תפקיד" : "Enter job title"} value={searchProfile.role} /></label>
+              <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{countryLabel(country, language)}</option>)}</select></label>
+              <label><span>{language === "he" ? "עיר (אופציונלי)" : "City (optional)"}</span><input className="form-control" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "הקלד עיר" : "Enter city"} value={searchProfile.location} /></label>
               <button className="home-search-first-cta" disabled={!(resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other")} type="submit"><Search aria-hidden="true" className="h-4 w-4" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</button>
             </form>
             {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
@@ -4015,7 +4057,7 @@ function WorkspaceHome() {
             <div className="first-job-decision-copy">
               <p className="dashboard-v2-label"><Sparkles className="h-4 w-4" />{language === "he" ? "שמירת משרה" : "Save a job"}</p>
               <h1 id="first-job-decision-title">{language === "he" ? "מצאתם משרה מעניינת?" : "Found an interesting job?"}</h1>
-              <p>{language === "he" ? "הדביקו קישור. Carvio יעזור לכם לשמור את ההזדמנות, לבחור צעד הבא ולקבוע מתי ממשיכים." : "Paste a job link. Carvio will help you save the opportunity, choose one next move, and decide when to continue."}</p>
+              <p>{language === "he" ? "שמרו את המשרה ותכננו את הצעד הבא." : "Save it and plan your next move."}</p>
               <div className="first-job-decision-actions">
                 <button className="dashboard-v2-primary" onClick={() => setShowSmartCapture(true)} type="button"><LinkIcon className="h-4 w-4" />{language === "he" ? "הדבקת קישור למשרה" : "Paste a job link"}</button>
               </div>
@@ -4464,14 +4506,14 @@ function WorkspaceHome() {
                   <div className="mt-3 grid grid-cols-3 gap-2">{([["LinkedIn", Briefcase], ["Instagram", Camera], ["Facebook", MessageCircle]] as [SocialPlatform, typeof Briefcase][]).map(([platform, PlatformIcon]) => <button aria-pressed={postProfile.platform === platform} className={`social-platform-card ${postProfile.platform === platform ? "social-platform-card-active" : ""}`} key={platform} onClick={() => setPostProfile({ ...postProfile, platform })} type="button"><PlatformIcon aria-hidden="true" className="h-6 w-6" /><span>{platform}</span></button>)}</div>
                 </fieldset>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={language === "he" ? "נושא הפוסט" : "Post topic"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, topic: event.target.value })} placeholder={language === "he" ? "למשל: מנהיגות בתקופה של שינוי" : "e.g. Leading through change"} value={postProfile.topic} /></Field>
+                  <Field label={language === "he" ? "נושא הפוסט" : "Post topic"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, topic: event.target.value })} placeholder={language === "he" ? "למשל: מנהיגות בתקופה של שינוי" : "Leading through change"} value={postProfile.topic} /></Field>
                   <Field label={language === "he" ? "למי הפוסט מיועד?" : "Who should this resonate with?"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, audience: event.target.value })} placeholder={language === "he" ? "מנהלים, אנשי HR, מחפשי עבודה..." : "Leaders, HR peers, job seekers…"} value={postProfile.audience} /></Field>
                   <Field label={language === "he" ? "מטרת הפוסט" : "Post goal"}><select className="form-control" onChange={(event) => setPostProfile({ ...postProfile, goal: event.target.value as PostProfile["goal"] })} value={postProfile.goal}>{(["Share expertise", "Tell a story", "Start a conversation", "Celebrate a milestone", "Job-search visibility"] as PostProfile["goal"][]).map((goal) => <option key={goal} value={goal}>{language === "he" ? ({ "Share expertise": "שיתוף מומחיות", "Tell a story": "סיפור אישי", "Start a conversation": "פתיחת שיחה", "Celebrate a milestone": "ציון הישג", "Job-search visibility": "חשיפה בחיפוש עבודה" } as Record<PostProfile["goal"], string>)[goal] : goal}</option>)}</select></Field>
                   <Field label={language === "he" ? "אורך" : "Length"}><select className="form-control" onChange={(event) => setPostProfile({ ...postProfile, length: event.target.value as PostProfile["length"] })} value={postProfile.length}><option value="Short">{language === "he" ? "קצר" : "Short"}</option><option value="Medium">{language === "he" ? "בינוני" : "Medium"}</option><option value="Long">{language === "he" ? "ארוך" : "Long"}</option></select></Field>
                 </div>
                 <fieldset><legend className="text-sm font-semibold text-slate-200">{language === "he" ? "2. בחירת סגנון" : "2. Choose the voice"}</legend><div className="mt-3 flex flex-wrap gap-2">{(["Thoughtful", "Bold", "Warm", "Practical", "Inspirational"] as PostProfile["tone"][]).map((tone) => <button aria-pressed={postProfile.tone === tone} className={`message-pill ${postProfile.tone === tone ? "message-pill-active" : ""}`} key={tone} onClick={() => setPostProfile({ ...postProfile, tone })} type="button">{language === "he" ? ({ Thoughtful: "מעורר מחשבה", Bold: "נועז", Warm: "חם ואישי", Practical: "מעשי", Inspirational: "מעורר השראה" } as Record<PostProfile["tone"], string>)[tone] : tone}</button>)}</div></fieldset>
                 <Field label={language === "he" ? "המסר המרכזי" : "The one point people should remember"}><textarea className="form-control min-h-24 resize-y" onChange={(event) => setPostProfile({ ...postProfile, keyPoint: event.target.value })} placeholder={language === "he" ? "כתבו במשפט אחד מה תרצו שהקורא ייקח מהפוסט" : "Write the core takeaway in one sentence"} value={postProfile.keyPoint} /></Field>
-                <Field label={language === "he" ? "קריאה לפעולה (אופציונלי)" : "Call to action (optional)"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, callToAction: event.target.value })} placeholder={language === "he" ? "למשל: מה דעתכם?" : "e.g. What do you think?"} value={postProfile.callToAction} /></Field>
+                <Field label={language === "he" ? "קריאה לפעולה (אופציונלי)" : "Call to action (optional)"}><input className="form-control" onChange={(event) => setPostProfile({ ...postProfile, callToAction: event.target.value })} placeholder={language === "he" ? "למשל: מה דעתכם?" : "What do you think?"} value={postProfile.callToAction} /></Field>
                 <button className="primary-button social-generate-button w-full sm:w-auto" onClick={createPostDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת פוסט" : "Create my post"}</button>
               </div>
               <div className="social-preview">
@@ -4608,10 +4650,10 @@ function WorkspaceHome() {
           </div>
 
           <div className={`search-form-grid search-step-${searchStep} ${showAdvancedSearch ? "search-advanced-open" : "search-advanced-closed"} mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3`} id="search-form-fields">
-            <Field label={language === "he" ? "תפקיד יעד" : "Target role"}><input className="form-control" list="carvio-role-options" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "למשל Supply Chain Manager" : "e.g. Supply Chain Manager"} value={searchProfile.role} /><datalist id="carvio-role-options">{roleSuggestions.map((role) => <option key={role} value={role} />)}</datalist></Field>
+            <Field label={language === "he" ? "תפקיד יעד" : "Target role"}><input className="form-control" list="carvio-role-options" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "הקלד תפקיד" : "Enter job title"} value={searchProfile.role} /><datalist id="carvio-role-options">{roleSuggestions.map((role) => <option key={role} value={role} />)}</datalist></Field>
             {searchPreferencesNeedReview(searchProfile) && <p className="search-skills-helper" role="status">{language === "he" ? "התפקיד השתנה. ההעדפות הקודמות נשמרו — בדקו את הכישורים והמסננים לפני החיפוש." : "Role changed. Your previous preferences are preserved — review skills and filters before searching."}</p>}
-            <Field label={language === "he" ? "מדינה" : "Country"}><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{searchProfile.country === "Other" && <option value="Other" disabled>{language === "he" ? "בחרו מדינה נתמכת — חיפוש גלובלי אינו זמין" : "Choose a supported country — global search is unavailable"}</option>}{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{localizedSearchFilter(country, language)}</option>)}</select></Field>
-            <Field label={language === "he" ? "עיר או אזור (אופציונלי)" : "City / area (optional)"}><input className="form-control" list="carvio-city-options" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "למשל אמסטרדם — ניתן להשאיר ריק" : "e.g. Amsterdam — leave blank for country-wide"} value={searchProfile.location} /><datalist id="carvio-city-options">{(citySuggestions[searchProfile.country] || []).map((city) => <option key={city} value={city} />)}</datalist></Field>
+            <Field label={language === "he" ? "מדינה" : "Country"}><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{searchProfile.country === "Other" && <option value="Other" disabled>{language === "he" ? "בחרו מדינה נתמכת — חיפוש גלובלי אינו זמין" : "Choose a supported country — global search is unavailable"}</option>}{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{countryLabel(country, language)}</option>)}</select></Field>
+            <Field label={language === "he" ? "עיר או אזור (אופציונלי)" : "City / area (optional)"}><input className="form-control" onChange={(event) => updateSearchProfile({ location: event.target.value })} placeholder={language === "he" ? "הקלד עיר" : "Enter city"} value={searchProfile.location} /></Field>
             <Field label={language === "he" ? "רדיוס חיפוש" : "Search radius"}><select className="form-control" onChange={(event) => updateSearchProfile({ radius: event.target.value })} value={searchProfile.radius}>{["5", "10", "25", "50", "100"].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}</select></Field>
             <Field label={language === "he" ? "דרגה" : "Seniority"}><select className="form-control" onChange={(event) => updateSearchProfile({ seniority: event.target.value })} value={searchProfile.seniority}><option value="">{language === "he" ? "כל דרגה" : "Any level"}</option>{["Entry level", "Associate", "Mid-Senior level", "Director", "Executive"].map((value) => <option key={value} value={value}>{localizedSearchFilter(value, language)}</option>)}</select></Field>
             <Field label={language === "he" ? "סוג העסקה" : "Employment type"}><select className="form-control" onChange={(event) => updateSearchProfile({ employmentType: event.target.value })} value={searchProfile.employmentType}><option value="">{language === "he" ? "כל סוג" : "Any type"}</option>{["Full-time", "Part-time", "Contract", "Temporary", "Internship"].map((value) => <option key={value} value={value}>{localizedSearchFilter(value, language)}</option>)}</select></Field>
@@ -4650,20 +4692,15 @@ function WorkspaceHome() {
 
           <p className="search-range-note">{language === "he" ? "טווח פרסום נבחר: " : "Selected posting window: "}{localizedSearchFilter(searchProfile.datePosted, language)}. {language === "he" ? "בחיפוש ראשון מתחילים בשבוע. סריקה חוזרת יכולה להתמקד ב־24 שעות, רק לפי בחירתכם." : "A first search starts with a week. Repeat scans can use 24 hours, only when you choose."}{searchProfile.lastSearchedAt && searchProfile.datePosted !== "Past 24 hours" && <button className="text-button" type="button" onClick={() => updateSearchProfile({ datePosted: "Past 24 hours" })}>{language === "he" ? "סריקה חוזרת: מעבר ל־24 שעות" : "Repeat scan: switch to 24 hours"}</button>}</p>
           {showSearchResults && searchDraftChanged && <div className="search-stale-notice" role="status"><p>{language === "he" ? "פרטי החיפוש השתנו. הקישור הקודם הוסר כדי שלא תפתחו חיפוש ישן." : "Search details changed. The previous link is hidden so you cannot open an outdated search."}</p><button type="button" className="primary-button" disabled={!resolvedSearch.role || !resolvedSearch.country || resolvedSearch.country === "Other"} onClick={runJobSearch}>{language === "he" ? "עדכון החיפוש" : "Update search"}</button></div>}
-          {showSearchResults && !searchDraftChanged && submittedSearchProfile && submittedSearch && <div aria-label={language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"} className="search-results-shell" id="search-results" tabIndex={-1}><div className="search-results-heading"><div><p className="font-semibold text-slate-200">{language === "he" ? `החיפוש שלכם בכל המקורות` : `Your search across sources`}</p><p className="text-sm text-slate-500">“{submittedSearch.role}” · {submittedSearch.location || submittedSearch.country} · {localizedSearchFilter(submittedSearchProfile.datePosted, language)}</p>{searchDraftChanged && <p className="search-draft-pending">{language === "he" ? "הפרטים השתנו. לחצו שוב על חיפוש כדי לעדכן את קישורי החיפוש." : "The details changed. Search again to update the search links."}</p>}</div><span><ShieldCheck className="h-4 w-4" />{language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"}</span></div>
+          {showSearchResults && !searchDraftChanged && submittedSearchProfile && submittedSearch && <div aria-label={language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"} className="search-results-shell" id="search-results" tabIndex={-1}><div className="search-results-heading"><div><p className="font-semibold text-slate-200">{language === "he" ? `החיפוש שלכם בכל המקורות` : `Your search across sources`}</p><p className="text-sm text-slate-500">“{submittedSearch.role}” · {submittedSearch.location || localizedSearchFilter(submittedSearch.country, language)} · {localizedSearchFilter(submittedSearchProfile.datePosted, language)}</p>{searchDraftChanged && <p className="search-draft-pending">{language === "he" ? "הפרטים השתנו. לחצו שוב על חיפוש כדי לעדכן את קישורי החיפוש." : "The details changed. Search again to update the search links."}</p>}</div><span><ShieldCheck className="h-4 w-4" />{language === "he" ? "קישורי החיפוש מוכנים" : "Search links ready"}</span></div>
           {<section className="search-return-capture" aria-label={language === "he" ? "שמירה לאחר החיפוש" : "Save after searching"}>
-            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? (openedSearchSource ? `מצאתם משהו ב־${openedSearchSource}?` : "כבר מצאתם משרה מעניינת?") : (openedSearchSource ? `Found something on ${openedSearchSource}?` : "Already found an interesting job?"))}</strong><p>{language === "he" ? "הדביקו קישור למודעה. נבדוק אם כבר שמרתם אותה, ואז תוכלו לאשר את הפרטים." : "Paste the listing URL. We will check whether you already saved it, then let you review the details."}</p></div>
+            <div><strong>{searchOutcome === "found" ? (language === "he" ? "מצאתם עוד משרה? אפשר לשמור גם אותה" : "Found another job? Save it here too") : (language === "he" ? (openedSearchSource ? `מצאתם משהו ב־${openedSearchSource}?` : "כבר מצאתם משרה מעניינת?") : (openedSearchSource ? `Found something on ${openedSearchSource}?` : "Already found an interesting job?"))}</strong><p>{language === "he" ? "מצאתם משרה? חזרו לכאן והדביקו את הקישור שלה" : "Found a job? Return here and paste its link"}</p></div>
             <label htmlFor="search-return-url">{language === "he" ? "קישור למשרה שמצאתם" : "Link to the job you found"}</label>
             <p id="search-return-url-hint" className="text-sm text-slate-300">{language === "he" ? "העתיקו את הקישור למודעת המשרה עצמה, ולא את עמוד תוצאות החיפוש." : "Copy the individual job listing link, not the search results page."}</p>
             <input id="search-return-url" type="url" className="form-control" aria-invalid={Boolean(smartCaptureError)} aria-describedby={smartCaptureError ? "search-return-url-hint search-return-url-error" : "search-return-url-hint"} value={smartCaptureUrl} onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} placeholder="https://…" />
             {smartCaptureError && <p id="search-return-url-error" role="alert">{smartCaptureError}</p>}
             <button className="primary-button" type="button" disabled={!smartCaptureUrl.trim()} onClick={() => { try { captureJobLink(smartCaptureUrl); } catch (error) { const searchPage = error instanceof Error && error.message === "Search results URL is not a job listing"; setSmartCaptureError(searchPage ? (language === "he" ? "זה קישור לתוצאות חיפוש. פתחו משרה מסוימת והעתיקו את הקישור שלה." : "This is a search results link. Open a specific job and copy its URL.") : (language === "he" ? "יש להדביק קישור תקין למשרה שמתחיל ב־https:// או http://." : "Paste a valid job URL starting with https:// or http://.")); return; } setSmartCaptureStep("link"); setShowSmartCapture(true); smartCaptureApplication(); }}>{language === "he" ? "בדיקה ושמירה ב־CARVIO" : "Review and save to CARVIO"}</button>
           </section>}
-          <div className="search-outcome-panel mb-4" role="region" aria-label={language === "he" ? "הצעד הבא בחיפוש" : "Your next search step"}>
-            <p className="font-semibold text-slate-100">{openedSearchSource ? (language === "he" ? `חזרתם מ־${openedSearchSource}? שומרים את המשרה שמצאתם` : `Back from ${openedSearchSource}? Save the job you found`) : (language === "he" ? "החיפוש מוכן — עכשיו בוחרים מקור ושומרים הזדמנות אחת" : "Your search is ready — choose a source and save one opportunity")}</p>
-            <p>{openedSearchSource ? (language === "he" ? "הדביקו את קישור המשרה בשדה שמעל כדי לבדוק ולשמור אותה. אם לא מצאתם משרה מתאימה, אפשר לנסות מקור אחר בהמשך העמוד." : "Paste the job URL into the field above to review and save it. If nothing matched, try another source below.") : (language === "he" ? "CARVIO אינו מציג כאן משרות מתוך LinkedIn או אתרים אחרים. פתחו מקור בלשונית חדשה, בחרו משרה מתאימה, העתיקו את הקישור וחזרו לשמור אותה כאן. בפעם הבאה תוכלו להמשיך מההזדמנות ששמרתם." : "CARVIO does not display LinkedIn or other sites’ job listings here. Open a source in a new tab, choose a relevant listing, copy its link, and return to save it here. Next time, continue from your saved opportunity.")}</p>
-            {!openedSearchSource && <div><button className="primary-button" onClick={() => setShowSmartCapture(true)} type="button"><Plus className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button></div>}
-          </div>
           <SearchSourceCards sources={submittedSearchSources} profile={submittedSearchProfile} language={language} careerUrl={officialSearchUrl(submittedSearchProfile, language)} anyTimeUrl={submittedSearchProfile.datePosted !== "Any time" ? googleJobSearch(submittedSearchProfile, language, { anyTime: true }).url : undefined} onCopy={(query) => { void copySearchQuery(query); }} onOpen={(sourceType) => { setOpenedSearchSource(sourceType); recordActionEvent("search_opened_by_source", "search", { sourceType }); }} filterNotice={(source) => <SearchFilterNotice source={source} language={language} onCopy={() => { void copySearchQuery(source.query); }} />} />
           {showCompanySearchLeads && <section className="job-inbox"><div className="job-inbox-heading"><div><p className="eyebrow text-emerald-300">{language === "he" ? "תיבת המשרות" : "Job inbox"}</p><h3>{language === "he" ? "נקודות פתיחה מותאמות לפרופיל שלך" : "Profile-matched starting points"}</h3><p>{language === "he" ? "Carvio מרכז מסלולי חיפוש ממוקדים, מסיר כפילויות ומאפשר לשמור כל הזדמנות. יש לאמת שהמשרה פעילה באתר המקור." : "Carvio organizes focused search leads, removes duplicates, and lets you save each opportunity. Always verify availability at the source."}</p></div><span>{jobInbox.length} {language === "he" ? "הצעות" : "leads"}</span></div><div className="job-inbox-list">{jobInbox.map((item) => { const saved = applications.some((application) => application.company.toLowerCase() === item.company.toLowerCase() && application.role.toLowerCase() === item.role.toLowerCase()); return <article className="job-inbox-card" key={item.id}><div className="job-inbox-logo">{item.company.slice(0, 1)}</div><div className="job-inbox-main"><div><strong>{item.role}</strong><span>{item.company} · {item.location}</span></div><p><span>🎯 {item.match}% {language === "he" ? "התאמה" : "match"}</span><span>🕒 {item.posted}</span><span>🔗 {item.source}</span></p><small>{item.reason}</small></div><div className="job-inbox-actions">{saved ? <span className="job-inbox-saved"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "במועמדויות" : "In Applications"}</span> : <><button onClick={() => saveInboxJob(item)} type="button"><Plus className="h-4 w-4" />{language === "he" ? "שמירה" : "Save"}</button><button onClick={() => saveInboxJob(item, true)} type="button">{language === "he" ? "כבר הגשתי" : "Already applied"}</button></>}<a href={item.url} rel="noreferrer" target="_blank">{language === "he" ? "בדיקה במקור" : "Verify & apply"}<ArrowUpRight className="h-4 w-4" /></a><button aria-label={language === "he" ? "הסתרת ההצעה" : "Hide lead"} onClick={() => setHiddenJobIds((items) => [...items, item.id])} type="button"><X className="h-4 w-4" /></button></div></article>; })}</div></section>}
           <div className="search-honesty-note"><CircleAlert className="h-5 w-5" /><div><strong>{language === "he" ? "מדוע עדיין חשוב לבדוק את המשרה?" : "Why should you still verify the listing?"}</strong><p>{language === "he" ? "Carvio שולח את השאילתה והמסננים המוצגים למעלה, אך אינו שולט בדירוג החיצוני. אם LinkedIn מציג “No matching jobs found”, השורות הממומנות או “Jobs you may be interested in” שמתחת אינן תוצאות של חיפוש Carvio ואין להתייחס אליהן כהתאמות. גם Indeed ו־Google עשויים להוסיף המלצות או תוצאות קרובות." : "Carvio sends the query and filters shown above but does not control external ranking. If LinkedIn says “No matching jobs found,” sponsored rows or “Jobs you may be interested in” below it are not Carvio search matches. Indeed and Google may also add nearby or personalized suggestions."}</p></div></div></div>}
@@ -4897,7 +4934,7 @@ function WorkspaceHome() {
       {showSmartCapture && (
         <Modal title={smartCaptureStep === "success" ? (language === "he" ? "המשרה נשמרה" : "Job saved") : (language === "he" ? "שמירת משרה ב־CARVIO" : "Save a job to CARVIO")} description={smartCaptureStep === "link" ? (language === "he" ? "הדביקו קישור למשרה. בשלב הבא תבדקו את הפרטים לפני השמירה." : "Paste a job link. You will review the details before saving.") : smartCaptureStep === "review" ? (language === "he" ? "בדקו רק את הפרטים החשובים. אפשר להשלים את השאר בהמשך." : "Review only the essentials. You can complete everything else later.") : (language === "he" ? "ההזדמנות נוספה ל־CARVIO." : "The opportunity is now in CARVIO.")} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={resetSmartCapture}>
           <div className="smart-capture">
-            <ol aria-label={language === "he" ? "שלבי שמירת המשרה" : "Job save steps"} className="smart-capture-steps"><li aria-current={smartCaptureStep === "link" ? "step" : undefined}><span>1</span>{language === "he" ? "קישור" : "Link"}</li><i /><li aria-current={smartCaptureStep === "review" ? "step" : undefined}><span>2</span>{language === "he" ? "בדיקה" : "Review"}</li><i /><li aria-current={smartCaptureStep === "success" ? "step" : undefined}><span>3</span>{language === "he" ? "שמירה" : "Save"}</li></ol>
+            <ol aria-label={language === "he" ? "שלבי שמירת המשרה" : "Job save steps"} className="smart-capture-steps"><li aria-current={smartCaptureStep === "link" ? "step" : undefined}><span>1</span>{language === "he" ? "קישור" : "Link"}</li><li aria-current={smartCaptureStep === "review" ? "step" : undefined}><span>2</span>{language === "he" ? "בדיקה" : "Review"}</li><li aria-current={smartCaptureStep === "success" ? "step" : undefined}><span>3</span>{language === "he" ? "שמירה" : "Save"}</li></ol>
             {smartCaptureStep === "link" ? <>
               <div className="smart-capture-icon"><WandSparkles className="h-7 w-7" /></div>
               <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input autoFocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
@@ -4907,13 +4944,13 @@ function WorkspaceHome() {
               {smartCaptureText.trim() && <div className="smart-capture-detection"><span>{extractJobRequirements(smartCaptureText).length ? (language === "he" ? `${extractJobRequirements(smartCaptureText).length} דרישות זוהו מקומית. בדקו אותן לפני השמירה.` : `${extractJobRequirements(smartCaptureText).length} requirements detected locally. Review before saving.`) : (language === "he" ? "אין מספיק מידע לזיהוי דרישות ברורות. אפשר להדביק את סעיף הדרישות או להוסיף אותן ידנית." : "Not enough information to identify clear requirements. Paste the requirements section or add them manually.")}</span></div>}
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
               <p>{language === "he" ? "הקישור נשמר כמקור. CARVIO לא ימציא פרטים שלא נמצאו." : "The link stays as the source. CARVIO will not invent missing details."}</p>
-              <button className="primary-button w-full" onClick={smartCaptureApplication} type="button"><ArrowRight className="h-4 w-4" />{language === "he" ? "בדיקת הפרטים" : "Review details"}</button>
+              <button className="primary-button w-full" onClick={() => smartCaptureApplication()} type="button"><ArrowRight className="h-4 w-4" />{language === "he" ? "בדיקת הפרטים" : "Review details"}</button>
             </> : smartCaptureStep === "review" ? <>
               <div className="smart-capture-review-heading"><CheckCircle2 className="h-5 w-5" /><div><strong>{language === "he" ? "הקישור נקלט" : "Link captured"}</strong><small>{localizedSearchFilter(applicationDraft.source, language)} · {language === "he" ? "בדקו ותקנו לפי הצורך" : "Review and correct as needed"}</small></div></div>
               {activeView === "search" && !searchDraftChanged && submittedSearch?.role && <p className="text-sm text-slate-500">{language === "he" ? "בדקו את הפרטים המוצעים מול המודעה. כאשר הפרטים זמינים במקור, נציג אותם במקום פרטי החיפוש." : "Check suggested details against the listing. When the source provides details, they replace the search suggestions."}</p>}
               <div className="smart-capture-review-grid">
                 <Field label={language === "he" ? "מקור (ניתן לתיקון)" : "Source (editable)"}><input list="capture-source-options" className="form-control" value={language === "he" && ["Company careers", "Company careers page"].includes(applicationDraft.source) ? localizedSearchFilter(applicationDraft.source, language) : applicationDraft.source} onChange={(event) => { const value = event.target.value; setApplicationDraft((current) => ({ ...current, source: language === "he" && value === localizedSearchFilter("Company careers", language) ? (["Company careers", "Company careers page"].includes(current.source) ? current.source : "Company careers") : value })); }} /><datalist id="capture-source-options">{["LinkedIn", "Google", "Company careers", "Manual", "Referral", "Recruiter", "Other"].map(source => <option key={source} value={source} label={localizedSearchFilter(source, language)} />)}</datalist></Field>
-                <Field label={language === "he" ? "תפקיד (חובה)" : "Role (required)"}><input autoFocus={!applicationDraft.role} id="capture-role" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.role.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("role"); setApplicationDraft((current) => ({ ...current, role: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "למשל Senior HR Business Partner" : "e.g. Senior HR Business Partner"} value={applicationDraft.role} /></Field>
+                <Field label={language === "he" ? "תפקיד (חובה)" : "Role (required)"}><input autoFocus={!applicationDraft.role} id="capture-role" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.role.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("role"); setApplicationDraft((current) => ({ ...current, role: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "למשל Senior HR Business Partner" : "Senior HR Business Partner"} value={applicationDraft.role} /></Field>
                 <Field label={language === "he" ? "חברה (חובה)" : "Company (required)"}><input autoFocus={Boolean(applicationDraft.role)} id="capture-company" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.company.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("company"); setApplicationDraft((current) => ({ ...current, company: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "שם החברה" : "Company name"} value={applicationDraft.company} /></Field>
                 <Field label={language === "he" ? "מיקום (אופציונלי)" : "Location (optional)"}><input className="form-control" onChange={(event) => { captureEditedFields.current.add("location"); setApplicationDraft((current) => ({ ...current, location: event.target.value })); }} placeholder={language === "he" ? "עיר או אזור" : "City or area"} value={applicationDraft.location} /></Field>
                 <Field label={language === "he" ? "שלב" : "Stage"}><select className="form-control" onChange={(event) => setApplicationDraft((current) => ({ ...current, status: event.target.value as ApplicationStatus }))} value={applicationDraft.status}>{["Considering", "Applied"].map((status) => <option key={status} value={status}>{statusLabel(status as ApplicationStatus)}</option>)}</select></Field>
@@ -4925,7 +4962,11 @@ function WorkspaceHome() {
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
               <div className="smart-capture-review-actions"><button className="secondary-button" onClick={() => { setSmartCaptureStep("link"); setSmartCaptureError(""); }} type="button">{language === "he" ? "חזרה" : "Back"}</button><button className="secondary-button" onClick={openCapturedApplicationDetails} type="button">{language === "he" ? "פרטים נוספים" : "More details"}</button><button className="primary-button" onClick={saveSmartCapture} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "שמירת המשרה" : "Save job"}</button></div>
               <JobAvailabilityCheck url={applicationDraft.jobUrl} language={language} onVerifiedDetails={applyVerifiedCaptureDetails} />
-            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small>{formatDate(language, applicationDraft.nextStepDue, true)} · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
+            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small>{formatDate(language, applicationDraft.nextStepDue, true)} · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
+<button className="primary-button" type="button" onClick={() => { resetSmartCapture(); openCvSupport(applicationDraft as Application, true); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
+<button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openOutreachForApplication(applicationDraft as Application); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
+<button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openInterviewPreparation(applicationDraft as Application); }}>{language === "he" ? "הכנה לראיון" : "Prepare for interview"}</button>
+</div><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
           </div>
         </Modal>
       )}
@@ -5217,7 +5258,7 @@ function WorkspaceHome() {
             {recoveryNeed === "Help me close the loop" && <button className="secondary-button w-full border-teal-700/20 bg-teal-700/5" onClick={() => { setMessageProfile({ ...emptyMessageProfile, recipientType: "Recruiter", intent: "Thank them", tone: "Warm & professional", company: recoveryApplication.company, role: recoveryApplication.role, senderName: userProfile.name }); setMessageContext({ applicationLabel: `${recoveryApplication.role} · ${recoveryApplication.company}`, contactLabel: "", loadedFields: ["company", "role", userProfile.name && "sender"].filter(Boolean) as string[] }); setGeneratedMessage(""); setMessageSubjectDraft(""); setShowEmailHandoff(false); setRecoveryApplication(null); navigateToSection("message-studio"); }} type="button">💌 Open a thank-you message in Message Studio</button>}
       applicationId: application.id,
       contactId: linkedContact?.id,
-            <Field label="One gentle next step"><input className="form-control" defaultValue={activeRecoveryEntry?.nextAction} name="nextAction" placeholder={recoveryNeed === "I need a moment" ? "e.g. Return to Carvio tomorrow afternoon" : "e.g. Send one thank-you note, then stop for today"} /></Field>
+            <Field label="One gentle next step"><input className="form-control" defaultValue={activeRecoveryEntry?.nextAction} name="nextAction" placeholder={recoveryNeed === "I need a moment" ? "Return to Carvio tomorrow afternoon" : "e.g. Send one thank-you note, then stop for today"} /></Field>
             <div className="rounded-xl bg-white/[0.03] p-3 text-xs leading-5 text-slate-500">If the feelings become overwhelming or extend beyond the job search, consider speaking with someone you trust or a qualified professional. Carvio is here to support reflection, not replace human care.</div>
             <div className="modal-actions"><button className="secondary-button" onClick={() => setRecoveryApplication(null)} type="button">Not now</button><button className="primary-button bg-emerald-500 hover:bg-emerald-400" type="submit"><HeartHandshake className="h-4 w-4" /> Save my reset</button></div>
           </form>

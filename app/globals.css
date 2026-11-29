@@ -11304,3 +11304,37 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
   .carvio-welcome .mobile-more-menu button { color: #163f35 !important; }
   .carvio-welcome .mobile-more-menu small { color: #536b64 !important; }
 }
+
+/* Public search: task controls keep a consistent touch target in both directions. */
+.search-short-flow a, .search-short-flow button { min-height: 44px; }
+.search-short-flow input { font-size: 16px; }
+.search-short-flow #search-sources { scroll-margin-top: 0; }
+.modal-dialog-shell:has(.smart-capture) button,
+.modal-dialog-shell:has(.smart-capture) input,
+.modal-dialog-shell:has(.smart-capture) select,
+.modal-dialog-shell:has(.smart-capture) summary { min-height: 44px; min-width: 44px; }
+.modal-dialog-shell:has(.smart-capture) input { font-size: 16px; }
+
+
+/* Owner-approved career tools polish: restrained pink accent and decorative sparkle. */
+.carvio-shell .home-career-tools-free,.carvio-welcome .home-career-tools-free{display:inline-flex;align-items:center;gap:.4rem;background:#ffdaef;color:#a30c54;border:1px solid #ff9dce;padding:.4rem .8rem;font-weight:800}
+.home-career-tools-free::before,.home-career-tools-free::after{content:"✦";color:#d41473;display:inline-block;animation:carvio-free-spark 4.8s ease-in-out infinite}
+.home-career-tools-free::after{content:"✧";animation-delay:.45s}
+@keyframes carvio-free-spark{0%,55%,100%{opacity:.35;transform:scale(.85)}65%{opacity:1;transform:scale(1.25)}80%{opacity:.65;transform:scale(1)}}
+@media(hover:hover) and (pointer:fine){.carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}.carvio-shell .home-career-tool:hover,.carvio-welcome .home-career-tool:hover{transform:translateY(-2px);box-shadow:0 5px 14px #0f766e15}}
+.carvio-shell .first-job-decision{padding:.75rem .9rem;gap:.3rem}
+.carvio-shell .first-job-decision-copy h1{font-size:1.1rem;margin:.2rem 0}
+.carvio-shell .first-job-decision-actions{margin-block:.4rem}
+.carvio-shell .first-job-decision-copy small{font-size:.75rem;line-height:1.4}
+.carvio-shell .calm-mobile-nav > .calm-mobile-applications:not(.calm-mobile-tab-active),.carvio-welcome .calm-mobile-nav > .calm-mobile-applications:not(.calm-mobile-tab-active){background:transparent!important;color:#64748b!important}
+@media(prefers-reduced-motion:reduce){.home-career-tools-free::before,.home-career-tools-free::after{animation:none}.carvio-shell .home-career-tool,.carvio-welcome .home-career-tool{transition:none;transform:none!important}}
+
+/* Shared career workspace CTA */
+@property --workspace-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.career-workspace-cta { --workspace-angle: 0deg; border: 2px solid transparent !important; background: linear-gradient(#f4fffb,#e7faf5) padding-box, conic-gradient(from var(--workspace-angle), #0f766e, #5eead4, #f9a8d4, #0f766e) border-box !important; min-height: 44px; box-shadow: 0 3px 12px #0f766e26; animation: workspace-border-spin 5s linear infinite; }
+@keyframes workspace-border-spin { to { --workspace-angle: 360deg; } }
+.career-workspace-cta:hover { box-shadow: 0 4px 16px #0f766e40; }
+@media (prefers-reduced-motion: reduce) { .career-workspace-cta { animation: none; } }
+
+.search-short-flow a, .search-short-flow button, .search-short-flow summary, .search-short-flow input:not([type=hidden]), .search-short-flow select { min-height: 44px; }
+.search-short-flow header a { display: inline-flex; align-items: center; }
