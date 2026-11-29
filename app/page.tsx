@@ -237,6 +237,7 @@ type Application = {
   jobDescription: string;
   requirements: string;
   requirementEvidence: RequirementEvidence[];
+  requirementsChecked?: boolean;
   evidenceItems?: { id: string; applicationId: string; text: string; requirementIds: string[] }[];
   interviewPreparation: InterviewPreparation;
   offerDetails: OfferDetails;

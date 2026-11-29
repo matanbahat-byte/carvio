@@ -74,10 +74,11 @@ export function extractJobRequirements(description: string) {
 }
 
 // Legacy saves kept the full job description but no requirements. Derive them once from the saved text.
-// Anything already saved (requirement text or evidence rows, including manual edits) is returned untouched.
-export function withLegacyRequirements<T extends { requirements?: string; requirementEvidence?: unknown[]; jobDescription?: string }>(value: T): T {
+// The record is then marked as checked, so requirements the user later clears on purpose are never re-added.
+// Anything already saved (requirement text or evidence rows, including manual edits) is kept untouched.
+export function withLegacyRequirements<T extends { requirements?: string; requirementEvidence?: unknown[]; jobDescription?: string; requirementsChecked?: boolean }>(value: T): T {
+  if (value.requirementsChecked) return value;
   const hasSaved = Boolean(value.requirements?.trim()) || (Array.isArray(value.requirementEvidence) && value.requirementEvidence.length > 0);
-  if (hasSaved || !value.jobDescription?.trim()) return value;
-  const derived = extractJobRequirements(value.jobDescription);
-  return derived.length ? { ...value, requirements: derived.join("\n") } : value;
+  const derived = !hasSaved && value.jobDescription?.trim() ? extractJobRequirements(value.jobDescription) : [];
+  return { ...value, requirementsChecked: true, ...(derived.length ? { requirements: derived.join("\n") } : {}) };
 }
