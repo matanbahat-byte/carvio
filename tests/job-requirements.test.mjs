@@ -51,16 +51,29 @@ test('"What you\'ll need" sections (Forter style) are extracted; responsibilitie
   assert.deepEqual(extractJobRequirements(text), ['Product Ownership: 5+ years of product management experience in B2B SaaS.', 'Self-Starter Mentality: High autonomy is a feature of this role.']);
 });
 
-test('legacy saves with a description but no requirements are filled in; existing or edited requirements are kept', async () => {
+test('legacy saves with a description but no requirements are filled in once; existing or edited requirements are kept', async () => {
   const { withLegacyRequirements } = await import('../lib/job-requirements.ts');
   const jobDescription = 'What you\'ll need:\n5+ years of product management experience in B2B SaaS.\nExcellent written and verbal communication.';
   const filled = withLegacyRequirements({ jobDescription, requirements: '' });
   assert.equal(filled.requirements, '5+ years of product management experience in B2B SaaS.\nExcellent written and verbal communication.');
-  const manual = { jobDescription, requirements: 'My own edit' };
-  assert.equal(withLegacyRequirements(manual), manual);
-  const withRows = { jobDescription, requirements: '', requirementEvidence: [{ requirement: 'x' }] };
-  assert.equal(withLegacyRequirements(withRows), withRows);
-  const noUseful = { jobDescription: 'We love our culture and our snacks.', requirements: '' };
-  assert.equal(withLegacyRequirements(noUseful), noUseful);
+  assert.equal(filled.requirementsChecked, true);
+  const manual = withLegacyRequirements({ jobDescription, requirements: 'My own edit' });
+  assert.equal(manual.requirements, 'My own edit');
+  const withRows = withLegacyRequirements({ jobDescription, requirements: '', requirementEvidence: [{ requirement: 'x' }] });
+  assert.equal(withRows.requirements, '');
+  assert.equal(withRows.requirementEvidence.length, 1);
+  const noUseful = withLegacyRequirements({ jobDescription: 'We love our culture and our snacks.', requirements: '' });
+  assert.equal(noUseful.requirements, '');
   assert.equal(withLegacyRequirements({ requirements: '' }).requirements, '');
+});
+
+test('requirements the user cleared on purpose are not re-added after the first check', async () => {
+  const { withLegacyRequirements } = await import('../lib/job-requirements.ts');
+  const jobDescription = 'What you\'ll need:\n5+ years of product management experience in B2B SaaS.';
+  const first = withLegacyRequirements({ jobDescription, requirements: '', requirementEvidence: [] });
+  assert.ok(first.requirements);
+  const cleared = { ...first, requirements: '', requirementEvidence: [] };
+  const again = withLegacyRequirements(cleared);
+  assert.equal(again.requirements, '');
+  assert.equal(again.requirementsChecked, true);
 });
