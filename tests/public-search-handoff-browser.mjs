@@ -25,7 +25,7 @@ try {
   await page.locator('input[list=carvio-role-options]').waitFor({timeout:10000}).catch(async error=>{console.log(await page.locator('body').innerText());console.log('URL',page.url(), 'ERRORS',errors);throw error;});
   assert.equal(await page.locator('input[list=carvio-role-options]').inputValue(),role);
   assert.equal(await page.getByRole('combobox',{name:lang==='he'?'מדינה':'Country',exact:true}).inputValue(),'Israel');
-  assert.equal(await page.locator('input[list=carvio-city-options]').inputValue(),'Tel Aviv');
+  assert.equal(await page.getByPlaceholder(lang==='he'?'הקלד עיר':'Enter city',{exact:true}).first().inputValue(),'Tel Aviv');
   await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('carvio.search-profile.v1')||'{}').country==='Israel');
   assert.equal(new URL(page.url()).searchParams.has('findRole'),false);
   const stored=await page.evaluate(()=>({profile:JSON.parse(sessionStorage.getItem('carvio.search-profile.v1')),language:JSON.parse(sessionStorage.getItem('carvio.language.v1'))}));
