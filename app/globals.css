@@ -11335,3 +11335,6 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 @keyframes workspace-border-spin { to { --workspace-angle: 360deg; } }
 .career-workspace-cta:hover { box-shadow: 0 4px 16px #0f766e40; }
 @media (prefers-reduced-motion: reduce) { .career-workspace-cta { animation: none; } }
+
+.search-short-flow a, .search-short-flow button, .search-short-flow summary, .search-short-flow input:not([type=hidden]), .search-short-flow select { min-height: 44px; }
+.search-short-flow header a { display: inline-flex; align-items: center; }
