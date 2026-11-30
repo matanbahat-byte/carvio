@@ -1547,7 +1547,8 @@ function WorkspaceHome() {
       const restoredResumes = readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []);
       setResumes(restoredResumes);
       const cvStorage = isDemo ? window.sessionStorage : window.localStorage;
-      const restoredId = cvStorage.getItem("carvio.selected-resume.v1");
+      let restoredId: string | null = null;
+      try { restoredId = cvStorage.getItem("carvio.selected-resume.v1"); } catch { /* Optional selection must not block workspace hydration. */ }
       const restoredCv = restoredResumes.find(item => item.id === restoredId) || (restoredResumes.length === 1 ? restoredResumes[0] : undefined);
       if (restoredCv) {
         setSelectedResumeId(restoredCv.id);
@@ -3151,6 +3152,10 @@ function WorkspaceHome() {
   function savePastedResume() {
     const text = resumeText.trim();
     if (!text || !hydrated) return;
+    if (text.length > 30000) {
+      setNotice(language === "he" ? "הטקסט ארוך מדי לשמירה. קצרו אותו ל־30,000 תווים." : "CV text exceeds 30,000 characters. Shorten it before saving.");
+      return;
+    }
     const existing = resumes.find(item => item.extractedText === text);
     if (existing) { selectResume(existing); return; }
     if (resumes.length >= 6) {
