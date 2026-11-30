@@ -127,7 +127,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     </div>;
   }
 
-  if(!showSignIn&&!session)return <div className="welcome-account-access"><button className="welcome-email-toggle" type="button" onClick={()=>setShowSignIn(true)}>{language==='he'?'כניסה לחשבון קיים':'Sign in to an existing account'}</button><button className="welcome-local-button" onClick={onContinueLocal} type="button">{language==='he'?'לסביבת העבודה ללא הרשמה':'Open workspace without signing up'}</button></div>;
+  if(!showSignIn&&!session)return <div className="welcome-account-access"><button className="welcome-email-toggle" type="button" onClick={()=>setShowSignIn(true)}>{language==='he'?'כניסה או הרשמה':'Sign in or create an account'}</button><button className="welcome-local-button" onClick={onContinueLocal} type="button">{language==='he'?'לסביבת העבודה ללא הרשמה':'Open workspace without signing up'}</button></div>;
 
   return <div className="welcome-account-access">
     {configured && <>

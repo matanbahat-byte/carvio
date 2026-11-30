@@ -12,7 +12,7 @@ try{
   await ctx.route('https://pzykndfxenwqnpvrbkby.supabase.co/**',async route=>{const url=new URL(route.request().url());if(url.pathname.endsWith('/otp'))otp++;const body=url.pathname==='/auth/v1/user'?user:url.pathname.endsWith('/user_workspaces')?null:[];await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});});
   await ctx.route('**/api/job-availability**',route=>route.fulfill({status:200,contentType:'application/json',body:'{"status":"unknown"}'}));
   const page=await ctx.newPage();await page.goto(base,{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:language==='he'?'כניסה לחשבון קיים':'Sign in to an existing account',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:/Continue with Google|המשך באמצעות Google/}).count(),0);
+  await page.getByRole('button',{name:language==='he'?'כניסה או הרשמה':'Sign in or create an account',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:/Continue with Google|המשך באמצעות Google/}).count(),0);
   await page.getByRole('link',{name:/Explore the new job search|חיפוש משרות חדש/}).click();await page.waitForURL('**/find?**');assert.equal(otp,0);
   await page.goto(base+'/?workspace=1');await page.getByRole('button',{name:/Save a job from a link|שמירת משרה מקישור|Paste a job link|הדבקת קישור למשרה/}).first().click();
   let dialog=page.getByRole('dialog');await dialog.waitFor();const urlInput=dialog.locator('input').first();await urlInput.fill('https://boards.greenhouse.io/fixture/jobs/123');await dialog.getByRole('button',{name:/Review details|בדיקת הפרטים/,exact:true}).click();
