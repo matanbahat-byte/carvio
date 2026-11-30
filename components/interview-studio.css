@@ -63,3 +63,26 @@
 .interview-hard li { display:grid;gap:.25rem;padding:.55rem .65rem;border:1px solid var(--cv-border);border-radius:.55rem;line-height:1.55;overflow-wrap:anywhere; }
 .interview-hard li small { color:var(--cv-body);font-size:.72rem; }
 .interview-hard li button { justify-self:start;min-height:2.4rem; }
+
+/* Phase 4: calmer layout, resume card, progress, summary */
+.interview-readiness > summary { list-style:none;cursor:pointer; }
+.interview-readiness > summary::-webkit-details-marker { display:none; }
+.interview-readiness[open] > summary { margin-bottom:.4rem; }
+.interview-resume { display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.7rem .85rem;border-radius:.7rem;border:1px solid #fbcfe8;background:linear-gradient(135deg,#fdf2f8,#ecfdf5); }
+.interview-resume p { margin:.15rem 0 0;font-size:.8rem;line-height:1.5;color:var(--cv-body); }
+.interview-resume button { min-height:2.6rem; }
+.interview-progress { display:grid;gap:.25rem; }
+.interview-progress small { font-size:.72rem;color:var(--cv-body); }
+.interview-progress-bar { height:.45rem;border-radius:999px;background:#e2e8f0;overflow:hidden; }
+.interview-progress-bar i { display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0d9488,#5eead4); }
+.interview-summary { border:1px solid var(--cv-border);border-radius:.7rem;padding:.6rem .8rem;font-size:.82rem; }
+.interview-summary > summary { cursor:pointer;font-weight:700;color:var(--cv-primary-ink); }
+.interview-summary-print { display:grid;gap:.6rem;margin:.6rem 0;line-height:1.6;overflow-wrap:anywhere; }
+.interview-summary-print h5 { margin:0;font-size:.95rem;font-weight:750; }
+.interview-summary-print h6 { margin:0 0 .2rem;font-size:.8rem;font-weight:750;color:#0f766e;border-bottom:1px solid #fbcfe8;padding-bottom:.15rem; }
+.interview-summary-print ul { margin:0;padding-inline-start:1.1rem; }
+@media print {
+  body * { visibility:hidden !important; }
+  .interview-summary-print, .interview-summary-print * { visibility:visible !important; }
+  .interview-summary-print { position:absolute;inset:0 auto auto 0;width:100%;padding:1rem;background:#fff;color:#000; }
+}
