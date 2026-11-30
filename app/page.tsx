@@ -3957,11 +3957,12 @@ function WorkspaceHome() {
         </header>
         <section className="welcome-hero">
           <div className="welcome-copy">
-            <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "חיפוש עבודה, עם פחות עומס" : "A calmer way to move your career forward"}</span>
-            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה. בואו נעשה את זה פשוט יותר." : "Your whole job search. One clear next move at a time."}</h1>
-            <p>{language === "he" ? "רכזו מועמדויות, קשרים, פגישות ופעולות המשך במקום אחד — וקבלו בכל יום הכוונה שמקדמת אתכם." : "Bring applications, conversations, interviews and follow-ups into one focused workspace—and know what matters today."}</p>
-            <a href={`/find?lang=${language}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות חדש ✦" : "Explore the new job search ✦"}</a>
+            <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
+            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה. בואו נעשה את זה פשוט יותר." : "Job searching is a job in itself. Let’s make it simpler."}</h1>
+            <p>{language === "he" ? "מצאו משרות שמתאימות לכם, נהלו את החיפוש, שפרו את קורות החיים והגיעו מוכנים לראיון — הכל במקום אחד." : "Find the right jobs, manage your search, tailor your CV and prepare for interviews — all in one place."}</p>
+            <a href={`/find?lang=${language}`} className="welcome-search-primary"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
             <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
             <button className="secondary-button mt-3" type="button" onClick={() => { window.sessionStorage.setItem(LANGUAGE_KEY, JSON.stringify(language)); window.location.assign("/?workspace=1&demo=1"); }}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</button>
           </div>
           <figure className="landing-hero-visual">
