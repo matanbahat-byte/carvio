@@ -4,11 +4,12 @@ import { hasStatedOutcome, type InterviewKind } from "./interview-quick-brief.ts
 // Everything shown to the user is either their own words or a prompt asking for real information. Nothing is invented.
 
 export type Language = "he" | "en";
-export type QuestionType = "behavioral" | "motivation" | "approach";
+export type QuestionType = "behavioral" | "motivation" | "approach" | "hard";
 export type StudioQuestion = { id: string; text: string; type: QuestionType; requirement?: string; reason?: string };
 export type AnswerSignals = {
   words: number; relevant: boolean | null; example: boolean; ownership: boolean; teamOnly: boolean; result: boolean; number: boolean;
   star: { situation: boolean; task: boolean; action: boolean; result: boolean }; tooShort: boolean; tooLong: boolean; longSentences: boolean;
+  hard?: { candor: boolean; plan: boolean };
 };
 export type StudioFeedback = { good: string[]; missing: string[]; improve: string[] };
 export type StructurePart = { key: "situation" | "task" | "action" | "result"; label: string; text: string; ask: string };
@@ -35,6 +36,10 @@ const actionEn = /\bi ([a-z]+ed|wrote|rewrote|built|made|took|chose|got|gave|fou
 const situationHe = ["המצב", "הקשר", "בזמן", "הייתה בעיה", "אתגר", "בעיה", "נתקלנו", "נתקלתי", "עמדנו", "היינו"];
 const taskHe = ["המשימה", "המטרה", "הייתי אחראי", "הייתי אחראית", "נדרשתי", "תפקידי", "האחריות", "התבקשתי"];
 
+const candorEn = /\b(haven't|have not|not directly|no direct|never (done|worked|led|managed)|limited experience|not yet|didn't|did not|new to)\b/i;
+const planEn = /\b(i would|i'd|i will|first step|my plan|start by|i can learn|ramp up|shadow|pair with|within (a|the first|my first)|in the first)\b/i;
+const candorHe = ["לא עשיתי", "לא עבדתי", "אין לי ניסיון", "לא ישירות", "עוד לא", "לא התנסיתי", "ניסיון מוגבל", "פחות ניסיון", "לא הובלתי"];
+const planHe = ["אלמד", "אתחיל", "אבנה", "תוכנית", "אשאל", "בחודש הראשון", "בשבועות הראשונים", "צעד ראשון", "אתכנן"];
 const hasAny = (text: string, list: string[]) => list.some(item => text.includes(item));
 const hebrewFirstPersonPast = (words: string[]) => words.filter(word => word.length >= 4 && word.endsWith("תי")).length;
 
@@ -64,6 +69,7 @@ export function analyzeAnswer(answer: string, question: Pick<StudioQuestion, "ty
     tooShort: words.length < 25,
     tooLong: words.length > 230,
     longSentences: sentenceList.length > 0 && words.length / sentenceList.length > 38,
+    hard: { candor: he ? candorHe.some(item => text.includes(item)) : candorEn.test(text), plan: he ? planHe.some(item => text.includes(item)) : planEn.test(text) },
   };
 }
 
@@ -76,6 +82,17 @@ export function buildFeedback(signals: AnswerSignals, question: Pick<StudioQuest
   const good: string[] = [], missing: string[] = [], improve: string[] = [];
   if (signals.words < 8) {
     return { good: [], missing: [L({ en: "The answer is too short to assess.", he: "התשובה קצרה מדי להערכה." })], improve: [L({ en: "Write 3 to 6 sentences: one real example, what you did, what came out of it.", he: "כתבו 3 עד 6 משפטים: דוגמה אמיתית אחת, מה עשיתם ומה יצא מזה." })] };
+  }
+  if (question.type === "hard") {
+    const h = signals.hard || { candor: false, plan: false };
+    if (h.candor) good.push(L({ en: "You say plainly what you have not done directly.", he: "אתם אומרים בפשטות מה עוד לא עשיתם ישירות." }));
+    else { missing.push(L({ en: "No plain statement of what you have not done.", he: "אין אמירה פשוטה על מה שעוד לא עשיתם." })); improve.push(L({ en: "Name the limit in one honest sentence, then move on.", he: "אמרו את הגבול במשפט כן אחד, והמשיכו הלאה." })); }
+    if (signals.example || signals.relevant === true) good.push(L({ en: "You connect it to something real you have done.", he: "אתם מחברים את זה למשהו אמיתי שעשיתם." }));
+    else { missing.push(L({ en: "No link to related real experience.", he: "אין קישור לניסיון אמיתי קרוב." })); improve.push(L({ en: "Name the closest real thing you did. If there is none, say so.", he: "ציינו את הדבר הקרוב ביותר שעשיתם. אם אין, אמרו זאת." })); }
+    if (h.plan) good.push(L({ en: "You give a concrete way to close the gap.", he: "אתם נותנים דרך מעשית לסגור את הפער." }));
+    else { missing.push(L({ en: "No concrete plan to close the gap.", he: "אין תוכנית מעשית לסגירת הפער." })); improve.push(L({ en: "Add one first step and a rough timeframe.", he: "הוסיפו צעד ראשון אחד וטווח זמן." })); }
+    if (signals.tooLong) improve.push(L({ en: "Trim it. Short and honest reads as credible.", he: "קצרו. תשובה קצרה וכנה נשמעת אמינה." }));
+    return { good: good.slice(0, 3), missing: missing.slice(0, 3), improve: improve.slice(0, 3) };
   }
   if (signals.relevant === true) good.push(L({ en: `It speaks directly to “${question.requirement}”.`, he: `התשובה מתייחסת ישירות ל״${question.requirement}״.` }));
   if (signals.relevant === false) { missing.push(L({ en: `It does not mention “${question.requirement}”.`, he: `התשובה לא מזכירה את ״${question.requirement}״.` })); improve.push(L({ en: "Open with the part of your experience that answers the question.", he: "פתחו בחלק מהניסיון שעונה ישירות על השאלה." })); }
