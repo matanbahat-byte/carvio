@@ -11338,3 +11338,16 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 
 .search-short-flow a, .search-short-flow button, .search-short-flow summary, .search-short-flow input:not([type=hidden]), .search-short-flow select { min-height: 44px; }
 .search-short-flow header a { display: inline-flex; align-items: center; }
+
+/* Calm landing typography and balanced actions */
+.carvio-welcome .welcome-copy h1,.carvio-welcome[dir="rtl"] .welcome-copy h1 {font-size:clamp(1.85rem,3.5vw,3rem);font-weight:550;line-height:1.35;letter-spacing:normal;overflow-wrap:normal;max-width:42rem;}
+.carvio-welcome[dir="ltr"] .welcome-copy {font-family:var(--font-inter),Arial,sans-serif;}
+.carvio-welcome .welcome-kicker {font-weight:500;letter-spacing:normal;font-size:.9rem;}
+.carvio-welcome .welcome-copy > p {font-weight:400;line-height:1.65;margin-block:1rem 1.5rem;}
+.welcome-search-primary {display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;max-width:30rem;min-height:52px;padding:.8rem 1rem;border-radius:18px;background:#087e73;color:white;font-weight:600;text-decoration:none;}
+.welcome-search-primary:hover {background:#066b62;}
+.carvio-welcome .welcome-account-access {max-width:30rem;}
+.carvio-welcome .welcome-account-access > .welcome-email-toggle {border:1px solid #087e73;border-radius:18px;font-size:1rem;font-weight:600;min-height:52px;}
+.carvio-welcome .welcome-account-access > .welcome-local-button {font-weight:400;font-size:.85rem;min-height:44px;}
+.welcome-free-note {display:block;font-size:.85rem;margin-top:1rem;color:inherit;}
+@media(max-width:760px){.carvio-welcome .welcome-copy h1,.carvio-welcome[dir="rtl"] .welcome-copy h1{font-size:clamp(1.75rem,7.5vw,2rem);line-height:1.4;}.carvio-welcome .welcome-hero{padding-block:1.5rem;}}
