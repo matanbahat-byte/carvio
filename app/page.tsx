@@ -3132,6 +3132,24 @@ function WorkspaceHome() {
     setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
   }
 
+  function savePastedResume() {
+    const text = resumeText.trim();
+    if (!text || !hydrated) return;
+    const existing = resumes.find(item => item.extractedText === text);
+    if (existing) { selectResume(existing); return; }
+    if (resumes.length >= 6) {
+      setNotice(language === "he" ? "ניתן לשמור עד שש גרסאות. הסירו גרסה לפני שמירה נוספת." : "You can save up to six versions. Remove a version before saving another.");
+      return;
+    }
+    const entry: ResumeFile = { id: makeId("resume"), name: language === "he" ? "קורות חיים – טקסט מודבק" : "CV – pasted text", size: new Blob([text]).size, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" };
+    const next = [...resumes, entry];
+    try { workspaceStorage().setItem(RESUMES_KEY, JSON.stringify(next)); }
+    catch { setNotice(language === "he" ? "השמירה נכשלה. הטקסט נשאר פתוח לעריכה." : "Save failed. Your text remains open for editing."); return; }
+    setResumes(next);
+    selectResume(entry);
+    setNotice(language === "he" ? "גרסת קורות החיים נשמרה." : "CV version saved.");
+  }
+
   function selectResume(resume: ResumeFile) {
     setSelectedResumeId(resume.id);
     setResumeText(resume.extractedText || "");
@@ -4566,7 +4584,7 @@ function WorkspaceHome() {
                 <p className="text-sm font-semibold">{resumeProcessing ? (language === "he" ? "קוראים את הקובץ…" : "Reading your file…") : resumeText.trim() ? (language === "he" ? "הטקסט מוכן לבדיקה" : "Your text is ready for review") : selectedResumeId ? (language === "he" ? "לא חולץ טקסט מהקובץ שנבחר" : "No text could be extracted from the selected file") : (language === "he" ? "העלו קובץ או הדביקו טקסט כדי להתחיל" : "Upload a file or paste text to begin")}</p>
                 <p className="mt-1 text-xs leading-5 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט. PDF סרוק, תמונות וקובצי Word ישנים מצריכים הדבקת טקסט. הקובץ המקורי נשאר במכשיר." : "Text-based PDF, DOCX, and text files are supported. Scanned PDFs, images, and older Word files need pasted text. The original file stays on your device."}</p>
               </div>
-              <details className="mt-4" open={!resumeText.trim()}><summary className="cursor-pointer text-sm font-medium text-slate-400 hover:text-slate-200">{language === "he" ? "הדבקת טקסט או עריכת הטקסט שחולץ" : "Paste text or edit extracted text"}</summary><Field label={language === "he" ? "טקסט קורות החיים לבדיקה" : "CV text for review"}><textarea className="form-control mt-1 min-h-44 resize-y" onChange={(event) => setResumeText(event.target.value)} placeholder={language === "he" ? "הדביקו את טקסט קורות החיים כאן" : "Paste CV text here if the file is scanned or could not be read."} value={resumeText} /></Field></details>
+              <details className="mt-4" open={!resumeText.trim()}><summary className="cursor-pointer text-sm font-medium text-slate-400 hover:text-slate-200">{language === "he" ? "הדבקת טקסט או עריכת הטקסט שחולץ" : "Paste text or edit extracted text"}</summary><Field label={language === "he" ? "טקסט קורות החיים לבדיקה" : "CV text for review"}><textarea className="form-control mt-1 min-h-44 resize-y" onChange={(event) => setResumeText(event.target.value)} placeholder={language === "he" ? "הדביקו את טקסט קורות החיים כאן" : "Paste CV text here if the file is scanned or could not be read."} value={resumeText} /></Field><button className="secondary-button mt-2" type="button" disabled={!resumeText.trim() || !hydrated || resumeProcessing} onClick={savePastedResume}>{language === "he" ? "שמירת גרסת קורות חיים" : "Save CV version"}</button></details>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">{reviewResumeText(resumeText, language).map((item, index) => <div className="insight-box" key={item}><p className="text-xs font-semibold text-cyan-300">{language === "he" ? `נקודת בדיקה ${index + 1}` : `Review point ${index + 1}`}</p><p className="mt-2 text-sm leading-6 text-slate-300">{item}</p></div>)}</div>
               <div className="mt-5 flex flex-wrap items-center gap-3"><button className="primary-button bg-teal-700 hover:bg-teal-700" disabled={!rewriteReady} onClick={createRewriteDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת טיוטה נקייה" : "Create clean draft"}</button><span className="text-xs leading-5 text-slate-500">{language === "he" ? "עריכת ריווח בלבד, ללא שינוי עובדות או שכתוב באמצעות AI." : "Spacing cleanup only; no factual changes or AI rewriting."}</span></div>
               {rewriteStorageError && <p className="mt-3 text-sm" role="alert">{language === "he" ? "לא ניתן לקרוא או לשמור את הטיוטה במכשיר. הטיוטה השמורה לא הוחלפה. בדקו את האחסון ורעננו לפני ניסיון נוסף." : "The draft could not be read or saved on this device. The saved draft was not replaced. Check storage and reload before retrying."}</p>}
