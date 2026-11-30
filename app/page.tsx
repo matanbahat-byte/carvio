@@ -1544,7 +1544,15 @@ function WorkspaceHome() {
       setDemoMode(isDemo);
       setApplications(readStored<Partial<Application>[]>(APPLICATIONS_KEY, isDemo ? relativeDemoApplications() : []).map(normalizeApplication));
       setContacts(readStored<(Partial<Contact> & { companyRole?: string })[]>(CONTACTS_KEY, isDemo ? demoContacts.map((item) => ({ ...item, nextActionDue: "", eventDateTime: "", lastContactDate: "" })) : []).map(normalizeContact));
-      setResumes(readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []));
+      const restoredResumes = readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []);
+      setResumes(restoredResumes);
+      const cvStorage = isDemo ? window.sessionStorage : window.localStorage;
+      const restoredId = cvStorage.getItem("carvio.selected-resume.v1");
+      const restoredCv = restoredResumes.find(item => item.id === restoredId) || (restoredResumes.length === 1 ? restoredResumes[0] : undefined);
+      if (restoredCv) {
+        setSelectedResumeId(restoredCv.id);
+        setResumeText(restoredCv.extractedText || "");
+      }
       try {
         setRewriteState(readCvDraft(workspaceStorage()));
         setRewriteReady(true);
@@ -1624,6 +1632,14 @@ function WorkspaceHome() {
   useEffect(() => {
     if (hydrated) workspaceStorage().setItem(RESUMES_KEY, JSON.stringify(resumes));
   }, [resumes, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (selectedResumeId && resumes.some(item => item.id === selectedResumeId)) workspaceStorage().setItem("carvio.selected-resume.v1", selectedResumeId);
+      else workspaceStorage().removeItem("carvio.selected-resume.v1");
+    } catch { /* Selection persistence is optional; saved CVs remain intact. */ }
+  }, [selectedResumeId, resumes, hydrated]);
 
   useEffect(() => {
     if (hydrated) workspaceStorage().setItem(SEARCH_PROFILE_KEY, JSON.stringify(searchProfile));
