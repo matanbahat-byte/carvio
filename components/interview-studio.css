@@ -33,3 +33,33 @@
 .interview-role-manual { display:grid;gap:.5rem;border-top:1px dashed var(--cv-border);padding-top:.6rem; }
 .interview-role-form { display:grid;gap:.6rem; }
 .interview-role-form label { display:grid;gap:.25rem;font-size:.8rem;font-weight:650; }
+
+/* Phase 3: readiness and challenging questions */
+.interview-readiness { display:grid;gap:.7rem;padding:.8rem;border:1px solid var(--cv-border);border-radius:.7rem;background:linear-gradient(180deg,#f3fbf8,#fff); }
+.interview-readiness-head { display:flex;gap:.8rem;align-items:center; }
+.interview-readiness-head h5 { margin:0;font-size:.9rem;font-weight:750;color:var(--cv-primary-ink); }
+.interview-readiness-head p, .interview-readiness-note { margin:.15rem 0 0;font-size:.76rem;line-height:1.55;color:var(--cv-body); }
+.interview-readiness-score { display:flex;align-items:baseline;justify-content:center;gap:.1rem;min-width:4.4rem;padding:.5rem .6rem;border-radius:.8rem;background:#0f766e;color:#fff; }
+.interview-readiness-score strong { font-size:1.7rem;line-height:1; }
+.interview-readiness-score span { font-size:.75rem;opacity:.85; }
+.interview-readiness-parts { list-style:none;margin:0;padding:0;display:grid;gap:.45rem; }
+.interview-readiness-parts li { display:grid;gap:.15rem;font-size:.78rem; }
+.interview-readiness-parts li > span { display:flex;justify-content:space-between;gap:.5rem;font-weight:650; }
+.interview-readiness-parts li[data-na="true"] { opacity:.6; }
+.interview-readiness-parts small { color:var(--cv-body);font-size:.72rem; }
+.interview-readiness-bar { height:.4rem;border-radius:999px;background:#e2e8f0;overflow:hidden; }
+.interview-readiness-bar i { display:block;height:100%;background:#0d9488;border-radius:999px; }
+.interview-readiness-lists { display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); }
+.interview-readiness-lists article { padding:.55rem .7rem;border:1px solid var(--cv-border);border-radius:.6rem;font-size:.78rem;line-height:1.55; }
+.interview-readiness-lists h5 { margin:0 0 .25rem;font-size:.78rem;font-weight:750; }
+.interview-readiness-lists ul { margin:0;padding-inline-start:1.1rem; }
+.interview-readiness-lists p { margin:0; }
+.interview-readiness-next { display:grid;gap:.35rem;padding:.6rem .75rem;border-radius:.6rem;background:#ecfdf5;border:1px solid #a7f3d0; }
+.interview-readiness-next p { margin:0;font-size:.82rem;line-height:1.55; }
+.interview-readiness-next button { justify-self:start;min-height:2.5rem; }
+.interview-hard { border:1px solid var(--cv-border);border-radius:.6rem;padding:.55rem .7rem;font-size:.8rem; }
+.interview-hard summary { cursor:pointer;font-weight:700; }
+.interview-hard ul { list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.5rem; }
+.interview-hard li { display:grid;gap:.25rem;padding:.55rem .65rem;border:1px solid var(--cv-border);border-radius:.55rem;line-height:1.55;overflow-wrap:anywhere; }
+.interview-hard li small { color:var(--cv-body);font-size:.72rem; }
+.interview-hard li button { justify-self:start;min-height:2.4rem; }
