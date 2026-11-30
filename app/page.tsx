@@ -3958,7 +3958,7 @@ function WorkspaceHome() {
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "חיפוש עבודה, עם פחות עומס" : "A calmer way to move your career forward"}</span>
-            <h1>{language === "he" ? "כל חיפוש העבודה שלכם. צעד ברור אחד בכל פעם." : "Your whole job search. One clear next move at a time."}</h1>
+            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה. בואו נעשה את זה פשוט יותר." : "Your whole job search. One clear next move at a time."}</h1>
             <p>{language === "he" ? "רכזו מועמדויות, קשרים, פגישות ופעולות המשך במקום אחד — וקבלו בכל יום הכוונה שמקדמת אתכם." : "Bring applications, conversations, interviews and follow-ups into one focused workspace—and know what matters today."}</p>
             <a href={`/find?lang=${language}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות חדש ✦" : "Explore the new job search ✦"}</a>
             <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
