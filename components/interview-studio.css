@@ -1,0 +1,24 @@
+/* Interview Studio phase 2: practice with feedback */
+.interview-studio { display:grid;gap:.75rem;padding:.9rem;border:1px solid var(--cv-border);border-radius:.8rem;background:var(--cv-surface);min-width:0; }
+.interview-studio-head h4 { margin:0;font-size:.95rem;font-weight:750;color:var(--cv-primary-ink); }
+.interview-studio-head p, .interview-studio-note, .interview-studio-count { margin:.25rem 0 0;font-size:.78rem;line-height:1.6;color:var(--cv-body); }
+.interview-studio-body, .interview-studio-result { display:grid;gap:.7rem;min-width:0; }
+.interview-studio-question { margin:0;font-size:1rem;font-weight:700;line-height:1.6;color:var(--cv-primary-ink);overflow-wrap:anywhere; }
+.interview-studio-label { display:grid;gap:.35rem;font-size:.8rem;font-weight:650; }
+.interview-studio-actions { display:flex;flex-wrap:wrap;gap:.5rem; }
+.interview-studio-actions button { min-height:2.5rem; }
+.interview-studio-original, .interview-studio-structure, .interview-studio-history { border:1px solid var(--cv-border);border-radius:.6rem;padding:.55rem .7rem;font-size:.8rem;line-height:1.6;overflow-wrap:anywhere; }
+.interview-studio-original summary, .interview-studio-structure summary, .interview-studio-history summary { cursor:pointer;font-weight:700; }
+.interview-studio-original p { margin:.4rem 0 0; }
+.interview-studio-feedback { display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr)); }
+.interview-feedback-card { padding:.65rem .8rem;border:1px solid var(--cv-border);border-radius:.65rem;min-width:0; }
+.interview-feedback-card h5 { margin:0 0 .3rem;font-size:.8rem;font-weight:750; }
+.interview-feedback-card ul { margin:0;padding-inline-start:1.1rem;font-size:.8rem;line-height:1.6; }
+.interview-feedback-good { border-inline-start:3px solid #059669; }
+.interview-feedback-missing { border-inline-start:3px solid #d97706; }
+.interview-feedback-improve { border-inline-start:3px solid #0d9488; }
+.interview-studio-structure ol { margin:.4rem 0 0;padding-inline-start:1.2rem; }
+.interview-studio-structure li[data-filled="false"] em { color:#b45309; }
+.interview-studio-preview { margin:0;padding:.55rem .7rem;border-radius:.6rem;background:var(--cv-soft, #f1f5f9);font-size:.82rem;line-height:1.6; }
+.interview-studio-compare { margin:0;font-size:.8rem;color:#047857; }
+.interview-studio-clear { justify-self:start;font-size:.75rem; }
