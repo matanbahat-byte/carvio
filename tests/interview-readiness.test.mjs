@@ -73,3 +73,18 @@ test('hebrew output works', () => {
   const r = computeReadiness({ statuses, turns: [], interviewerQuestions: '', language: 'he' });
   assert.match(r.next.text, /[א-ת]/);
 });
+import { buildPrepSummary } from '../lib/interview-summary.ts';
+test('prep summary uses only saved content and marks empty sections', () => {
+  const empty = buildPrepSummary({ role: 'Analyst', company: 'Co', professionalSummary: '', statuses: [], turns: [], interviewerQuestions: '', language: 'en' });
+  assert.equal(empty.sections.length, 6);
+  assert.ok(empty.sections.every(s => s.items.length === 0));
+  const full = buildPrepSummary({ role: 'Analyst', company: 'Co', professionalSummary: 'Data analyst with 5 years in reporting.', statuses, turns: [answered('Real answer text here', { id: 'q', type: 'behavioral', requirement: 'SQL reporting', text: 'Tell me about SQL' })], interviewerQuestions: 'What does success look like?', language: 'en' });
+  assert.ok(full.text.includes('Data analyst with 5 years')); assert.ok(full.text.includes('Real answer text here')); assert.ok(full.text.includes('Kubernetes: no documented experience yet')); assert.ok(full.text.includes('What does success look like?'));
+});
+test('short Hebrew answer to a motivation question never gets empty feedback', async () => {
+  const { openingQuestions } = await import('../lib/interview-studio.ts');
+  const q0 = openingQuestions(['SQL reporting'], 'General', 'he')[0];
+  const text = 'בשנה שעברה בחברה דוחות ה-SQL היו איטיים. כתבתי מחדש את השאילתות והקמתי תהליך לילי. זה קיצר את זמן הדוח.';
+  const fb = buildFeedback(analyzeAnswer(text, q0, 'he'), q0, 'he');
+  assert.ok(fb.good.length + fb.missing.length + fb.improve.length >= 1);
+});
