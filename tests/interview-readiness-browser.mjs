@@ -13,7 +13,7 @@ try {
   for (const width of [390, 1366]) for (const language of ['he', 'en']) {
     const tag = `${language}-${width}`;
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
-    const page = await context.newPage(); page.setDefaultTimeout(10000);
+    const page = await context.newPage(); page.setDefaultTimeout(4000);
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await context.addInitScript(({ language, apps }) => {
       if (sessionStorage.getItem('p3-fixture')) return;
@@ -33,12 +33,14 @@ try {
     let s0 = 0;
     await step('readiness panel shows score, 6 parts, ready/missing/next, disclaimer', async () => {
       await studio().locator('[data-readiness]').waitFor();
+      await studio().locator('[data-readiness-toggle]').click();
       s0 = await score(); assert.ok(s0 >= 0 && s0 <= 100);
       assert.equal(await studio().locator('[data-part]').count(), 6);
       await studio().locator('[data-readiness-ready]').waitFor(); await studio().locator('[data-readiness-missing]').waitFor(); await studio().locator('[data-readiness-next]').waitFor();
       assert.match(await studio().locator('[data-readiness]').textContent(), language === 'he' ? /לא סיכוי/ : /not a chance/);
     });
     await step('hard questions listed for the documented gap', async () => {
+      await studio().locator('[data-hard-list] > summary').click();
       assert.ok(await studio().locator('[data-hard-question="gap"]').count() >= 1);
       assert.match(await studio().locator('[data-hard-list]').textContent(), /Kubernetes/);
     });
