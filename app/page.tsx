@@ -1,6 +1,7 @@
 "use client";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 import { InterviewStudio } from "@/components/interview-studio";
+import { InterviewRolePicker } from "@/components/interview-role-picker";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
 import type { VerifiedJobDetails } from "@/lib/job-availability";
 import { SearchRoleAlternatives } from "@/components/search-role-alternatives";
@@ -2771,6 +2772,28 @@ function WorkspaceHome() {
     setShowContactModal(true);
   }
 
+  // Manual role for interview practice: adds one new application, never edits existing ones.
+  function createPracticeRole(input: { role: string; company: string; text: string }) {
+    const lines = input.text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+    const extracted = extractJobRequirements(input.text);
+    const requirements = (extracted.length ? extracted : lines.length > 0 && lines.every((line) => line.length <= 200) ? splitRequirementText(input.text) : []).join("\n");
+    const created = normalizeApplication({
+      ...emptyApplication,
+      id: makeId("app"),
+      role: input.role,
+      company: input.company || (language === "he" ? "ללא חברה" : "No company"),
+      status: "Considering",
+      source: language === "he" ? "הוקלד ידנית להכנה לראיון" : "Typed manually for interview practice",
+      jobDescription: input.text,
+      requirements,
+      requirementEvidence: syncRequirementEvidence(requirements, []),
+    });
+    setApplications((items) => [created, ...items]);
+    recordActionEvent("application_created", created.id, { company: created.company, status: created.status });
+    setNotice(language === "he" ? "המשרה נשמרה ברשימת המועמדויות ונפתחה להכנה." : "Role saved to your applications and opened for preparation.");
+    openInterviewPreparation(created);
+  }
+
   function openInterviewPreparation(application: Application, from: "tool" | "workspace" = "tool") {
     emitProductEvent("career_tool_opened", {method:"interview"});
     setInterviewPrepFromWorkspace(from === "workspace");
@@ -4600,8 +4623,8 @@ function WorkspaceHome() {
             <figure className="tool-card-illustration"><Image alt={language === "he" ? "איור של הכנה לראיון מקצועי" : "Illustration of professional interview preparation"} fill sizes="(max-width: 767px) 92px, 176px" src="/carvio-interview-preparation-v1.jpg" /></figure>
             <div className="tool-card-actions"><button aria-expanded={expandedTools.interview} className="secondary-button" onClick={() => setExpandedTools((current) => ({ ...current, interview: !current.interview, cv: false, offer: false, studio: false, social: false }))} type="button">{expandedTools.interview ? (language === "he" ? "סגירת ההכנה" : "Close preparation") : (language === "he" ? "פתיחת הכנת ראיון" : "Open interview preparation")}<ChevronDown className={`h-4 w-4 transition ${expandedTools.interview ? "rotate-180" : ""}`} /></button></div>
           </div>
-          <Field label={language === "he" ? "בחירת משרה להכנה" : "Choose a role to prepare for"}><select className="form-control" value="" onChange={(event) => { const application = applications.find((item) => item.id === event.target.value); if (application) openInterviewPreparation(application); }}><option value="">{language === "he" ? "בחרו משרה…" : "Choose a role…"}</option>{applications.filter((item) => !isClosedApplicationStatus(item.status)).map((item) => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{!applications.some((item) => !isClosedApplicationStatus(item.status)) && <button className="secondary-button" onClick={openNewApplication} type="button">{language === "he" ? "הוספת המשרה הראשונה" : "Add your first role"}</button>}
-          {expandedTools.interview && <div className="interview-prep-workspace"><div><h3>{language === "he" ? "מסמך ההכנה שלכם" : "Your preparation brief"}</h3><p>{language === "he" ? "ערכו את הסיפורים והשאלות עד שהם מדויקים, קצרים ואמיתיים." : "Edit the stories and questions until they are specific, concise, and true."}</p></div>{interviewPrepDraft ? <><textarea aria-label={language === "he" ? "מסמך הכנה לראיון" : "Interview preparation brief"} className="form-control" onChange={(event) => setInterviewPrepDraft(event.target.value)} value={interviewPrepDraft} /><div className="workspace-context-actions"><button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(interviewPrepDraft); setNotice(language === "he" ? "מסמך ההכנה הועתק." : "Preparation brief copied."); }} type="button"><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div></> : <div className="interview-prep-empty"><Target className="h-7 w-7" /><strong>{language === "he" ? "בחרו משרה כדי להתחיל" : "Choose a role to start"}</strong><p>{language === "he" ? "ההכנה נבנית אוטומטית ממה ששמרתם: משרה, דרישות וקורות חיים." : "Your brief is built automatically from what you saved: role, requirements and CV."}</p>{applications.filter((item) => !isClosedApplicationStatus(item.status)).slice(0, 6).map((item) => <button className="secondary-button" data-interview-role={item.id} key={item.id} onClick={() => openInterviewPreparation(item)} type="button">{item.role} · {item.company}</button>)}</div>}</div>}
+          <Field label={language === "he" ? "בחירת משרה להכנה" : "Choose a role to prepare for"}><select className="form-control" value="" onChange={(event) => { const application = applications.find((item) => item.id === event.target.value); if (application) openInterviewPreparation(application); }}><option value="">{language === "he" ? "בחרו משרה…" : "Choose a role…"}</option>{[...applications.filter((item) => !isClosedApplicationStatus(item.status)), ...applications.filter((item) => isClosedApplicationStatus(item.status))].map((item) => <option key={item.id} value={item.id}>{item.role} · {item.company}{isClosedApplicationStatus(item.status) ? (language === "he" ? " · סגורה" : " · closed") : ""}</option>)}</select></Field>
+          {expandedTools.interview && <div className="interview-prep-workspace"><div><h3>{language === "he" ? "מסמך ההכנה שלכם" : "Your preparation brief"}</h3><p>{language === "he" ? "ערכו את הסיפורים והשאלות עד שהם מדויקים, קצרים ואמיתיים." : "Edit the stories and questions until they are specific, concise, and true."}</p></div>{interviewPrepDraft ? <><textarea aria-label={language === "he" ? "מסמך הכנה לראיון" : "Interview preparation brief"} className="form-control" onChange={(event) => setInterviewPrepDraft(event.target.value)} value={interviewPrepDraft} /><div className="workspace-context-actions"><button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(interviewPrepDraft); setNotice(language === "he" ? "מסמך ההכנה הועתק." : "Preparation brief copied."); }} type="button"><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div></> : <div className="interview-prep-empty"><Target className="h-7 w-7" /><strong>{language === "he" ? "בחרו משרה כדי להתחיל" : "Choose a role to start"}</strong><p>{language === "he" ? "ההכנה נבנית אוטומטית ממה ששמרתם: משרה, דרישות וקורות חיים." : "Your brief is built automatically from what you saved: role, requirements and CV."}</p><InterviewRolePicker roles={applications.map((item) => ({ id: item.id, role: item.role, company: item.company, closed: isClosedApplicationStatus(item.status) }))} language={language} onOpen={(id) => { const application = applications.find((item) => item.id === id); if (application) openInterviewPreparation(application); }} onCreate={createPracticeRole} /></div>}</div>}
         </section>
 
         <section className={`calm-view panel interview-prep-panel offer-decision-panel ${activeView !== "tools" || !expandedTools.offer ? "calm-view-hidden" : ""}`} id="offer-decision">
