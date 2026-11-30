@@ -3958,17 +3958,14 @@ function WorkspaceHome() {
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
-            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה. בואו נעשה את זה פשוט יותר." : "Job searching is a job in itself. Let’s make it simpler."}</h1>
+            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
             <p>{language === "he" ? "מצאו משרות שמתאימות לכם, נהלו את החיפוש, שפרו את קורות החיים והגיעו מוכנים לראיון — הכל במקום אחד." : "Find the right jobs, manage your search, tailor your CV and prepare for interviews — all in one place."}</p>
             <a href={`/find?lang=${language}`} className="welcome-search-primary"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
             <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            <div className="welcome-mini-benefits">{[{Icon:BriefcaseBusiness, label:language==="he"?"ניהול מועמדויות":"Track applications"},{Icon:Target,label:language==="he"?"התאמת קורות חיים":"Tailor your CV"},{Icon:HeartHandshake,label:language==="he"?"הכנה לראיון":"Interview prep"}].map(({Icon,label})=><div key={label}><Icon aria-hidden="true"/><span>{label}</span></div>)}</div>
             <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
-            <button className="secondary-button mt-3" type="button" onClick={() => { window.sessionStorage.setItem(LANGUAGE_KEY, JSON.stringify(language)); window.location.assign("/?workspace=1&demo=1"); }}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</button>
           </div>
-          <figure className="landing-hero-visual">
-            <div className="landing-hero-image"><Image alt={language === "he" ? "איור של אדם שהופך חלקים מפוזרים למסלול ברור של צעדים בחיפוש העבודה" : "An illustration of a person turning scattered pieces into a clear job-search path"} fill priority sizes="(max-width: 760px) min(calc(100vw - 2rem), 336px), 448px" src="/carvio-landing-warm-accents-v8.png" /></div>
-            <figcaption>{language === "he" ? "לראות את כל התהליך. לפעול לפי מה שחשוב עכשיו." : "See the whole search. Act on what matters next."}</figcaption>
-          </figure>
+          <div className="welcome-landscape" aria-hidden="true"><svg viewBox="0 0 800 110" preserveAspectRatio="none"><defs><radialGradient id="welcome-sun"><stop stopColor="#fff4c9"/><stop offset="1" stopColor="#fff4c9" stopOpacity="0"/></radialGradient></defs><circle cx="660" cy="53" r="58" fill="url(#welcome-sun)"/><path d="M0 40 Q100 0 250 55 T520 58 T800 28 V110 H0Z" fill="#cce8e8"/><path d="M0 75 Q170 30 340 85 T800 50 V110 H0Z" fill="#a3d8d1"/><path d="M0 95 Q160 60 360 98 T800 77 V110 H0Z" fill="#72bfb4"/></svg></div>
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
         </section>
         <section className="welcome-benefits">
@@ -3978,8 +3975,8 @@ function WorkspaceHome() {
             { Icon: HeartHandshake, title: language === "he" ? "להחזיר את התנופה" : "Recover momentum", text: language === "he" ? "התקדמו לפי הפעולות שבשליטתכם, גם כשהתהליך אינו צפוי." : "Keep moving through the actions you control, even when the search is unpredictable." },
           ].map(({ Icon, title, text }) => <article key={title}><Icon className="h-5 w-5" /><h2>{title}</h2><p>{text}</p></article>)}
         </section>
-        <footer className="welcome-footer"><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
-        {renderMobileNavigation(true)}
+        <footer className="welcome-footer"><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
+        
       </main>
     );
   }
