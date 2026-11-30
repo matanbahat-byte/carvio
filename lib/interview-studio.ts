@@ -111,7 +111,7 @@ export function buildFeedback(signals: AnswerSignals, question: Pick<StudioQuest
   }
   if (signals.tooLong) improve.push(L({ en: "Trim it. Aim for about 1.5 minutes spoken.", he: "קצרו. כוונו לדקה וחצי בעל פה." }));
   else if (signals.longSentences) improve.push(L({ en: "Split the long sentences. One idea each.", he: "פצלו משפטים ארוכים. רעיון אחד בכל משפט." }));
-  else if (signals.tooShort && behavioral) improve.push(L({ en: "Add detail. The answer is still thin.", he: "הוסיפו פרטים. התשובה עדיין דלה." }));
+  else if (signals.tooShort) improve.push(L({ en: "Add detail. The answer is still thin.", he: "הוסיפו פרטים. התשובה עדיין דלה." }));
   else if (!signals.tooShort) good.push(L({ en: "The length and clarity work.", he: "האורך והבהירות מתאימים." }));
   if (!behavioral && signals.words >= 25 && signals.relevant !== false) good.push(L({ en: "It is reasoned, not just an opinion.", he: "התשובה מנומקת." }));
   return { good: good.slice(0, 3), missing: missing.slice(0, 3), improve: improve.slice(0, 3) };
