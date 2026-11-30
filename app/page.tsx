@@ -3992,7 +3992,7 @@ function WorkspaceHome() {
           ].map(({ Icon, title, text }) => <article key={title}><Icon className="h-5 w-5" /><h2>{title}</h2><p>{text}</p></article>)}
         </section>
         <footer className="welcome-footer"><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
-        
+        {renderMobileNavigation(true)}
       </main>
     );
   }
