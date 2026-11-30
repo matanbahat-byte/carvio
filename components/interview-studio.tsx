@@ -4,6 +4,8 @@ import "./interview-studio.css";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeAnswer, buildFeedback, comparePoints, improvedStructure, nextFollowUp, openingQuestions, type StudioAttempt, type StudioQuestion, type StudioSession, type StudioTurn } from "@/lib/interview-studio";
 import { interviewSuggestions } from "@/lib/interview-preparation";
+import { analyzeRequirements, computeReadiness, credibleFrame, hardQuestions, interviewerLines, interviewerTarget, type HardQuestion } from "@/lib/interview-readiness";
+import { evidenceForRequirements } from "@/lib/evidence-links";
 import type { InterviewKind } from "@/lib/interview-quick-brief";
 import type { LinkedEvidence } from "@/lib/evidence-links";
 
@@ -18,16 +20,21 @@ function save(id: string, session: StudioSession | null) {
   try { if (session) window.localStorage.setItem(storageKey(id), JSON.stringify(session)); else window.localStorage.removeItem(storageKey(id)); } catch { /* storage unavailable: practice still works for this visit */ }
 }
 
-export function InterviewStudio({ application, kind, interviewLanguage, uiLanguage }: { application: Application; kind: InterviewKind; interviewLanguage: "he" | "en"; uiLanguage: "he" | "en" }) {
+const extrasKey = (id: string) => `carvio.interview-extras.v1.${id}`;
+const readinessKey = (id: string) => `carvio.interview-readiness.v1.${id}`;
+function loadExtras(id: string): string { try { const raw = window.localStorage.getItem(extrasKey(id)); const parsed = raw ? JSON.parse(raw) : null; return parsed && typeof parsed.interviewerQuestions === "string" ? parsed.interviewerQuestions : ""; } catch { return ""; } }
+
+export function InterviewStudio({ application, kind, interviewLanguage, uiLanguage, cvText = "" }: { application: Application; kind: InterviewKind; interviewLanguage: "he" | "en"; uiLanguage: "he" | "en"; cvText?: string }) {
   const ui = (he: string, en: string) => (uiLanguage === "he" ? he : en);
   const lang = interviewLanguage;
   const [session, setSession] = useState<StudioSession | null>(null);
   const [draft, setDraft] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [loadedFor, setLoadedFor] = useState("");
+  const [interviewerQuestions, setInterviewerQuestions] = useState("");
   // Reload saved practice when the application changes (storage is an external system).
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setSession(load(application.id)); setDraft(""); setRetrying(false); setLoadedFor(application.id); }, [application.id]);
+  useEffect(() => { setSession(load(application.id)); setInterviewerQuestions(loadExtras(application.id)); setDraft(""); setRetrying(false); setLoadedFor(application.id); }, [application.id]);
   const requirements = useMemo(() => interviewSuggestions(application, lang).map(item => item.requirement), [application, lang]);
   const evidenceFor = (requirement?: string) => application.requirementEvidence.find(row => row.requirement === requirement)?.evidence || "";
   const turns = session?.turns || [];
@@ -39,6 +46,21 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
   const asked = turns.map(turn => turn.question.id);
   const covered = turns.filter(turn => turn.attempts.length && turn.question.requirement).map(turn => turn.question.requirement as string);
 
+  const statuses = useMemo(() => analyzeRequirements(evidenceForRequirements(application.requirementEvidence, application.evidenceItems || [], application.id), cvText), [application, cvText]);
+  const hardList = hardQuestions({ statuses, role: application.role, kind, language: lang });
+  const readiness = computeReadiness({ statuses, turns, interviewerQuestions, language: uiLanguage });
+  useEffect(() => {
+    if (loadedFor !== application.id) return;
+    try { window.localStorage.setItem(readinessKey(application.id), JSON.stringify({ score: readiness.score, at: new Date().toISOString(), adjusted: readiness.adjusted, parts: readiness.components.map(item => [item.key, item.fraction === null ? null : Math.round(item.fraction * 100)]) })); } catch { /* storage unavailable */ }
+  }, [readiness.score, readiness.adjusted, application.id, loadedFor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveInterviewerQuestions = (value: string) => { setInterviewerQuestions(value); try { window.localStorage.setItem(extrasKey(application.id), JSON.stringify({ interviewerQuestions: value })); } catch { /* storage unavailable */ } };
+  const startWith = (question: StudioQuestion) => { if (!session) { commit({ startedAt: new Date().toISOString(), turns: [{ id: uid(), question, attempts: [] }] }); setDraft(""); setRetrying(false); } else askNext(question); };
+  const answeredIds = turns.filter(turn => turn.attempts.length).map(turn => turn.question.id);
+  const goNext = () => {
+    if (readiness.next.action === "hard") { const q = hardList.find(item => !answeredIds.includes(item.id)) || hardList[0]; if (q) startWith(q); }
+    else if (readiness.next.action === "answer") { const q = openingQuestions(requirements, kind, lang).find(item => !asked.includes(item.id)); if (q) startWith(q); else if (!session) start(); }
+    else if (readiness.next.action === "interviewer") document.getElementById(`interview-iq-${application.id}`)?.focus();
+  };
   const submit = () => {
     if (!session || !current || !draft.trim()) return;
     const signals = analyzeAnswer(draft, current.question, lang);
@@ -57,7 +79,10 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
     if (pool.length) askNext(pool[0]);
   };
   const remainingOpening = openingQuestions(requirements, kind, lang).filter(question => !asked.includes(question.id)).length;
-  const structure = latest && current?.question.type === "behavioral" ? improvedStructure(latest.answer, evidenceFor(current.question.requirement), lang) : null;
+  const currentHard = current?.question as HardQuestion | undefined;
+  const isGapQuestion = currentHard?.type === "hard" && currentHard.gapKind === "gap";
+  const structure = latest && (current?.question.type === "behavioral" || (currentHard?.type === "hard" && !isGapQuestion)) ? improvedStructure(latest.answer, evidenceFor(current?.question.requirement), lang) : null;
+  const frame = isGapQuestion ? credibleFrame(statuses.find(item => item.requirement === currentHard?.requirement), lang) : null;
   const retryDraft = () => { setRetrying(true); setDraft(latest?.answer || ""); };
   const dir = lang === "he" ? "rtl" : "ltr";
 
@@ -68,6 +93,27 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
         <div><h4>{ui("תרגול ראיון עם משוב", "Practice with feedback")}</h4>
           <p>{ui("שאלה אחת בכל פעם. אחרי כל תשובה תקבלו משוב קצר ושאלת המשך. הבדיקה מקומית ומבוססת כללים, בלי שירות חיצוני ובלי עלות. היא בודקת מבנה ובהירות, לא את נכונות הניסיון.", "One question at a time. After each answer you get short feedback and a follow-up. The check is local and rule-based, with no outside service and no cost. It checks structure and clarity, not whether your experience is right.")}</p></div>
       </div>
+      <div className="interview-readiness" data-readiness aria-label={ui("מדד מוכנות לראיון", "Interview readiness")}>
+        <div className="interview-readiness-head">
+          <div className="interview-readiness-score" data-readiness-score><strong>{readiness.score}</strong><span>/100</span></div>
+          <div><h5>{ui("מדד מוכנות לראיון", "Interview readiness")}</h5><p>{ui("מודד עד כמה ההכנה שלמה. זה לא סיכוי להתקבל לעבודה.", "Measures how complete your preparation is. It is not a chance of getting the job.")}</p></div>
+        </div>
+        {readiness.adjusted && <p className="interview-readiness-note" data-readiness-adjusted>{readiness.adjustedNote}</p>}
+        <ul className="interview-readiness-parts">{readiness.components.map(item => <li key={item.key} data-part={item.key} data-na={item.fraction === null ? "true" : "false"}><span>{({ coverage: ui("כיסוי דרישות", "Requirement coverage"), practice: ui("תרגול שאלות", "Question practice"), examples: ui("דוגמאות מוכנות", "Ready examples"), structure: ui("שלמות ומבנה תשובות", "Answer completeness and structure"), hard: ui("שאלות קשות", "Challenging questions"), interviewer: ui("שאלות למראיין", "Questions for the interviewer") })[item.key]} <small>{item.weight}%</small></span><div className="interview-readiness-bar" aria-hidden="true"><i style={{ width: `${Math.round((item.fraction ?? 0) * 100)}%` }} /></div><small>{item.detail}</small></li>)}</ul>
+        <div className="interview-readiness-lists">
+          <article data-readiness-ready><h5>{ui("כבר מוכן", "Already ready")}</h5>{readiness.ready.length ? <ul>{readiness.ready.map(text => <li key={text}>{text}</li>)}</ul> : <p>{ui("עדיין כלום. זה בסדר, מתחילים.", "Nothing yet. That is fine, you are starting.")}</p>}</article>
+          <article data-readiness-missing><h5>{ui("מה חסר", "What is missing")}</h5><ul>{readiness.missing.slice(0, 5).map(text => <li key={text}>{text}</li>)}</ul></article>
+        </div>
+        <div className="interview-readiness-next" data-readiness-next><strong>{ui("הפעולה המומלצת הבאה", "Recommended next action")}</strong><p>{readiness.next.text}</p>{readiness.next.action !== "evidence" && <button className="primary-button" type="button" data-readiness-go onClick={goNext}>{ui("בואו נעשה את זה", "Do it now")}</button>}</div>
+        <label className="interview-studio-label">{ui(`שאלות שאשאל את המראיין (שורה לכל שאלה, לפחות ${interviewerTarget})`, `Questions I will ask the interviewer (one per line, aim for ${interviewerTarget})`)}
+          <textarea className="form-control" id={`interview-iq-${application.id}`} data-readiness-iq rows={3} dir="auto" value={interviewerQuestions} onChange={event => saveInterviewerQuestions(event.target.value)} placeholder={ui("למשל: איך נראית הצלחה בתפקיד אחרי 90 יום?", "e.g. What does success look like after 90 days?")} /></label>
+        <small className="interview-readiness-note">{ui(`${interviewerLines(interviewerQuestions).length} שאלות נספרו (שורות קצרות מדי לא נספרות). המדד נשמר למשרה הזו ומתעדכן אחרי כל פעולה.`, `${interviewerLines(interviewerQuestions).length} counted (very short lines are not). The score is saved for this role and updates after every action.`)}</small>
+      </div>
+      <details className="interview-hard" data-hard-list open>
+        <summary>{ui("שאלות מאתגרות מותאמות אליכם", "Challenging questions matched to you")}</summary>
+        <p className="interview-studio-note">{ui("נבנו מפערים שמתועדים בלבד (דרישה בלי דוגמה שמורה), מרמת הבכירות ומסוג הראיון. פער פירושו שעוד לא תועד ניסיון, לא שאין לכם אותו. ענו רק על מה שאמיתי.", "Built only from documented gaps (a requirement with no saved example), the role's seniority and the interview type. A gap means nothing is documented yet, not that you lack the experience. Answer only with what is true.")}</p>
+        <ul>{hardList.map(item => <li key={item.id} data-hard-question={item.gapKind}><span dir={lang === "he" ? "rtl" : "ltr"}>{item.text}</span><small>{item.reason}{answeredIds.includes(item.id) ? ` · ${ui("תורגלה", "practiced")}` : ""}</small><button className="secondary-button" type="button" data-hard-practice onClick={() => startWith(item)}>{ui("תרגול", "Practice")}</button></li>)}</ul>
+      </details>
       {!session && <button className="primary-button" type="button" data-studio-start onClick={start}>{ui("התחלת תרגול", "Start practice")}</button>}
       {session && current && <div className="interview-studio-body" dir={dir}>
         <p className="interview-studio-count" dir={uiLanguage === "he" ? "rtl" : "ltr"}>{ui(`שאלה ${turns.length}`, `Question ${turns.length}`)}{current.question.reason ? ` · ${current.question.reason}` : ""}</p>
@@ -93,6 +139,9 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
             <ol>{structure.parts.map(part => <li key={part.key} data-part={part.key} data-filled={part.text ? "true" : "false"}><strong>{part.label}</strong>{part.text ? <span dir={dir}> {part.text}</span> : <em> {part.ask}</em>}</li>)}</ol>
             {evidenceFor(current.question.requirement) && <p className="interview-studio-note">{ui("דוגמה שכבר שמרתם לדרישה: ", "Example you already saved for this requirement: ")}<span dir="auto">{evidenceFor(current.question.requirement)}</span></p>}
           </details>}
+          {frame && <details className="interview-studio-structure" data-credible-frame open><summary>{ui("מסגרת לתשובה כנה ואמינה", "Frame for an honest, credible answer")}</summary>
+            <p className="interview-studio-note">{ui("רק מה שאמיתי. מה שמסומן להשלמה הוא שלכם לכתוב. לא ממציאים ניסיון.", "Only what is true. Items to fill are yours to write. Nothing is invented.")}</p>
+            <ol>{frame.map(part => <li key={part.key} data-frame-part={part.key}><strong>{part.label}</strong>{part.text ? <span dir="auto"> {part.text}</span> : <em> {part.ask}</em>}</li>)}</ol></details>}
           <div className="interview-studio-actions">
             <button className="secondary-button" type="button" data-studio-retry onClick={retryDraft}>{ui("שיפור התשובה ותרגול שוב", "Improve and try again")}</button>
             {followUp && <button className="primary-button" type="button" data-studio-followup onClick={() => askNext(followUp)}>{ui("שאלת המשך", "Follow-up question")}</button>}
