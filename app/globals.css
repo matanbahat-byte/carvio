@@ -10340,6 +10340,7 @@ html[data-carvio-theme="light"] {
 }
 
 .interview-prep-empty {
+  gap: 0.5rem;
   display: grid;
   place-items: center;
   min-height: 12rem;
