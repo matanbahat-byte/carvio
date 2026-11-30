@@ -225,4 +225,4 @@ export function comparePoints(before: AnswerSignals, after: AnswerSignals, langu
   if (before.star.situation !== after.star.situation || before.star.task !== after.star.task) check(before.star.situation && before.star.task, after.star.situation && after.star.task, { en: "More of the STAR structure is present.", he: "יותר מרכיבי STAR קיימים." });
   if (!out.length) out.push(he ? "עדיין אין שיפור ברור במדדים. נסו לטפל בנקודה הראשונה במשוב." : "No clear gain on these checks yet. Try the first point in the feedback.");
   return out;
-        }
+}
