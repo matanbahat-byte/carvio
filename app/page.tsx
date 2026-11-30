@@ -1,5 +1,6 @@
 "use client";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
+import { InterviewStudio } from "@/components/interview-studio";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
 import type { VerifiedJobDetails } from "@/lib/job-availability";
 import { SearchRoleAlternatives } from "@/components/search-role-alternatives";
@@ -5036,6 +5037,7 @@ function WorkspaceHome() {
                 <p className="message-template-caption">{language === "he" ? "הערכה נשמרת עם המועמדות בעת שמירת ההכנה." : "Save preparation to keep this brief with your application."}</p>
               </div>}
             </section>
+            <InterviewStudio application={interviewPrepApplication} kind={(interviewPreparationDraft.quickKind || "General") as InterviewKind} interviewLanguage={(interviewPreparationDraft.quickLanguage || language) as Language} uiLanguage={language} />
             <section className="workspace-evidence-map" aria-label={language === "he" ? "הצעות הכנה לעריכה" : "Editable preparation suggestions"}>
               <h4>{language === "he" ? "הצעות הכנה מהדרישות והדוגמאות השמורות" : "Preparation suggestions from saved requirements and examples"}</h4>
               <p>{language === "he" ? "שאלות לתרגול, לא תחזית לשאלות החברה או הערכה של היכולות שלכם. דוגמה חסרה פירושה שלא נשמרה דוגמה מקושרת. הוסיפו הצעה לשדות למטה, ערכו ושמרו." : "Practice prompts, not predicted company questions or an assessment of your abilities. A missing example means no linked example is saved. Add a suggestion to the fields below, edit, and save."}</p>
