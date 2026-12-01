@@ -1,11 +1,11 @@
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs} from './job-radar-selection.ts';
-import {radarScheduleSlot,RADAR_SENDER} from './job-radar-schedule.ts';
+import {radarScheduleSlot,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
 export type DispatchMode='dry-run'|'live';
-export type RadarWorkerSubscription={userId:string;enabled:boolean;consentVersion:string;updatedAt:string;preferences:RadarPreferences;frequency:number;language:'he'|'en';email:string;verified:boolean};
+export type RadarWorkerSubscription={userId:string;enabled:boolean;consentVersion:string;updatedAt:string;preferences:RadarPreferences;frequency:number;language:'he'|'en';email:string;verified:boolean;unsubscribeToken?:string};
 export type DispatchOutcome='dry_run_ready'|'sent'|'failed'|'unknown'|'skipped'|'cancelled';
 export type RadarDispatchStore={
  read(userId:string,mode:DispatchMode):Promise<{subscription:RadarWorkerSubscription|null;sent:SentRadarJob[]|null}>;
@@ -14,7 +14,7 @@ export type RadarDispatchStore={
  gate(id:string,version:string):Promise<boolean>;
  finish(id:string,state:DispatchOutcome,code:string,providerId?:string):Promise<void>;
 };
-type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean};
+type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string};
 export async function runRadarDispatch(userId:string,deps:Dependencies,mode:DispatchMode='dry-run') {
   if(!['dry-run','live'].includes(mode))return {status:'blocked',code:'invalid_mode'};
   if(mode==='live'&&!deps.liveEnabled)return {status:'blocked',code:'live_disabled'};
@@ -25,7 +25,8 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
   try {
     const initial=await deps.store.read(userId,mode);
     const s=initial.subscription;
-    if(!s?.enabled||s.consentVersion!=='job-radar-v1'||!s.verified)return {status:'skipped',code:'consent_or_verified_account_required'};
+    if(!s?.enabled||!radarConsentCovers(s.consentVersion,s.frequency)||!s.verified)return {status:'skipped',code:'consent_or_verified_account_required'};
+    if(mode==='live'&&(!s.unsubscribeToken||!deps.postalAddress?.trim()))return {status:'blocked',code:'unsubscribe_and_address_required'};
     const slot=radarScheduleSlot(now(),s.frequency);
     if(!slot)return {status:'skipped',code:'outside_schedule'};
     dispatchId=await deps.store.claim(userId,slot,mode,s.updatedAt);
@@ -41,7 +42,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     picked={...selected,jobs:selected.jobs.filter(j=>allowed.has(j.id))};
     if(!picked.jobs.length){await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');return {status:'skipped',code:'no_active_relevant_jobs'};}
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
-    const input={jobs:picked.jobs,language:s.language,dispatchId};
+    const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
     // Dry run never writes public catalog rows or invokes Gmail (including OAuth).
     const message=mode==='dry-run'?renderRadarEmail(input):await deps.publish(input);
     if(!message)throw new Error('empty_message');
