@@ -235,4 +235,4 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
       </div>
     </div>
   );
-                                                                                                                                                                                                         }
+}
