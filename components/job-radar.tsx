@@ -122,4 +122,4 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     </div>}
     {message && <p role="status" className="mt-3 break-words">{message}</p>}
   </section>;
-                                                                                                                                                                                                         }
+}
