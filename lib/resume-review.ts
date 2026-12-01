@@ -13,6 +13,8 @@ export function reviewResumeText(text: string, language: string) {
   const missing = sections.filter(s => !lines.some(line => s.pattern.test(line))).map(s => s.label);
   if (missing.length) results.push(t("מבנה: לא זוהו כותרות נפרדות עבור " + missing.join(", ") + ". אם המידע קיים, שקלו להבליט אותו בכותרות ברורות.", "Structure: separate headings were not recognized for " + missing.join(", ") + ". If present, consider making them easier to locate."));
   else results.push(t("מבנה: זוהו כותרות ניסיון, השכלה וכישורים. בדקו שסדר החלקים מתאים לתפקיד היעד.", "Structure: experience, education and skills headings were recognized. Check that their order suits the target role."));
+  const skills = /(?:\b(?:skills|expertise|competenc(?:ies|y)|technologies)\b|כישורים|מיומנויות|מומחיות|יכולות|כלים וטכנולוגיות)/iu.test(clean);
+  if (skills) results.push(t("זוהתה התייחסות לכישורים או למומחיות.", "Skills or expertise wording detected."));
   const bullets = lines.filter(line => /^(?:[•●▪◦‣–—*\-]|\d+[.)])\s*/u.test(line));
   const content = bullets.length ? bullets : lines;
   const long = content.find(line => line.split(/\s+/).length > 35);
@@ -20,8 +22,9 @@ export function reviewResumeText(text: string, language: string) {
   const duty = content.find(line => /(?:responsible for|duties included|אחריות על|אחראי(?:ת)? על)/iu.test(line));
   if (duty) results.push(t("ניסוח: ״" + duty.slice(0, 140) + "״ מתאר אחריות. הוסיפו פעולה שביצעתם ותוצאה אמיתית, אם ידועה.", "Wording: “" + duty.slice(0, 140) + "” describes responsibility. Add a specific action and actual outcome, if known."));
   const metric = content.find(line => /\d+(?:[.,]\d+)?\s*(?:%|percent|אחוז|employees|customers|hires|users|עובדים|לקוחות|גיוסים|משתמשים)/iu.test(line));
+  if (/\d/u.test(clean)) results.push(t("זוהו מספרים בטקסט; לא ניתן לקבוע אוטומטית אם הם הישגים או תאריכים.", "Numbers detected; this check cannot determine whether they represent achievements or dates."));
   if (metric) results.push(t("מדדים: ״" + metric.slice(0, 140) + "״ כולל מדד אפשרי. בדקו שההקשר, התקופה והתרומה שלכם ברורים.", "Metrics: “" + metric.slice(0, 140) + "” contains a possible metric. Check that context, timeframe and your contribution are clear."));
-  else results.push(t("הישגים: לא זוהה מדד בהקשר מוכר. אם יש נתונים אמיתיים, הוסיפו היקף, שינוי או תוצאה; אין צורך להמציא מספרים.", "Achievements: no metric in a recognized context was found. If you have real figures, add scale, change or outcome; never invent numbers."));
+  else results.push(t("הישגים: לא זוהה מדד בהקשר מוכר. אם יש נתונים אמיתיים, הוסיפו היקף, שינוי או תוצאה; גם הישגים איכותניים תקפים; אין צורך להמציא מספרים.", "Achievements: no metric in a recognized context was found. If you have real figures, add scale, change or outcome; qualitative achievements are valid too; never invent numbers."));
   results.push(t("הבדיקה מבוססת על הטקסט בלבד, לא על העיצוב או איכות הניסיון. להתאמה לתפקיד השתמשו בכלי ההתאמה למשרה.", "This check uses text only, not visual layout or professional quality. Use the job-fit tool for role-specific alignment."));
   return results;
 }
