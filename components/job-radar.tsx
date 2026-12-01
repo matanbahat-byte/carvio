@@ -8,11 +8,18 @@ import { ALERT_CONSENT_VERSION, ALERT_PENDING_KEY, alertFrequencyLabel, parsePen
 
 const SEEN = "carvio.job-radar.offered.v1";
 type Preferences = { role: string; country: string; city: string; workModel: string; seniority: string; employmentType: string };
+export type SavedJobCriteria = { role: string; country: string; city: string; workModel: string };
 const preferences = (p: SearchProfile): Preferences => ({ role: p.role, country: p.country, city: p.location, workModel: p.workModel, seniority: p.seniority, employmentType: p.employmentType });
 
-export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, onSelectJob }: { language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
+export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, savedJob, onSelectJob }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
   const he = language === "he";
   const t = (a: string, b: string) => he ? a : b;
+  const latest = useRef({ profile, savedJob });
+  latest.current = { profile, savedJob };
+  const touched = useRef(false);
+  // Alert criteria come from the saved search first, then the latest saved job. Only with neither do we ask.
+  const criteriaSource: "search" | "job" | "none" = profile.role.trim() ? "search" : savedJob?.role.trim() ? "job" : "none";
+  const baseDraft = (): Preferences => { const { profile: p, savedJob: j } = latest.current; return p.role.trim() ? preferences(p) : j?.role.trim() ? { ...preferences(p), role: j.role, country: j.country || p.country, city: j.city, workModel: j.workModel } : preferences(p); };
   const [ready, setReady] = useState(false);
   const [offer, setOffer] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -36,7 +43,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     let alive = true;
     async function load() {
       const version = ++generation.current;
-      setReady(false); setRecent([]);setHistoryError(false);setRuntimeEnabled(false);setHasPreferences(false);setBusy(false);setDraft(preferences(profile));setFrequency(7);setAgreed(false);setActive(false); setEditing(false); setOffer(false); setMessage("");
+      setReady(false); setRecent([]);setHistoryError(false);setRuntimeEnabled(false);setHasPreferences(false);setBusy(false);setDraft(baseDraft());touched.current=false;setFrequency(7);setAgreed(false);setActive(false); setEditing(false); setOffer(false); setMessage("");
       userId.current = null;saved.current=null;
       try {
         const result = client ? await client.auth.getUser() : null;
@@ -53,7 +60,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
           if(history.error)setHistoryError(true);else {const summary=readRadarWorkspace(history.data);setRecent(summary.jobs);setRuntimeEnabled(summary.runtimeEnabled);}
         }
         let pendingOpen=false;
-        if(user?.email_confirmed_at&&!user.is_anonymous){try{const pending=parsePendingAlert(localStorage.getItem(ALERT_PENDING_KEY));if(pending&&!saved.current){setDraft(d=>({...d,role:pending.role,country:pending.country,city:pending.city}));setFrequency(pending.frequency);pendingOpen=true;}}catch{ /* Prefill is optional. */ }}
+        if(user?.email_confirmed_at&&!user.is_anonymous){try{const pending=parsePendingAlert(localStorage.getItem(ALERT_PENDING_KEY));if(pending&&!saved.current&&!latest.current.profile.role.trim()&&!latest.current.savedJob?.role.trim()){setDraft(d=>({...d,role:pending.role,country:pending.country,city:pending.city}));setFrequency(pending.frequency);pendingOpen=true;}}catch{ /* Prefill is optional. */ }}
         setReady(true); setEditing(openSettings||pendingOpen);
       } catch { if (alive) setMessage(t("לא ניתן לטעון התראות כרגע.", "Unable to load alerts right now.")); }
     }
@@ -63,6 +70,11 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   // Language changes must not reset an open editor.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (ready && !saved.current && !touched.current && criteriaSource !== "none") setDraft(baseDraft());
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, profile.role, profile.country, profile.location, savedJob?.role]);
 
   useEffect(() => {
     if (!ready || !successfulSearch || offered.current) return;
@@ -92,10 +104,11 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     <h2 className="text-xl font-bold">{t("המשרות ש־CARVIO מחפש בשבילך", "Your CARVIO job alerts")}</h2>
     <p role="status" className="my-3">{!ready?(message?t("מצב ההתראות אינו זמין כרגע. רעננו כדי לנסות שוב.","Alert status is unavailable. Refresh to try again."):t("טוען את מצב ההתראות…","Loading alert status…")):!userId.current?t("התחברו כדי לנהל את ההתראות האישיות שלכם.","Sign in to manage your personal alerts."):active?(runtimeEnabled?t("CARVIO מחפש עבורך משרות לפי ההעדפות ששמרת.","CARVIO is searching for jobs using your saved preferences."):t("ההעדפות שמורות. החיפוש והשליחה האוטומטיים עדיין לא הופעלו עבור החשבון שלך.","Your preferences are saved. Automatic search and sending are not enabled for your account yet.")):hasPreferences?t("ההתראות כבויות. ההעדפות נשמרו ואפשר להפעיל מחדש.","Alerts are off. Your preferences are retained so you can resume anytime."):t("עדיין לא הפעלת התראות משרות.","You have not enabled job alerts yet.")}</p>
     {ready&&hasPreferences&&!editing&&<p className="mb-3 break-words"><bdi>{draft.role}</bdi> · <bdi>{draft.city||draft.country}</bdi> · {alertFrequencyLabel(frequency,he)}</p>}
-    {offer && !editing ? <><h2 className="text-xl font-bold">{t("אנחנו נמשיך לחפש בשבילך!", "We’ll keep searching for you!")}</h2><p className="my-3">{t("רוצה ש־CARVIO ישלח לך למייל משרות חדשות שמתאימות לחיפוש שלך, כל יום או פעם בשבוע?", "Want CARVIO to email you new jobs matching your search, every day or once a week?")}</p><div className="flex flex-wrap gap-3"><button className={`${button} bg-teal-700 text-white`} onClick={() => setEditing(true)}>{t("כן, חפשו בשבילי!", "Yes, search for me!")}</button><button className={button} onClick={() => setOffer(false)}>{t("אולי בהמשך", "Maybe later")}</button></div></> : !editing && <button className={button} disabled={!ready} onClick={() => { if (!hasPreferences) setDraft(preferences(profile)); setEditing(true); }}>{t("Job Radar · ניהול התראות משרות", "Job Radar · Manage job alerts")}</button>}
+    {offer && !editing ? <><h2 className="text-xl font-bold">{t("אנחנו נמשיך לחפש בשבילך!", "We’ll keep searching for you!")}</h2><p className="my-3">{t("רוצה ש־CARVIO ישלח לך למייל משרות חדשות שמתאימות לחיפוש שלך, כל יום או פעם בשבוע?", "Want CARVIO to email you new jobs matching your search, every day or once a week?")}</p><div className="flex flex-wrap gap-3"><button className={`${button} bg-teal-700 text-white`} onClick={() => setEditing(true)}>{t("כן, חפשו בשבילי!", "Yes, search for me!")}</button><button className={button} onClick={() => setOffer(false)}>{t("אולי בהמשך", "Maybe later")}</button></div></> : !editing && <button className={button} disabled={!ready} onClick={() => { if (!hasPreferences && !touched.current) setDraft(baseDraft()); setEditing(true); }}>{t("Job Radar · ניהול התראות משרות", "Job Radar · Manage job alerts")}</button>}
     {!editing&&active&&<button className={`${button} mt-3 sm:ms-3`} disabled={busy} onClick={()=>void save(false)}>{t("השהיה / הפסקת התראות","Pause / stop alerts")}</button>}
-    {editing && <form className="grid min-w-0 gap-4" onSubmit={event => { event.preventDefault(); void save(true); }}>
+    {editing && <form className="grid min-w-0 gap-4" onChange={() => { touched.current = true; }} onSubmit={event => { event.preventDefault(); void save(true); }}>
       <h2 className="text-xl font-bold">{t("משרות שמתאימות לך", "Jobs that fit you")}</h2>
+      <p role="note" data-alert-source={hasPreferences ? "saved-alert" : criteriaSource} className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-bold text-teal-900">{hasPreferences ? t("אלה ההתראות ששמרתם. אפשר לעדכן אותן.", "These are the alerts you saved. You can update them.") : criteriaSource === "search" ? t("המיילים יתבססו על החיפוש השמור שלכם. אפשר לעדכן אותו כאן.", "Emails will use your saved search. You can adjust it here.") : criteriaSource === "job" ? t("המיילים יתבססו על המשרה ששמרתם. אפשר לעדכן כאן.", "Emails will use the job you saved. You can adjust it here.") : t("עדיין אין חיפוש או משרה שמורים. הזינו תפקיד ותנאים (מדינה, עיר ועוד) כדי שנדע מה לחפש.", "You have no saved search or job yet. Enter the role and conditions (country, city and more) so we know what to look for.")}</p>
       <p>{t("אפשר לעדכן את החיפוש ואת התדירות בכל עת. השהיה או הפסקה שומרות את ההעדפות, וחוסמות התראות עד להפעלה מחדש.", "Update your search and frequency anytime. Pausing or stopping retains your preferences and blocks alerts until you enable them again.")}</p>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">{([["role", t("תפקיד", "Role")], ["country", t("מדינה", "Country")], ["city", t("עיר", "City")], ["workModel", t("מודל עבודה", "Work model")], ["seniority", t("דרגה", "Seniority")], ["employmentType", t("סוג משרה", "Employment type")]] as [keyof Preferences, string][]).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1">{label}<input className="min-h-11 w-full min-w-0 rounded-lg border border-teal-700 bg-white px-3 text-[#134e4a]" required={key === "role" || key === "country"} maxLength={120} value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })}/></label>)}</div>
       <label className="grid gap-1">{t("כמה פעמים בשבוע?", "How often?")}<select className="min-h-11 rounded-lg border border-teal-700 bg-white p-2 text-[#134e4a]" value={frequency} onChange={e => setFrequency(Number(e.target.value))}>{(frequency===2||frequency===3)&&<option value={frequency}>{alertFrequencyLabel(frequency,he)}</option>}<option value={7}>{alertFrequencyLabel(7,he)}</option><option value={1}>{alertFrequencyLabel(1,he)}</option></select></label>
@@ -109,4 +122,4 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     </div>}
     {message && <p role="status" className="mt-3 break-words">{message}</p>}
   </section>;
-}
+                                                                                                                                                                                                         }
