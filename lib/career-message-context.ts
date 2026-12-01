@@ -1,6 +1,8 @@
 import type { MessageProfile } from "./decision-support";
 
-type CareerProfile = { name?: string; targetRole?: string; professionalSummary?: string };
+import { dnaMessageValue } from "./career-dna.ts";
+
+type CareerProfile = { name?: string; targetRole?: string; professionalSummary?: string; careerDna?: unknown };
 
 // Only reuse facts the user saved. A job-specific example takes priority over a
 // general career summary; CV text is never silently inserted into outreach.
@@ -8,7 +10,7 @@ export function savedCareerMessageFields(profile: CareerProfile, job?: { role?: 
   return {
     senderName: profile.name?.trim() || "",
     role: job?.role?.trim() || profile.targetRole?.trim() || "",
-    value: job?.evidence?.trim() || profile.professionalSummary?.trim() || "",
+    value: job?.evidence?.trim() || dnaMessageValue(profile as never) || profile.professionalSummary?.trim() || "",
   };
 }
 
