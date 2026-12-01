@@ -1,6 +1,9 @@
 "use client";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 import { InterviewStudio } from "@/components/interview-studio";
+import { dnaEvidenceLines } from "@/lib/career-dna";
+import { CvStudio } from "@/components/cv-studio";
+import { pdfItemsToText, normalizeExtracted } from "@/lib/cv-extract";
 import { InterviewRolePicker } from "@/components/interview-role-picker";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
 import type { VerifiedJobDetails } from "@/lib/job-availability";
@@ -324,6 +327,8 @@ type UserProfile = {
   usageIntent?: UsageIntent;
   nonNegotiables?: string;
   professionalSummary?: string;
+  careerDna?: unknown;
+  cvStudio?: unknown;
   dismissedRecommendations?: { key: string; reason: string }[];
   name: string;
   avatarDataUrl: string;
@@ -1160,9 +1165,9 @@ async function extractResumeText(file: File) {
     for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, 12); pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
-      pages.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+      pages.push(pdfItemsToText(content.items.map((item) => ("str" in item ? { str: item.str, transform: item.transform, hasEOL: item.hasEOL } : { str: "" }))));
     }
-    return pages.join("\n\n").slice(0, 30000);
+    return normalizeExtracted(pages.join("\n\n")).slice(0, 30000);
   }
   return "";
 }
@@ -4571,6 +4576,7 @@ function WorkspaceHome() {
         </section>
 
         <section className={`calm-view panel overflow-hidden ${activeView !== "tools" || !expandedTools.cv ? "calm-view-hidden" : ""}`} id="cv-lab">
+          {expandedTools.cv && <CvStudio language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} jobs={applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
           <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
             <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
             {!resumeText.trim() ? <p>{he ? "בחרו או הדביקו קורות חיים כדי לראות התאמה." : "Choose or paste a CV to see the fit."}</p> : !reqs.length ? <p>{he ? "לא נשמרו דרישות למשרה הזו. הוסיפו תיאור משרה כדי לבדוק התאמה." : "No requirements are saved for this job. Add the job description to check fit."}</p> : <>
@@ -5060,7 +5066,7 @@ function WorkspaceHome() {
                 <p className="message-template-caption">{language === "he" ? "הערכה נשמרת עם המועמדות בעת שמירת ההכנה." : "Save preparation to keep this brief with your application."}</p>
               </div>}
             </section>
-            <InterviewStudio application={interviewPrepApplication} kind={(interviewPreparationDraft.quickKind || "General") as InterviewKind} interviewLanguage={(interviewPreparationDraft.quickLanguage || language) as Language} uiLanguage={language} cvText={[(interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "", userProfile.professionalSummary || ""].filter(Boolean).join("\n")} summary={userProfile.professionalSummary || ""} />
+            <InterviewStudio application={interviewPrepApplication} kind={(interviewPreparationDraft.quickKind || "General") as InterviewKind} interviewLanguage={(interviewPreparationDraft.quickLanguage || language) as Language} uiLanguage={language} cvText={[(interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "", userProfile.professionalSummary || "", ...dnaEvidenceLines(userProfile as never)].filter(Boolean).join("\n")} summary={userProfile.professionalSummary || ""} />
             <section className="workspace-evidence-map" aria-label={language === "he" ? "הצעות הכנה לעריכה" : "Editable preparation suggestions"}>
               <h4>{language === "he" ? "הצעות הכנה מהדרישות והדוגמאות השמורות" : "Preparation suggestions from saved requirements and examples"}</h4>
               <p>{language === "he" ? "שאלות לתרגול, לא תחזית לשאלות החברה או הערכה של היכולות שלכם. דוגמה חסרה פירושה שלא נשמרה דוגמה מקושרת. הוסיפו הצעה לשדות למטה, ערכו ושמרו." : "Practice prompts, not predicted company questions or an assessment of your abilities. A missing example means no linked example is saved. Add a suggestion to the fields below, edit, and save."}</p>
