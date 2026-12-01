@@ -22,7 +22,7 @@ export async function prepareRadarJobs(
       .eq('user_id', user.id).abortSignal(AbortSignal.timeout(5000)).maybeSingle();
     const { data: saved, error: preferenceError } = await readPreferences();
     if (preferenceError) return blocked('preferences_unavailable');
-    if (!saved?.enabled || saved.consent_version !== 'job-radar-v1') return blocked('consent_required');
+    if (!saved?.enabled || !['job-radar-v1','job-radar-v2'].includes(saved.consent_version)) return blocked('consent_required');
     if (!saved.updated_at || !saved.preferences || ['role', 'country', 'city', 'seniority'].some(k => typeof saved.preferences[k] !== 'string')) return blocked('invalid_preferences');
     const history = await client.from('job_radar_deliveries').select('job_id,job_url', { count: 'exact' })
       .eq('user_id', user.id).order('job_id').range(0, 999).abortSignal(AbortSignal.timeout(5000));
