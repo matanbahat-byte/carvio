@@ -1,6 +1,7 @@
 "use client";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
+import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
 import type { VerifiedJobDetails } from "@/lib/job-availability";
@@ -3776,6 +3777,7 @@ function WorkspaceHome() {
             <figcaption>{language === "he" ? "לראות את כל התהליך. לפעול לפי מה שחשוב עכשיו." : "See the whole search. Act on what matters next."}</figcaption>
           </figure>
         </section>
+        <JobAlertsLanding language={language} />
         <section className="welcome-benefits">
           {[
             { Icon: BriefcaseBusiness, title: language === "he" ? "לארגן את החיפוש במקום אחד" : "Organize the search in one place", text: language === "he" ? "מועמדויות, קשרים, פגישות וצעדים הבאים נשארים בתמונה אחת ברורה." : "Keep applications, contacts, meetings, and next steps in one clear view." },
