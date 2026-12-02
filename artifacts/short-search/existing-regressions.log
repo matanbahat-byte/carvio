@@ -1,0 +1,27 @@
+▲ Next.js 16.2.10
+- Local:         http://127.0.0.1:43661
+- Network:       http://127.0.0.1:43661
+✓ Ready in 129ms
+REGRESSION find-feedback-browser.mjs
+PASS /find he 360: top-of-page sources, ready feedback, criteria/locale persistence, repeat and reload
+PASS /find he 390: top-of-page sources, ready feedback, criteria/locale persistence, repeat and reload
+PASS /find en 360: top-of-page sources, ready feedback, criteria/locale persistence, repeat and reload
+PASS /find en 390: top-of-page sources, ready feedback, criteria/locale persistence, repeat and reload
+REGRESSION find-continuity-browser.mjs
+PASS continuity he: anonymous mobile round trip/reload, canonical shared profile, timestamp preserved, owned workspace protected
+PASS continuity en: anonymous mobile round trip/reload, canonical shared profile, timestamp preserved, owned workspace protected
+REGRESSION find-resume-browser.mjs
+PASS find resume he 390: new visitor, returning/reload, criteria and source links preserved, explicit/partial/empty URL precedence, owner isolation and malformed storage
+PASS find resume en 390: new visitor, returning/reload, criteria and source links preserved, explicit/partial/empty URL precedence, owner isolation and malformed storage
+PASS find resume he 1366: new visitor, returning/reload, criteria and source links preserved, explicit/partial/empty URL precedence, owner isolation and malformed storage
+PASS find resume en 1366: new visitor, returning/reload, criteria and source links preserved, explicit/partial/empty URL precedence, owner isolation and malformed storage
+REGRESSION share-search-browser.mjs
+PASS share he 390: native/copy/fallback/cancel/error, clean URL, same criteria, source URLs unchanged
+PASS share he 1440: native/copy/fallback/cancel/error, clean URL, same criteria, source URLs unchanged
+PASS share en 390: native/copy/fallback/cancel/error, clean URL, same criteria, source URLs unchanged
+PASS share en 1440: native/copy/fallback/cancel/error, clean URL, same criteria, source URLs unchanged
+REGRESSION ats-capture-browser.mjs
+PASS ATS he partial=false: complete description persisted, source company/manual fallback, requirements and partial warning
+PASS ATS he partial=true: complete description persisted, source company/manual fallback, requirements and partial warning
+PASS ATS en partial=false: complete description persisted, source company/manual fallback, requirements and partial warning
+PASS ATS en partial=true: complete description persisted, source company/manual fallback, requirements and partial warning

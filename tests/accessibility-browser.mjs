@@ -11,8 +11,9 @@ try{for(const width of [390,1366])for(const lang of ['he','en']){
  const scan=async label=>{const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();report.push({width,lang,label,violations:result.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))});await page.screenshot({path:`artifacts/acceptance-65/${lang}-${width}-${label}.png`,fullPage:true});await writeFile('artifacts/acceptance-65/accessibility.json',JSON.stringify(report,null,2));};
  await page.goto(`${base}/find?lang=${lang}`);await page.locator('form[data-find-search]').waitFor();await scan('find');
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});await scan('home');
- if(width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(4).click();else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(1).click();}
- await page.locator('.tools-picker button').nth(1).click();await scan('cv');
+ const cvEntry=page.locator('#home-career-tools [data-home-career-tool="cv"]');
+ await cvEntry.waitFor({state:'visible'});await cvEntry.click();
+ await page.locator('#cv-lab').waitFor({state:'visible'});await scan('cv');
  await context.close();
 }}finally{await browser.close();}
 console.log(JSON.stringify(report.map(r=>({width:r.width,lang:r.lang,label:r.label,violations:r.violations.map(v=>v.id)})),null,2));

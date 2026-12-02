@@ -1,3 +1,4 @@
+import {canonicalRoleInput,executiveHrSearchTerms,isExecutiveHrSearch} from './role-intent.ts';
 type Language = "he" | "en";
 
 export type SearchProfile = {
@@ -42,7 +43,7 @@ const hrSkillSuggestions = ["Business partnering", "Talent management", "Employe
 
 /** An explicit public search starts without hidden filters from an older workspace search. */
 export function publicSearchHandoffProfile(role: string, country: string, city: string, searchedAt?: string): SearchProfile {
-  return { ...emptySearchProfile, role: role.trim().slice(0, 80), country: country.trim().slice(0, 80),
+  return { ...emptySearchProfile, role: canonicalRoleInput(role.trim()).slice(0, 80), country: country.trim().slice(0, 80),
     ...(searchedAt && Number.isFinite(Date.parse(searchedAt)) ? { lastSearchedAt: new Date(searchedAt).toISOString() } : {}),
     location: city.trim().slice(0, 80), employmentType: "", datePosted: "Any time", radius: "" };
 }
@@ -83,7 +84,7 @@ export function providerCountry(country: string) {
 export function sanitizeSearchProfile(profile: SearchProfile): SearchProfile {
   return {
     ...profile,
-    role: normalizeSearchText(profile.role),
+    role: canonicalRoleInput(normalizeSearchText(profile.role)),
     alternativeRoles: selectedRoleAlternatives(profile).join(", "),
     filterRole: normalizeSearchText(profile.filterRole),
     location: normalizeSearchText(profile.location),
@@ -132,6 +133,7 @@ export function linkedInDistanceFromKilometers(radius: string) {
 }
 
 export function linkedInRoleTerms(role: string) {
+  const executiveHr=executiveHrSearchTerms(role);if(executiveHr)return executiveHr;
   const cleanRole = normalizeSearchText(role).replace(/["“”]/g, "");
   const normalizedRole = cleanRole.toLocaleLowerCase();
   const translations: Record<string, string> = {
@@ -188,7 +190,7 @@ export function linkedInKeywordQuery(profile: SearchProfile) {
   const quote = (value: string) => `"${value.replace(/["“”]/g, "").trim()}"`;
   const roleTerms = searchRoleTerms(profile);
   const roleQuery = roleTerms.length > 1
-    ? `(${roleTerms.join(" OR ")})`
+    ? `(${roleTerms.map(term=>isExecutiveHrSearch(profile.role)?quote(term):term).join(" OR ")})`
     : (roleTerms[0] || profile.role);
   const userExclusions = profile.exclude
     .split(",")
@@ -300,13 +302,24 @@ export function googleJobSearch(profile: SearchProfile, language: Language = "en
   const requiredSkills = clean.skillsMode === "required" ? clean.skills.split(",").filter(Boolean).map(quote) : [];
   const exclusions = clean.exclude.split(",").map(value => text(value).replace(/^-+/, "")).filter(Boolean).map(value => `-${quote(value)}`);
   const jobTerms = language === "he" ? "(jobs OR careers OR דרושים OR משרות)" : "(jobs OR careers OR hiring)";
-  // A role in normal page text is valid: do not require an exact phrase in its HTML title.
+  // General roles may match page text; executive HR needs a title match to avoid
+  // jobs that merely report to a VP HR.
   // Location words are also unquoted because job boards format cities/countries differently.
-  const careerTerms = '(careers OR "join our team" OR site:jobs.lever.co OR site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com OR site:apply.workable.com)';
+  // Strict employer-hosted career platforms: no unrestricted careers/hiring OR branch.
+  const careerTerms = '(site:jobs.lever.co OR site:jobs.eu.lever.co OR site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:job-boards.eu.greenhouse.io OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com OR site:apply.workable.com OR site:careers.smartrecruiters.com OR site:jobs.smartrecruiters.com OR site:comeet.com/jobs OR site:teamtailor.com OR site:recruitee.com OR site:bamboohr.com/careers OR site:jobs.jobvite.com)';
   const roleTerms = searchRoleTerms(clean);
-  const roleQuery = roleTerms.length > 1 ? `(${roleTerms.map(quote).join(" OR ")})` : text(clean.role);
-  const query = [roleQuery, options.careerPages ? careerTerms : jobTerms, text(clean.city), text(clean.country), ...requiredSkills, text(clean.industry), text(clean.workModel), ...exclusions, options.careerPages ? "-site:linkedin.com -site:indeed.com" : ""].filter(Boolean).join(" ");
+  const executiveHr = isExecutiveHrSearch(clean.role);
+  const roleQuery = executiveHr
+    ? `(${roleTerms.map(value => `intitle:${quote(value)}`).join(" OR ")})`
+    : roleTerms.length > 1 ? `(${roleTerms.map(quote).join(" OR ")})` : text(clean.role);
+  // Prefer individual posting routes rather than LinkedIn/Indeed search-result pages.
+  // This is a focused source set, not an exhaustive index of all employers.
+  const postingTerms = "(site:linkedin.com/jobs/view/ OR site:job-boards.greenhouse.io OR site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:apply.workable.com OR site:jobs.secrettelaviv.com/job/)";
+  const sourceTerms = options.careerPages ? careerTerms : executiveHr ? postingTerms : jobTerms;
+  const query = [roleQuery, sourceTerms, text(clean.city), text(clean.country), ...requiredSkills, text(clean.industry), text(clean.workModel), ...exclusions, options.careerPages ? "-site:linkedin.com -site:indeed.com -site:google.com -site:glassdoor.com -site:jobio.co.il -site:jobify360.co.il" : ""].filter(Boolean).join(" ");
   const params = new URLSearchParams({ q: query, hl: language === "he" ? "he" : "en" });
+  // Observed Google Web filter (udm=web): text links instead of AI Overviews.
+  params.set("udm", "web");
   const codes: Record<string, string> = { Netherlands: "nl", Israel: "il", "United Kingdom": "gb", Germany: "de", France: "fr", Spain: "es", Portugal: "pt", Belgium: "be", Canada: "ca", "United States": "us", Ireland: "ie", Australia: "au", Italy: "it" };
   if (codes[providerCountry(clean.country)]) params.set("gl", codes[providerCountry(clean.country)]);
   const age = ({ "Past 24 hours": "qdr:d", "Past week": "qdr:w", "Past month": "qdr:m" } as Record<string, string>)[clean.datePosted];
@@ -415,7 +428,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   const supplement = skills.map(quote);
   const negative = exclusions.map((term) => `-${quote(term)}`);
   const indeedRoles = searchRoleTerms(clean);
-  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => role.replace(/["“”]/g, "").trim()).join(" OR ")})` : clean.role.replace(/["“”]/g, "").trim();
+  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => isExecutiveHrSearch(clean.role) ? quote(role) : role).join(" OR ")})` : clean.role;
   const indeedQuery = [indeedRoleQuery, ...supplement.map((term) => `AND ${term}`), ...negative, clean.workModel ? `AND ${quote(clean.workModel)}` : ""].filter(Boolean).join(" ");
   const google = googleJobSearch(profile, language);
   const indeedAge = clean.datePosted === "Past 24 hours" ? "1" : clean.datePosted === "Past week" ? "7" : clean.datePosted === "Past month" ? "30" : "";
@@ -430,7 +443,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   if (linkedInEmployment[clean.employmentType]) linkedInParams.set("f_JT", linkedInEmployment[clean.employmentType]);
   if (linkedInWorkModel[clean.workModel]) linkedInParams.set("f_WT", linkedInWorkModel[clean.workModel]);
   const indeedEmployment: Record<string, string> = { "Full-time": "fulltime", "Part-time": "parttime", Contract: "contract", Temporary: "temporary", Internship: "internship" };
-  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location, radius: clean.radius, sort: "date" });
+  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location, radius: clean.radius });
   if (indeedAge) indeedParams.set("fromage", indeedAge);
   if (indeedEmployment[clean.employmentType]) indeedParams.set("jt", indeedEmployment[clean.employmentType]);
   const freshnessLabel = language === "he"
@@ -457,4 +470,9 @@ export function uniqueSavedJobs<T extends { jobUrl: string }>(items: T[]): T[] {
     if (seen.has(identity)) return false;
     seen.add(identity); return true;
   });
+}
+
+/** Employer results are verified inside CARVIO; Google remains a separate source. */
+export function verifiedCompanySearchUrl(profile: SearchProfile, language: Language = 'en') {
+ return '/company-jobs?'+new URLSearchParams({q:canonicalRoleInput(profile.role),country:providerCountry(profile.country),city:profile.location,radius:profile.radius,lang:language});
 }

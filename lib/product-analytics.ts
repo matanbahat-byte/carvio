@@ -9,6 +9,7 @@ const allowedProperties = new Set([
   "count",
   "days",
   "durationBucket",
+  "elapsedSeconds",
   "intent",
   "method",
   "readiness",

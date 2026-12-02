@@ -1,0 +1,15 @@
+/* Landing conversion: value first, then a clear save offer. */
+.carvio-welcome .welcome-account-compact{max-width:22rem;gap:.6rem;margin-top:1rem;}
+.carvio-welcome .welcome-account-compact form{margin-top:.5rem;padding-top:.9rem;text-align:start;}
+.welcome-save-offer{display:grid;gap:.15rem;text-align:center;color:#176b60;margin-top:.4rem;}
+.welcome-save-offer strong{font-size:.95rem;font-weight:700;}
+.carvio-welcome .welcome-account-compact .welcome-google-button{background:#087e73;border:0;color:#fff;font-size:1rem;font-weight:700;min-height:52px;box-shadow:0 10px 24px rgba(8,126,115,.28);}
+.carvio-welcome .welcome-account-compact .welcome-google-button svg{background:#fff;border-radius:50%;padding:2px;box-sizing:content-box;}
+.carvio-welcome .welcome-account-compact .welcome-email-toggle{border:0;font-size:.85rem;font-weight:600;min-height:40px;color:#176b60;}
+
+.welcome-capture-quiet{opacity:.92;margin-top:.4rem;}
+.welcome-capture-quiet form{margin-top:.2rem !important;padding-top:.8rem !important;gap:.5rem !important;}
+.welcome-capture-quiet h2{font-size:.9rem !important;font-weight:600 !important;}
+.welcome-capture-quiet p{font-size:.78rem !important;}
+.welcome-capture-quiet input{min-height:40px !important;padding:.5rem .7rem !important;}
+.welcome-capture-quiet button[type="submit"]{background:transparent !important;color:#087e73 !important;border:1px solid #087e73;min-height:40px !important;padding:.4rem !important;font-weight:600 !important;}

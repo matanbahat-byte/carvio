@@ -10,7 +10,7 @@ test('Google searches web page content without forcing title or quoted city/coun
  assert.equal(url.hostname,'www.google.com');assert.equal(url.searchParams.get('q'),route.query);
  assert.ok(route.query.includes('Senior HR Business Partner'));assert.ok(route.query.includes('Tel Aviv'));
  assert.doesNotMatch(route.query,/intitle:|"Tel Aviv"|"Israel"/);assert.equal(url.searchParams.get('gl'),'il');
- assert.equal(url.searchParams.get('tbs'),'qdr:w');assert.ok(!url.searchParams.has('udm'));
+ assert.equal(url.searchParams.get('tbs'),'qdr:w');assert.equal(url.searchParams.get('udm'),'web');
  assert.deepEqual(jobSearchSources(profile).find(x=>x.id==='google').url,route.url);
 });
 test('Google escape hatch removes only time filtering and preserves explicit search intent',()=>{
@@ -37,5 +37,18 @@ test('all search routes are identified by ID, with Google and career links in bo
   assert.match(html,/search-route-1/);assert.match(html,/search-career-pages/);assert.match(html,/search-google-anytime/);
   assert.ok(html.includes(language==='he'?'חיפוש ב־Google':'Search Google'));
   assert.match(html,/target="_blank"/);assert.match(html,/noopener noreferrer/);
+ }
+});
+
+test('company-site route cannot escape employer platforms through generic career words',()=>{
+ for(const language of ['en','he'])for(const role of ['VP HR','Software Engineer','מנהל משאבי אנוש']){
+  const q=new URL(officialSearchUrl({...profile,role},language)).searchParams.get('q');
+  const group=q.match(/\(site:jobs\.lever\.co[^)]+\)/)?.[0];
+  assert.ok(group);
+  for(const branch of group.slice(1,-1).split(' OR '))assert.match(branch,/^site:[a-z0-9./-]+$/);
+  assert.doesNotMatch(group,/join our team|site:linkedin|site:indeed|site:google/);
+  for(const host of ['linkedin.com','indeed.com','google.com','glassdoor.com'])assert.ok(q.includes(`-site:${host}`));
+  const ordinary=googleJobSearch({...profile,role},language).query;
+  assert.ok(!ordinary.includes('-site:google.com'));
  }
 });

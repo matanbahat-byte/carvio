@@ -20,7 +20,7 @@ for(const language of ['he','en'])for(const width of [390,1440]){
  assert.equal(new URL(await edit.getAttribute('href'),base).searchParams.get('lang'),language);
  await button.click();await page.locator('#search-results').waitFor();
  assert.equal(await page.locator('input[list=carvio-role-options]').inputValue(),profile.role);
- assert.equal(await page.locator('input[list=carvio-city-options]').inputValue(),profile.location);
+ assert.equal(await page.getByPlaceholder(language==='he'?'הקלד עיר':'Enter city',{exact:true}).first().inputValue(),profile.location);
  assert.equal(await page.getByRole('combobox',{name:language==='he'?'מדינה':'Country',exact:true}).inputValue(),profile.country);
  const source=page.locator('a[href*="linkedin.com/jobs/search"]:visible').first();
  await source.waitFor();assert.ok(new URL(await source.getAttribute('href')).searchParams.get('location').includes('Tel Aviv'));
@@ -31,7 +31,7 @@ for(const language of ['he','en'])for(const width of [390,1440]){
  assert.deepEqual(errors,[]);console.log(`PASS resume ${language} ${width}: one click, criteria, sources, data preserved`);
  // An incomplete search must never expose a runnable resume action.
  await page.evaluate(()=>sessionStorage.setItem('carvio.search-profile.v1',JSON.stringify({role:'',country:'',location:''})));
- await page.reload();await page.getByRole('link',{name:language==='he'?'מציאת משרות':'Find jobs',exact:true}).first().waitFor();
+ await page.reload();await page.locator('.home-search-first-cta').waitFor();assert.equal(await page.locator('.home-search-first-cta').isDisabled(),true,'incomplete search must not be runnable from the home search block');
  assert.equal(await page.getByRole('button',{name:language==='he'?'המשך החיפוש':'Continue your search',exact:true}).count(),0);
  await context.close();
 }

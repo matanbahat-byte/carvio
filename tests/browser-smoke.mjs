@@ -27,17 +27,28 @@ try {
     assert.ok(!/application error: a client-side exception has occurred/i.test(body), name + ": Next.js client error");
     assert.deepEqual(exceptions, [], name + ": uncaught browser exceptions");
     // Exercise the public search flow without opening external sites or writing user data.
-    const searchEntry = page.locator(".first-job-decision-actions button").filter({ hasText: /search|לחיפוש/i });
+    const searchEntry = page.locator(".home-search-first-cta, .first-job-decision-actions button").filter({ hasText: /search|לחיפוש|חיפוש/i });
     if (await searchEntry.count() && await searchEntry.first().isVisible()) {
-      await searchEntry.first().click();
-      const roleInput = page.locator('input[list="carvio-role-options"]');
-      await roleInput.waitFor({ state: "visible", timeout: 10000 });
-      await roleInput.fill("Supply Chain Manager");
-      const countrySelect = page.locator(".search-form-grid select").first();
-      await countrySelect.selectOption({ label: "Israel" });
-      const launch = page.locator(".search-launch-button");
-      assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
-      await launch.click();
+      const homeForm = page.locator(".home-search-first-form");
+      if (await homeForm.count()) {
+        // Search-first Home: the form is on the page itself (no intermediate click).
+        await homeForm.locator("input").first().fill("Supply Chain Manager");
+        // Country options carry a flag prefix (for example "🇮🇱 Israel"), so match by visible name.
+        const homeCountry = homeForm.locator("select").first();
+        await homeCountry.selectOption(await homeCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
+        assert.ok(await searchEntry.first().isEnabled(), name + ": home search CTA disabled after valid role and country");
+        await searchEntry.first().click();
+      } else {
+        await searchEntry.first().click();
+        const roleInput = page.locator('input[list="carvio-role-options"]');
+        await roleInput.waitFor({ state: "visible", timeout: 10000 });
+        await roleInput.fill("Supply Chain Manager");
+        const searchCountry = page.locator(".search-form-grid select").first();
+        await searchCountry.selectOption(await searchCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
+        const launch = page.locator(".search-launch-button");
+        assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
+        await launch.click();
+      }
       const searchCards = page.locator("a[href*='linkedin.com'], a[href*='indeed.com'], a[href*='google.com']");
       await searchCards.first().waitFor({ state: "attached", timeout: 10000 });
       const destinations = await searchCards.evaluateAll((links) => links.map((a) => a.href));
@@ -55,7 +66,7 @@ try {
       assert.ok(destinations.every((url) => ["linkedin.com", "google.com", "indeed.com"].some((host) => isHost(url, host))), name + ": unexpected or deceptive search source hostname");
       // Source links need discernible labels for keyboard and screen-reader users.
       const sourceLabels = await searchCards.evaluateAll((links) => links.map((a) =>
-        (a.getAttribute("aria-label") || a.innerText || a.getAttribute("title") || "").trim()
+        (a.getAttribute("aria-label") || a.innerText || a.textContent || a.getAttribute("title") || "").trim()
       ));
       assert.ok(sourceLabels.every((label) => label.length > 0), name + ": unlabeled external search link");
       // Returning to CARVIO after visiting an external search source must preserve a usable workspace.
@@ -64,15 +75,19 @@ try {
       assert.ok(reloadResponse, name + ": no HTTP response on search return");
       assert.ok(reloadResponse.status() < 400, name + ": search return HTTP " + reloadResponse.status());
       await page.locator("body").waitFor({ state: "visible", timeout: 15000 });
+      await page.waitForTimeout(2500);
       const returnedBody = await page.locator("body").innerText();
       assert.ok(returnedBody.trim().length > 80, name + ": empty workspace after returning from search");
       assert.ok(!/application error: a client-side exception has occurred/i.test(returnedBody), name + ": client error after search return");
       assert.deepEqual(exceptions, [], name + ": browser exception after search return");
-      const returnEntry = page.locator(".first-job-decision-actions button").filter({ hasText: /search|לחיפוש/i });
+      const returnEntry = page.locator(".first-job-decision-actions button, .home-search-first-cta").filter({ hasText: /search|לחיפוש/i });
       const returnRole = page.locator('input[list="carvio-role-options"]');
+      // After a reload the app resumes the saved search on /find: the search summary with its source links stays usable.
+      const returnResults = page.locator("a[data-search-provider]");
       assert.ok(
         (await returnEntry.count() > 0 && await returnEntry.first().isVisible()) ||
-        (await returnRole.count() > 0 && await returnRole.first().isVisible()),
+        (await returnRole.count() > 0 && await returnRole.first().isVisible()) ||
+        (await returnResults.count() > 0 && await returnResults.first().isVisible()),
         name + ": search is no longer accessible after reload"
       );
       console.log("PASS " + name + " search return | workspace usable after reload");

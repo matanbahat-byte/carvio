@@ -1,7 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import "./welcome-conversion.css";
+import { PublicJobCapture } from "@/components/public-job-capture";
+import { createPortal, flushSync } from "react-dom";
 import { ArrowUpRight, CheckCircle2, Cloud, CloudOff, Download, LoaderCircle, LogOut, Mail, ShieldCheck, UploadCloud, X } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -40,12 +42,14 @@ function GoogleMark() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21.6 12.23c0-.71-.06-1.23-.2-1.77H12v3.4h5.52a4.7 4.7 0 0 1-2.05 3.08l-.02.11 2.98 2.31.2.02c1.83-1.7 2.97-4.19 2.97-7.15Z" fill="#4285F4"/><path d="M12 22c2.69 0 4.94-.88 6.59-2.62l-3.16-2.44c-.85.58-1.98.98-3.43.98a5.95 5.95 0 0 1-5.63-4.11l-.1.01-3.1 2.4-.04.1A9.95 9.95 0 0 0 12 22Z" fill="#34A853"/><path d="M6.37 13.81A6.18 6.18 0 0 1 6.04 12c0-.63.12-1.24.32-1.81v-.12L3.22 7.63l-.1.05A10.04 10.04 0 0 0 2 12c0 1.56.36 3.03 1.13 4.32l3.24-2.51Z" fill="#FBBC05"/><path d="M12 6.08c1.88 0 3.15.81 3.88 1.48l2.78-2.71C16.95 3.26 14.69 2 12 2a9.95 9.95 0 0 0-8.87 5.68l3.23 2.51A5.97 5.97 0 0 1 12 6.08Z" fill="#EA4335"/></svg>;
 }
 
-export function WelcomeAccountAccess({ language, onContinueLocal }: { language: "en" | "he"; onContinueLocal: () => void }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean }) {
   const configured = isSupabaseConfigured();
   const supabaseRef = useRef(createClient());
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState("");
+  const [,setShowSignIn]=useState(true);
   const [showEmail, setShowEmail] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(() => {
     if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("auth")) return "";
@@ -61,16 +65,22 @@ export function WelcomeAccountAccess({ language, onContinueLocal }: { language: 
   }, [retryAfter]);
 
   useEffect(() => {
+    const timer = new URLSearchParams(window.location.search).has("auth")
+      ? window.setTimeout(() => setShowSignIn(true), 0) : null;
     const supabase = supabaseRef.current;
-    if (!supabase) return;
+    if (!supabase) return () => { if (timer !== null) window.clearTimeout(timer); };
     supabase.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null));
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
-    return () => data.subscription.unsubscribe();
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   async function signInWithGoogle() {
     const supabase = supabaseRef.current;
     if (!supabase || busy) return;
+    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
     try {
@@ -92,6 +102,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal }: { language: 
     event.preventDefault();
     const supabase = supabaseRef.current;
     if (!supabase || !email.trim() || busy || retryAfter > 0) return;
+    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
     setSentTo("");
@@ -118,15 +129,24 @@ export function WelcomeAccountAccess({ language, onContinueLocal }: { language: 
     </div>;
   }
 
-  return <div className="welcome-account-access">
+
+  const he = language === "he";
+  return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
+    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong></div>}
     {configured && <>
       <button className="welcome-google-button" disabled={busy} onClick={() => void signInWithGoogle()} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
-      <button className="welcome-email-toggle" onClick={() => setShowEmail((current) => !current)} type="button"><Mail />{language === "he" ? "או קישור כניסה במייל" : "Or use a secure email link"}</button>
-      {showEmail && <form aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><input aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
+      <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
+        // Mount and focus during the tap, including mobile browsers that require a user gesture.
+        flushSync(() => setShowEmail(true));
+        emailInputRef.current?.focus();
+        emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
+      }} type="button"><Mail />{language === "he" ? "או קישור כניסה במייל" : "Or use a secure email link"}</button>
+      {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
+    {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
   </div>;
 }
