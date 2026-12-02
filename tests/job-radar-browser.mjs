@@ -27,7 +27,8 @@ try {
   await page.goto(url);
   await page.getByRole('heading',{name:offer,exact:true}).waitFor();
   await page.getByRole('button',{name:lang==='he'?'כן, חפשו בשבילי!':'Yes, search for me!',exact:true}).click();
-  await page.getByRole('combobox',{name:lang==='he'?'כמה פעמים בשבוע?':'How often?'}).selectOption('2');
+  await page.getByRole('combobox',{name:lang==='he'?'כמה פעמים בשבוע?':'How often?'}).selectOption('1');
+  await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:lang==='he'?'הפעלה ושמירה':'Enable and save',exact:true}).click();
   await page.getByRole('status').filter({hasText:lang==='he'?'כדי לשמור התראות':'To save alerts'}).waitFor();
   const box=await page.getByRole('region',{name:'Job Radar',exact:true}).boundingBox();

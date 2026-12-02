@@ -52,7 +52,7 @@ export function selectRadarJobs(input: {
 }): { jobs: PublicJob[]; blockers: string[] } {
   const { subscription, now } = input;
   const blockers: string[] = [];
-  if (!subscription.enabled || subscription.consentVersion !== 'job-radar-v1') return { jobs: [], blockers: ['consent_required'] };
+  if (!subscription.enabled || !['job-radar-v1','job-radar-v2'].includes(subscription.consentVersion)) return { jobs: [], blockers: ['consent_required'] };
   if (input.sent === null) return { jobs: [], blockers: ['sent_history_unavailable'] };
   if (!Number.isFinite(now.getTime())) return { jobs: [], blockers: ['invalid_clock'] };
   const approved = (input.approvedBoards || APPROVED_RADAR_BOARDS).filter(x => x.permissionReference.trim());

@@ -1,17 +1,18 @@
 import {createHash} from 'node:crypto';
 import {RADAR_SENDER} from './job-radar-schedule.ts';
-export type RadarMessage = {subject:string;html:string;text:string};
+export type RadarMessage = {subject:string;html:string;text:string;unsubscribeUrl?:string};
 export type GmailCredentials = {clientId:string;clientSecret:string;refreshToken:string};
 export function gmailRawMessage(to: string, message: RadarMessage, dispatchId: string) {
   if (to.length>254 || !/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(to) || /[\r\n]/.test(to)) throw new Error('invalid_recipient');
   if (/[\r\n]/.test(message.subject)) throw new Error('invalid_subject');
+  if(message.unsubscribeUrl!==undefined&&(!/^https:\/\/[^\s<>\r\n]+$/.test(message.unsubscribeUrl)||message.unsubscribeUrl.length>400))throw new Error('invalid_unsubscribe_url');
   const tag=createHash('sha256').update(dispatchId).digest('hex');
   const boundary=`carvio_${tag}`;
   const b64=(s:string)=>Buffer.from(s,'utf8').toString('base64').match(/.{1,76}/g)?.join('\r\n')||'';
   const words:string[]=[];let word='';
   for(const char of message.subject){if(Buffer.byteLength(word+char)>42){words.push(word);word='';}word+=char;}if(word)words.push(word);
   const subject=words.map(w=>'=?UTF-8?B?'+Buffer.from(w).toString('base64')+'?=').join('\r\n ');
-  const raw=[`Date: ${new Date().toUTCString()}`,`From: CARVIO <${RADAR_SENDER}>`,`To: ${to}`,`Subject: ${subject}`,`Message-ID: <carvio.radar.${tag}@gmail.com>`,'MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.text),`--${boundary}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.html),`--${boundary}--`,''].join('\r\n');
+  const raw=[`Date: ${new Date().toUTCString()}`,`From: CARVIO <${RADAR_SENDER}>`,`To: ${to}`,`Subject: ${subject}`,...(message.unsubscribeUrl?[`List-Unsubscribe: <${message.unsubscribeUrl}>`,'List-Unsubscribe-Post: List-Unsubscribe=One-Click']:[]),`Message-ID: <carvio.radar.${tag}@gmail.com>`,'MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.text),`--${boundary}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.html),`--${boundary}--`,''].join('\r\n');
   return Buffer.from(raw).toString('base64url');
 }
 export class RadarSendUncertain extends Error {constructor(){super('gmail_delivery_uncertain');}}
