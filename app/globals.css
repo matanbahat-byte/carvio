@@ -11380,3 +11380,5 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .carvio-art-landing{width:min(78vw,21rem);margin-block:1.25rem .5rem}
 .carvio-art-empty{width:9rem;margin-bottom:.25rem}
 
+
+.welcome-hero > .carvio-art-landing{grid-column:1 / -1;justify-self:center;order:5;margin-top:1.5rem}
