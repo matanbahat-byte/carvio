@@ -25,10 +25,7 @@
 
 /* Role picker: saved roles first, manual entry after */
 .interview-role-picker { display:grid;gap:.6rem;width:100%;text-align:start;min-width:0; }
-.interview-role-picker h4 { margin:0;font-size:.85rem;font-weight:750; }
-.interview-role-list { display:grid;gap:.45rem;max-height:18rem;overflow:auto; }
-.interview-role-list button { width:100%;text-align:start;overflow-wrap:anywhere; }
-.interview-role-list button[data-closed="true"] { opacity:.75; }
+.interview-role-select { display:grid;gap:.35rem;font-size:.85rem;font-weight:750; }
 .interview-role-empty, .interview-role-note { margin:0;font-size:.78rem;line-height:1.6; }
 .interview-role-manual { display:grid;gap:.5rem;border-top:1px dashed var(--cv-border);padding-top:.6rem; }
 .interview-role-form { display:grid;gap:.6rem; }

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- the studio syncs a debounced autosave and a latest-value ref with the shared profile */
 
+import Image from "next/image";
 import { Check as CheckIcon, FileUp, PenLine, Target } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { type CvDocument, type CvLang, defaultHeading, experienceBullets, parseCv, serializeCv } from "@/lib/cv-parse";
@@ -62,7 +63,7 @@ export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setE
   };
   return (
     <div className="cvs" data-cv-studio data-start dir={lang === "he" ? "rtl" : "ltr"}>
-      <div className="cvs-hero"><span className="cvs-free"><CheckIcon aria-hidden="true" size={14} />{ui("All tools are free", "כל הכלים בחינם")}</span><h3>{ui("Build a resume that opens doors.", "בנו קורות חיים שיפתחו לכם דלתות")}</h3><p>{ui("Pick a starting point. First insights in seconds, free, with no sign-up.", "בחרו נקודת פתיחה. תובנות ראשונות תוך שניות, בחינם ובלי הרשמה.")}</p>
+      <div className="cvs-hero"><figure className="cvs-art"><Image alt={ui("Illustration of CV versions improving step by step", "איור של גרסאות קורות חיים שמשתפרות שלב אחר שלב")} height={112} loading="lazy" sizes="112px" src="/carvio-cv-review-versions-v2.webp" width={112} /></figure><span className="cvs-free"><CheckIcon aria-hidden="true" size={14} />{ui("All tools are free", "כל הכלים בחינם")}</span><h3>{ui("Build a resume that opens doors.", "בנו קורות חיים שיפתחו לכם דלתות")}</h3><p>{ui("Pick a starting point. First insights in seconds, free, with no sign-up.", "בחרו נקודת פתיחה. תובנות ראשונות תוך שניות, בחינם ובלי הרשמה.")}</p>
         {studio.docs.length > 0 && <button type="button" className="cvs-btn cvs-primary" onClick={onContinue}>{ui("Continue where you left off", "המשך מהמקום שעצרתם")}</button>}</div>
       {error && <p className="cvs-error" role="alert">{error}</p>}
       <div className="cvs-paths">
