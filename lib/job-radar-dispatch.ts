@@ -26,7 +26,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const initial=await deps.store.read(userId,mode);
     const s=initial.subscription;
     if(!s?.enabled||!radarConsentCovers(s.consentVersion,s.frequency)||!s.verified)return {status:'skipped',code:'consent_or_verified_account_required'};
-    if(mode==='live'&&(!s.unsubscribeToken||!deps.postalAddress?.trim()))return {status:'blocked',code:'unsubscribe_and_address_required'};
+    if(mode==='live'&&!s.unsubscribeToken)return {status:'blocked',code:'unsubscribe_required'};
     const slot=radarScheduleSlot(now(),s.frequency);
     if(!slot)return {status:'skipped',code:'outside_schedule'};
     dispatchId=await deps.store.claim(userId,slot,mode,s.updatedAt);
