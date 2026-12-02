@@ -2,6 +2,7 @@ import { buildMessages, cleanJobText, cleanLines, makeQuota, parseModelJson, val
 import { getServerUser } from "@/lib/supabase/auth";
 import { isServerSupabaseConfigured } from "@/lib/supabase/server";
 
+// Needs GROQ_API_KEY (Preview env, branch preview/cv-ai-groq-test). Without it the route answers 503 and the UI falls back.
 export const maxDuration = 30;
 // Free-plan Groq limits are org-wide (about 1,000 requests and 200K tokens a day), so the caps stay low.
 const quota = makeQuota(Number(process.env.CV_AI_DAILY_PER_USER) || 8, Number(process.env.CV_AI_DAILY_TOTAL) || 60);
