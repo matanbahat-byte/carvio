@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import "./welcome-conversion.css";
+import { PublicJobCapture } from "@/components/public-job-capture";
 import { createPortal, flushSync } from "react-dom";
 import { ArrowUpRight, CheckCircle2, Cloud, CloudOff, Download, LoaderCircle, LogOut, Mail, ShieldCheck, UploadCloud, X } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -45,7 +47,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const supabaseRef = useRef(createClient());
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState("");
-  const [showSignIn,setShowSignIn]=useState(!compact);
+  const [,setShowSignIn]=useState(true);
   const [showEmail, setShowEmail] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -127,9 +129,10 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     </div>;
   }
 
-  if(!showSignIn&&!session)return <div className="welcome-account-access"><button className="welcome-email-toggle" type="button" onClick={()=>setShowSignIn(true)}>{language==='he'?'כניסה או הרשמה':'Sign in or create an account'}</button><button className="welcome-local-button" onClick={onContinueLocal} type="button">{language==='he'?'לסביבת העבודה ללא הרשמה':'Open workspace without signing up'}</button></div>;
 
-  return <div className="welcome-account-access">
+  const he = language === "he";
+  return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
+    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong></div>}
     {configured && <>
       <button className="welcome-google-button" disabled={busy} onClick={() => void signInWithGoogle()} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
@@ -143,6 +146,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
+    {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
   </div>;
 }
