@@ -42,9 +42,6 @@ function GoogleMark() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21.6 12.23c0-.71-.06-1.23-.2-1.77H12v3.4h5.52a4.7 4.7 0 0 1-2.05 3.08l-.02.11 2.98 2.31.2.02c1.83-1.7 2.97-4.19 2.97-7.15Z" fill="#4285F4"/><path d="M12 22c2.69 0 4.94-.88 6.59-2.62l-3.16-2.44c-.85.58-1.98.98-3.43.98a5.95 5.95 0 0 1-5.63-4.11l-.1.01-3.1 2.4-.04.1A9.95 9.95 0 0 0 12 22Z" fill="#34A853"/><path d="M6.37 13.81A6.18 6.18 0 0 1 6.04 12c0-.63.12-1.24.32-1.81v-.12L3.22 7.63l-.1.05A10.04 10.04 0 0 0 2 12c0 1.56.36 3.03 1.13 4.32l3.24-2.51Z" fill="#FBBC05"/><path d="M12 6.08c1.88 0 3.15.81 3.88 1.48l2.78-2.71C16.95 3.26 14.69 2 12 2a9.95 9.95 0 0 0-8.87 5.68l3.23 2.51A5.97 5.97 0 0 1 12 6.08Z" fill="#EA4335"/></svg>;
 }
 
-// Verified floor from the 69 registered accounts reported 2026-11-29. Update only with a checked number.
-const SIGNUP_COUNT_FLOOR = 60;
-
 export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean }) {
   const configured = isSupabaseConfigured();
   const supabaseRef = useRef(createClient());
@@ -135,8 +132,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
-    {compact && <PublicJobCapture language={language} workspaceUrl="/?workspace=1" />}
-    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong><span>{he ? "חינם · בלי כרטיס אשראי · 30 שניות" : "Free · no credit card · 30 seconds"}</span></div>}
+    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong></div>}
     {configured && <>
       <button className="welcome-google-button" disabled={busy} onClick={() => void signInWithGoogle()} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
@@ -150,7 +146,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
-    {compact && <p className="welcome-proof">{he ? `כבר הצטרפו יותר מ־${SIGNUP_COUNT_FLOOR} מחפשי עבודה` : `More than ${SIGNUP_COUNT_FLOOR} job seekers have already joined`}</p>}
+    {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
   </div>;
 }
