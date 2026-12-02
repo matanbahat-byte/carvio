@@ -22,18 +22,18 @@ test('v2 daily subscriber passes the dry-run gates; v2 with a v1 frequency is sk
  const g=radarDispatchFixture();Object.assign(g.subscription,{consentVersion:'job-radar-v2',frequency:3});
  assert.deepEqual(await g.run(),{status:'skipped',code:'consent_or_verified_account_required'});
 });
-test('live mode is blocked without the live switch, an unsubscribe token, or a postal address',async()=>{
+test('live mode is blocked without the live switch or an unsubscribe token',async()=>{
  const off=radarDispatchFixture();assert.equal((await off.run('live')).code,'live_disabled');
- const f=radarDispatchFixture({liveEnabled:true});Object.assign(f.subscription,{consentVersion:'job-radar-v2',frequency:7,unsubscribeToken:undefined});f.deps.postalAddress=undefined;
- assert.equal((await f.run('live')).code,'unsubscribe_and_address_required');
- f.subscription.unsubscribeToken=TOKEN;assert.equal((await f.run('live')).code,'unsubscribe_and_address_required');
+ const f=radarDispatchFixture({liveEnabled:true});Object.assign(f.subscription,{consentVersion:'job-radar-v2',frequency:7,unsubscribeToken:undefined});
+ assert.equal((await f.run('live')).code,'unsubscribe_required');
  assert.equal(f.counts().sends,0);
- f.deps.postalAddress='1 Fictional St, Tel Aviv';assert.equal((await f.run('live')).status,'sent');assert.equal(f.counts().sends,1);
+ f.subscription.unsubscribeToken=TOKEN;assert.equal((await f.run('live')).status,'sent');assert.equal(f.counts().sends,1);
 });
-test('email carries an unsubscribe link with the token and the postal address; token is validated',()=>{
+test('email footer: why they got it, reply invite, change-frequency and one-click unsubscribe links, no address by default; token is validated',()=>{
  const jobs=[{id:'greenhouse:fixture:1',title:'Recruitment Manager',company:'Example company',location:'Tel Aviv, Israel',url:'https://boards.greenhouse.io/fixture/jobs/1',provider:'greenhouse',postedAt:'2026-11-26T00:00:00Z'}];
- const m=renderRadarEmail({jobs,language:'en',unsubscribeToken:TOKEN,postalAddress:'1 Fictional St, Tel Aviv'});
- assert.match(m.text,new RegExp('/radar/unsubscribe\\?t='+TOKEN));assert.match(m.html,/radar\/unsubscribe\?t=/);assert.match(m.text,/1 Fictional St/);
+ const m=renderRadarEmail({jobs,language:'en',unsubscribeToken:TOKEN});
+ assert.match(m.text,new RegExp('/radar/unsubscribe\\?t='+TOKEN));assert.match(m.html,/radar\/unsubscribe\?t=/);assert.match(m.text,/set up job alerts on CARVIO/);assert.match(m.text,/reply to this email/);assert.match(m.text,/Change frequency or search/);assert.match(m.text,/Unsubscribe in one click/);assert.doesNotMatch(m.text,/Fictional St/);
+ assert.match(renderRadarEmail({jobs,language:'he',unsubscribeToken:TOKEN}).text,/הגדרת התראות משרות ב־CARVIO/);
  assert.match(m.unsubscribeUrl,new RegExp('^https://.+/api/radar/unsubscribe\\?t='+TOKEN+'$'));
  const bad=renderRadarEmail({jobs,language:'en',unsubscribeToken:'x"><script>'});assert.equal(bad.unsubscribeUrl,undefined);assert.doesNotMatch(bad.html,/script>/);
 });
