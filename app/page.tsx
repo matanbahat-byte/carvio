@@ -1553,7 +1553,16 @@ function WorkspaceHome() {
       setDemoMode(isDemo);
       setApplications(readStored<Partial<Application>[]>(APPLICATIONS_KEY, isDemo ? relativeDemoApplications() : []).map(normalizeApplication));
       setContacts(readStored<(Partial<Contact> & { companyRole?: string })[]>(CONTACTS_KEY, isDemo ? demoContacts.map((item) => ({ ...item, nextActionDue: "", eventDateTime: "", lastContactDate: "" })) : []).map(normalizeContact));
-      setResumes(readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []));
+      const restoredResumes = readStored<ResumeFile[]>(RESUMES_KEY, isDemo ? [demoResume] : []);
+      setResumes(restoredResumes);
+      const cvStorage = isDemo ? window.sessionStorage : window.localStorage;
+      let restoredId: string | null = null;
+      try { restoredId = cvStorage.getItem("carvio.selected-resume.v1"); } catch { /* Optional selection must not block workspace hydration. */ }
+      const restoredCv = restoredResumes.find(item => item.id === restoredId) || (restoredResumes.length === 1 ? restoredResumes[0] : undefined);
+      if (restoredCv) {
+        setSelectedResumeId(restoredCv.id);
+        setResumeText(restoredCv.extractedText || "");
+      }
       try {
         setRewriteState(readCvDraft(workspaceStorage()));
         setRewriteReady(true);
@@ -1633,6 +1642,14 @@ function WorkspaceHome() {
   useEffect(() => {
     if (hydrated) workspaceStorage().setItem(RESUMES_KEY, JSON.stringify(resumes));
   }, [resumes, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (selectedResumeId && resumes.some(item => item.id === selectedResumeId)) workspaceStorage().setItem("carvio.selected-resume.v1", selectedResumeId);
+      else workspaceStorage().removeItem("carvio.selected-resume.v1");
+    } catch { /* Selection persistence is optional; saved CVs remain intact. */ }
+  }, [selectedResumeId, resumes, hydrated]);
 
   useEffect(() => {
     if (hydrated) workspaceStorage().setItem(SEARCH_PROFILE_KEY, JSON.stringify(searchProfile));
@@ -2806,7 +2823,7 @@ function WorkspaceHome() {
     setInterviewPrepApplicationId(application.id);
     const initial = initialInterviewPreparation(application, { ...emptyApplication.interviewPreparation, ...application.interviewPreparation }, language);
     // 80/20: build the brief from saved data right away. It is a draft to edit; an existing saved brief is never replaced.
-    const cvText = (application.linkedResumeId ? resumes.find(item => item.id === application.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
+    const cvText = (application.linkedResumeId ? resumes.find(item => item.id === application.linkedResumeId)?.extractedText : "") || (resumes.find(item => item.id === selectedResumeId)?.extractedText || "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
     { if (initial.quickBrief) setInterviewPreparationDraft(initial); else { const autoBrief = buildInterviewQuickBrief(application, userProfile, initial.quickKind || "General", initial.quickLanguage || language, cvText); setInterviewPreparationDraft({ ...initial, quickKind: initial.quickKind || "General", quickLanguage: initial.quickLanguage || language, quickBriefLanguage: initial.quickLanguage || language, quickBrief: autoBrief, quickBriefAutoText: autoBrief }); } }
   }
 
@@ -3175,6 +3192,28 @@ function WorkspaceHome() {
     }
     const ready = additions.filter((item) => item.extractedText).length;
     setNotice(ready ? `${ready} CV ${ready === 1 ? "version is" : "versions are"} ready for review` : "CV saved. This file needs editable text or a non-scanned PDF for an automatic review.");
+  }
+
+  function savePastedResume() {
+    const text = resumeText.trim();
+    if (!text || !hydrated) return;
+    if (text.length > 30000) {
+      setNotice(language === "he" ? "הטקסט ארוך מדי לשמירה. קצרו אותו ל־30,000 תווים." : "CV text exceeds 30,000 characters. Shorten it before saving.");
+      return;
+    }
+    const existing = resumes.find(item => item.extractedText === text);
+    if (existing) { selectResume(existing); return; }
+    if (resumes.length >= 6) {
+      setNotice(language === "he" ? "ניתן לשמור עד שש גרסאות. הסירו גרסה לפני שמירה נוספת." : "You can save up to six versions. Remove a version before saving another.");
+      return;
+    }
+    const entry: ResumeFile = { id: makeId("resume"), name: language === "he" ? "קורות חיים – טקסט מודבק" : "CV – pasted text", size: new Blob([text]).size, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" };
+    const next = [...resumes, entry];
+    try { workspaceStorage().setItem(RESUMES_KEY, JSON.stringify(next)); }
+    catch { setNotice(language === "he" ? "השמירה נכשלה. הטקסט נשאר פתוח לעריכה." : "Save failed. Your text remains open for editing."); return; }
+    setResumes(next);
+    selectResume(entry);
+    setNotice(language === "he" ? "גרסת קורות החיים נשמרה." : "CV version saved.");
   }
 
   function selectResume(resume: ResumeFile) {
@@ -4612,7 +4651,7 @@ function WorkspaceHome() {
                 <p className="text-sm font-semibold">{resumeProcessing ? (language === "he" ? "קוראים את הקובץ…" : "Reading your file…") : resumeText.trim() ? (language === "he" ? "הטקסט מוכן לבדיקה" : "Your text is ready for review") : selectedResumeId ? (language === "he" ? "לא חולץ טקסט מהקובץ שנבחר" : "No text could be extracted from the selected file") : (language === "he" ? "העלו קובץ או הדביקו טקסט כדי להתחיל" : "Upload a file or paste text to begin")}</p>
                 <p className="mt-1 text-xs leading-5 text-slate-400">{language === "he" ? "ניתן לקרוא PDF עם טקסט, DOCX וקובצי טקסט. PDF סרוק, תמונות וקובצי Word ישנים מצריכים הדבקת טקסט. הקובץ המקורי נשאר במכשיר." : "Text-based PDF, DOCX, and text files are supported. Scanned PDFs, images, and older Word files need pasted text. The original file stays on your device."}</p>
               </div>
-              <details className="mt-4" open={!resumeText.trim()}><summary className="cursor-pointer text-sm font-medium text-slate-400 hover:text-slate-200">{language === "he" ? "הדבקת טקסט או עריכת הטקסט שחולץ" : "Paste text or edit extracted text"}</summary><Field label={language === "he" ? "טקסט קורות החיים לבדיקה" : "CV text for review"}><textarea className="form-control mt-1 min-h-44 resize-y" onChange={(event) => setResumeText(event.target.value)} placeholder={language === "he" ? "הדביקו את טקסט קורות החיים כאן" : "Paste CV text here if the file is scanned or could not be read."} value={resumeText} /></Field></details>
+              <details className="mt-4" open><summary className="cursor-pointer text-sm font-medium text-slate-400 hover:text-slate-200">{language === "he" ? "הדבקת טקסט או עריכת הטקסט שחולץ" : "Paste text or edit extracted text"}</summary><Field label={language === "he" ? "טקסט קורות החיים לבדיקה" : "CV text for review"}><textarea className="form-control mt-1 min-h-44 resize-y" onChange={(event) => setResumeText(event.target.value)} placeholder={language === "he" ? "הדביקו את טקסט קורות החיים כאן" : "Paste CV text here if the file is scanned or could not be read."} value={resumeText} /></Field></details><button className="secondary-button mt-2" type="button" disabled={!resumeText.trim() || !hydrated || resumeProcessing} onClick={savePastedResume}>{language === "he" ? "שמירת גרסת קורות חיים" : "Save CV version"}</button>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">{reviewResumeText(resumeText, language).map((item, index) => <div className="insight-box" key={item}><p className="text-xs font-semibold text-cyan-300">{language === "he" ? `נקודת בדיקה ${index + 1}` : `Review point ${index + 1}`}</p><p className="mt-2 text-sm leading-6 text-slate-300">{item}</p></div>)}</div>
               <div className="mt-5 flex flex-wrap items-center gap-3"><button className="primary-button bg-teal-700 hover:bg-teal-700" disabled={!rewriteReady} onClick={createRewriteDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת טיוטה נקייה" : "Create clean draft"}</button><span className="text-xs leading-5 text-slate-500">{language === "he" ? "עריכת ריווח בלבד, ללא שינוי עובדות או שכתוב באמצעות AI." : "Spacing cleanup only; no factual changes or AI rewriting."}</span></div>
               {rewriteStorageError && <p className="mt-3 text-sm" role="alert">{language === "he" ? "לא ניתן לקרוא או לשמור את הטיוטה במכשיר. הטיוטה השמורה לא הוחלפה. בדקו את האחסון ורעננו לפני ניסיון נוסף." : "The draft could not be read or saved on this device. The saved draft was not replaced. Check storage and reload before retrying."}</p>}
@@ -5038,7 +5077,7 @@ function WorkspaceHome() {
             <header><div><span>{language === "he" ? "הכנה ממוקדת ואמיתית" : "Focused, evidence-led preparation"}</span><h3>{interviewPrepApplication.eventType || (language === "he" ? "הראיון הבא" : "Your next interview")}</h3><p>{interviewPrepApplication.eventDateTime ? formatDate(language, interviewPrepApplication.eventDateTime, true) : (language === "he" ? "לא נקבע מועד — אפשר להתחיל להתכונן כבר עכשיו." : "No date is set—you can still start preparing now.")}</p></div><figure className="workflow-illustration workflow-illustration-compact"><Image alt={language === "he" ? "איור של הכנה רגועה לראיון" : "Illustration of calm interview preparation"} fill sizes="150px" src="/carvio-interview-preparation-v1.jpg" /></figure></header>
             {(() => {
               const he = language === "he";
-              const cvForStatus = (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
+              const cvForStatus = (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.find(item => item.id === selectedResumeId)?.extractedText || "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "";
               const r = interviewBriefReadiness(interviewPrepApplication, userProfile, cvForStatus);
               const pct = r.total ? Math.round((r.withSource / r.total) * 100) : 0;
               const items: [string, boolean][] = [[he ? "תפקיד וחברה" : "Role and company", r.hasRole], [he ? "דרישות המשרה" : "Job requirements", r.total > 0], [he ? "קורות חיים שמורים" : "Saved CV", r.hasCv], [he ? "תקציר מקצועי" : "Professional summary", r.hasSummary], [he ? "מועד הראיון" : "Interview date", r.hasDate]];
@@ -5058,7 +5097,7 @@ function WorkspaceHome() {
                 <Field label={language === "he" ? "סוג הראיון" : "Interview type"}><select className="form-control" value={interviewPreparationDraft.quickKind || "General"} onChange={event => updateQuickInterviewChoice(interviewPrepApplication, { quickKind: event.target.value as InterviewKind })}>{interviewKinds.map(kind => <option key={kind} value={kind}>{language === "he" ? ({ General: "כללי", Recruiter: "משאבי אנוש / גיוס", "Hiring manager": "מנהל מגייס", Executive: "הנהלה בכירה", Professional: "מקצועי" } as Record<InterviewKind,string>)[kind] : kind}</option>)}</select></Field>
                 <Field label={language === "he" ? "שפת הראיון" : "Interview language"}><select className="form-control" value={interviewPreparationDraft.quickLanguage || language} onChange={event => updateQuickInterviewChoice(interviewPrepApplication, { quickLanguage: event.target.value as Language })}><option value="he">עברית</option><option value="en">English</option></select></Field>
               </div>
-              <button className="primary-button" type="button" onClick={() => { if (interviewPreparationDraft.quickBrief && interviewPreparationDraft.quickBrief !== interviewPreparationDraft.quickBriefAutoText && !window.confirm(language === "he" ? "להחליף את ערכת ההכנה הנוכחית? השדות האחרים יישמרו." : "Replace this brief? Your other preparation fields will be preserved.")) return; setInterviewPreparationDraft(current => ({ ...current, quickKind: current.quickKind || "General", quickLanguage: current.quickLanguage || language, quickBriefLanguage: current.quickLanguage || language, quickBriefAutoText: undefined, quickBrief: buildInterviewQuickBrief(interviewPrepApplication, userProfile, current.quickKind || "General", current.quickLanguage || language, (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "") })); }}><WandSparkles className="h-4 w-4" />{language === "he" ? "הכנת ערכת הראיון שלי" : "Create my interview brief"}</button>
+              <button className="primary-button" type="button" onClick={() => { if (interviewPreparationDraft.quickBrief && interviewPreparationDraft.quickBrief !== interviewPreparationDraft.quickBriefAutoText && !window.confirm(language === "he" ? "להחליף את ערכת ההכנה הנוכחית? השדות האחרים יישמרו." : "Replace this brief? Your other preparation fields will be preserved.")) return; setInterviewPreparationDraft(current => ({ ...current, quickKind: current.quickKind || "General", quickLanguage: current.quickLanguage || language, quickBriefLanguage: current.quickLanguage || language, quickBriefAutoText: undefined, quickBrief: buildInterviewQuickBrief(interviewPrepApplication, userProfile, current.quickKind || "General", current.quickLanguage || language, (interviewPrepApplication.linkedResumeId ? resumes.find(item => item.id === interviewPrepApplication.linkedResumeId)?.extractedText : "") || (resumes.find(item => item.id === selectedResumeId)?.extractedText || "") || (resumes.length === 1 ? resumes[0].extractedText : "") || resumeText || "") })); }}><WandSparkles className="h-4 w-4" />{language === "he" ? "הכנת ערכת הראיון שלי" : "Create my interview brief"}</button>
               {interviewPreparationDraft.quickBrief !== undefined && <div className="interview-brief-result">
                 <div className="interview-brief-toolbar"><div><strong>{language === "he" ? "ערכת ההכנה שלך" : "Your interview brief"}</strong><small>{language === "he" ? "מבוססת על המידע ששמרתם" : "Based on your saved information"}</small></div><button className="secondary-button" type="button" onClick={async () => { try { await navigator.clipboard.writeText(interviewPreparationDraft.quickBrief || ""); setNotice(language === "he" ? "ערכת ההכנה הועתקה." : "Interview brief copied."); } catch { setNotice(language === "he" ? "אפשר לסמן ולהעתיק את הטקסט ידנית." : "Select and copy the text manually."); } }}><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div>
                 <div className="interview-brief-cards" dir={(interviewPreparationDraft.quickBriefLanguage || interviewPreparationDraft.quickLanguage || language) === "he" ? "rtl" : "ltr"}>{interviewPreparationDraft.quickBrief.split(/\n\n+/).filter(Boolean).map((section,index) => { const [heading,...body] = section.split("\n"); if (index < 2) return <article className="interview-brief-card interview-brief-meta" key={index}><h5>{heading}</h5>{body.length > 0 && <p>{body.join("\n")}</p>}</article>; const Icon = [UserIcon, MessageSquareIcon, StarIcon, FileText, Target, CircleHelp, BuildingIcon][Math.min(index - 2, 6)]; return <details className="interview-brief-row" key={index} open={index === 2}><summary><span className="interview-brief-icon"><Icon className="h-4 w-4" aria-hidden="true" /></span><span>{heading}</span><ChevronDown className="interview-brief-chevron h-4 w-4" aria-hidden="true" /></summary><p>{body.join("\n")}</p></details>; })}</div>
