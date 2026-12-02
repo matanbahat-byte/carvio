@@ -4046,11 +4046,11 @@ function WorkspaceHome() {
             <p>{language === "he" ? "מצאו משרות שמתאימות לכם, נהלו את החיפוש, שפרו את קורות החיים והגיעו מוכנים לראיון — הכל במקום אחד." : "Find the right jobs, manage your search, tailor your CV and prepare for interviews — all in one place."}</p>
             <a href={`/find?lang=${language}`} className="welcome-search-primary"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
             <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
-            <div className="welcome-mini-benefits">{[{Icon:BriefcaseBusiness, label:language==="he"?"ניהול מועמדויות":"Track applications"},{Icon:Target,label:language==="he"?"התאמת קורות חיים":"Tailor your CV"},{Icon:HeartHandshake,label:language==="he"?"הכנה לראיון":"Interview prep"}].map(({Icon,label})=><div key={label}><Icon aria-hidden="true"/><span>{label}</span></div>)}</div>
-            <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span><figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
+            <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
           </div>
           <div className="welcome-landscape" aria-hidden="true"><svg viewBox="0 0 800 110" preserveAspectRatio="none"><defs><radialGradient id="welcome-sun"><stop stopColor="#fff4c9"/><stop offset="1" stopColor="#fff4c9" stopOpacity="0"/></radialGradient></defs><circle cx="660" cy="53" r="58" fill="url(#welcome-sun)"/><path d="M0 40 Q100 0 250 55 T520 58 T800 28 V110 H0Z" fill="#cce8e8"/><path d="M0 75 Q170 30 340 85 T800 50 V110 H0Z" fill="#a3d8d1"/><path d="M0 95 Q160 60 360 98 T800 77 V110 H0Z" fill="#72bfb4"/></svg></div>
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
+          <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
         <section className="welcome-benefits">
           {[
