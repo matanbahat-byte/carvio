@@ -29,26 +29,30 @@ try {
     const picker = () => page.locator('[data-interview-role-picker]');
     await step('picker visible', async () => { await page.locator('#interview-prep').scrollIntoViewIfNeeded(); await picker().waitFor(); });
     if (scenario === 'eight') {
-      await step('lists ALL 8 saved roles, closed last and labeled', async () => {
-        assert.equal(await picker().locator('[data-interview-role]').count(), 8);
-        assert.equal(await picker().locator('[data-interview-role]').last().getAttribute('data-closed'), 'true');
+      await step('ONE selector lists all 8 saved roles, closed last and labeled', async () => {
+        assert.equal(await page.locator('#interview-prep select').count(), 1);
+        assert.equal(await picker().locator('select[data-interview-role-select]').count(), 1);
+        assert.equal(await picker().locator('option[data-interview-role]').count(), 8);
+        assert.equal(await picker().locator('option[data-interview-role]').last().getAttribute('data-closed'), 'true');
+        assert.equal(await picker().locator('button[data-interview-role]').count(), 0);
       });
-      await step('dropdown also has all 8', async () => {
-        assert.equal(await page.locator('#interview-prep select option:not([value=""])').count(), 8);
-      });
-      await step('saved list comes before the manual entry', async () => {
-        const order = await page.evaluate(() => { const p = document.querySelector('[data-interview-role-picker]'); const list = p.querySelector('.interview-role-list'); const manual = p.querySelector('[data-interview-role-manual]'); return !!(list.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING); });
-        assert.ok(order);
+      await step('selecting a saved role opens its preparation', async () => {
+        await picker().locator('select[data-interview-role-select]').selectOption('qa-1');
+        const dlg = page.getByRole('dialog'); await dlg.waitFor();
+        assert.match(await dlg.textContent(), /Role 1/);
+        await page.keyboard.press('Escape');
+        await dlg.waitFor({ state: 'hidden' }).catch(() => {});
       });
       if (shots) await page.screenshot({ path: `${shots}/picker-${tag}.png` });
     } else {
       await step('empty state explains and offers manual entry', async () => {
-        assert.equal(await picker().locator('[data-interview-role]').count(), 0);
-        await picker().locator('[data-manual-toggle]').waitFor();
+        assert.equal(await page.locator('#interview-prep select').count(), 0);
+        await picker().locator('[data-manual-role]').waitFor();
+        assert.equal(await picker().locator('[data-manual-toggle]').count(), 0);
       });
     }
     await step('manual entry needs a role, then creates a usable role without touching others', async () => {
-      await picker().locator('[data-manual-toggle]').click();
+      if (scenario === 'eight') await picker().locator('[data-manual-toggle]').click();
       assert.equal(await picker().locator('[data-manual-start]').isDisabled(), true);
       await picker().locator('[data-manual-role]').fill('Manual Role');
       await picker().locator('[data-manual-company]').fill('Manual Co');
