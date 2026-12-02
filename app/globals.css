@@ -11382,3 +11382,16 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 
 
 .welcome-hero > .carvio-art-landing{grid-column:1 / -1;justify-self:center;order:5;margin-top:1.5rem}
+
+/* Static first-paint shell shown while workspace access resolves. */
+.access-shell { background: #f8fafc; color: #0f172a; min-height: 100vh; padding: 2.5rem 1.25rem; }
+.access-shell-brand { color: #0f766e; font-weight: 800; letter-spacing: .2em; margin: 0 0 2rem; }
+.access-shell h1 { font-size: 1.75rem; font-weight: 800; line-height: 1.25; margin: 0 0 1rem; max-width: 30rem; }
+.access-shell h1 em { color: #0f766e; display: block; font-style: normal; }
+.access-shell-sub { color: #475569; line-height: 1.6; margin: 0 0 2rem; max-width: 30rem; }
+.access-shell-bar { background: #e2e8f0; border-radius: 14px; height: 52px; margin: 0 0 .75rem; max-width: 30rem; }
+.access-shell-bar-short { width: 70%; }
+.access-shell .shell-he { display: none; }
+html[data-lang="he"] .access-shell { direction: rtl; }
+html[data-lang="he"] .access-shell .shell-he { display: block; }
+html[data-lang="he"] .access-shell .shell-en { display: none; }
