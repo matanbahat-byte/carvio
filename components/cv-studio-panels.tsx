@@ -86,7 +86,7 @@ export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setE
           {studio.docs.length > 0 && !jobs.length && <button type="button" className="cvs-btn" onClick={() => onMatch("")}>{ui("Open job match", "פתיחת התאמה למשרה")}</button>}
         </section>
       </div>
-      <p className="cvs-hint">{ui("Rule-based analysis on this device. No AI model is used and your CV text is not sent to analytics.", "ניתוח מבוסס כללים במכשיר זה. לא נעשה שימוש במודל AI וטקסט קורות החיים לא נשלח לאנליטיקה.")}</p>
+      <p className="cvs-hint">{ui("The analysis is rule-based and runs on this device, and your CV text is not sent to analytics. Optional AI suggestions live in the Rewrite tab and only run if you turn them on.", "הניתוח מבוסס כללים ופועל במכשיר זה, וטקסט קורות החיים לא נשלח לאנליטיקה. הצעות AI אופציונליות נמצאות בלשונית שכתוב ופועלות רק אם הפעלתם אותן.")}</p>
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPend
         if (it.after.trim() && it.after.trim() !== m.text) out.push({ id: uid(), kind: "replace", sectionId: m.sectionId, before: m.text, after: it.after.trim(), note, action: "improve" });
       }
       setAction("improve"); setChanges(out); setMsg(""); setEditing("");
-      setAiMsg(out.length ? ui("Check each suggestion. Nothing changes until you approve it." + (data.rejected ? " " + data.rejected + " suggestions were dropped because they added facts." : ""), "בדקו כל הצעה. שום דבר לא משתנה עד שתאשרו." + (data.rejected ? " " + data.rejected + " הצעות הוסרו כי הוסיפו עובדות." : "")) : ui("No safe suggestions this time.", "אין הצעות בטוחות הפעם."));
+      setAiMsg(out.length ? ui("Check each suggestion. Nothing changes until you approve it." + (data.rejected ? " " + (data.rejected === 1 ? "One suggestion was dropped because it did not pass the safety checks." : data.rejected + " suggestions were dropped because they did not pass the safety checks.") : ""), "בדקו כל הצעה. שום דבר לא משתנה עד שתאשרו." + (data.rejected ? " " + (data.rejected === 1 ? "הצעה אחת הוסרה כי לא עברה את בדיקות הבטיחות." : data.rejected + " הצעות הוסרו כי לא עברו את בדיקות הבטיחות.") : "")) : ui("No safe suggestions this time.", "אין הצעות בטוחות הפעם."));
     } catch { setAiMsg(ui("AI suggestions are unavailable right now.", "הצעות AI לא זמינות כרגע.")); } finally { setAiBusy(false); }
   };
   useEffect(() => { if (pendingAction) { run(pendingAction, scope); clearPending(); }  }, [pendingAction]);
@@ -202,7 +202,7 @@ export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPend
       <section className="cvs-ai" aria-label={ui("AI suggestions", "הצעות AI")}>
         <h5>{ui("AI suggestions (beta)", "הצעות AI (בטא)")}</h5>
         {!aiConsent ? <>
-          <p className="cvs-hint">{ui("Sends the selected CV lines, without email, phone or links, to Groq, an AI provider, to suggest wording. Not stored by Carvio. You approve every change.", "שולח את שורות קורות החיים שנבחרו, ללא אימייל, טלפון וקישורים, אל Groq, ספק AI, לצורך הצעת ניסוח. Carvio לא שומרת אותן. אתם מאשרים כל שינוי.")}</p>
+          <p className="cvs-hint">{ui("Optional. Sends the CV lines you selected (job titles, employer names, dates, achievements) and the job keywords to Groq, an outside AI provider, to suggest wording. Email, phone and links are removed; names, employers and dates inside the lines are not, so this text can still identify you. Groq may keep inputs and outputs for up to 30 days for reliability and abuse checks. Carvio does not store them. Nothing changes until you approve each suggestion.", "אופציונלי. שולח את שורות קורות החיים שבחרתם (תפקידים, שמות מעסיקים, תאריכים, הישגים) ואת מילות המפתח של המשרה אל Groq, ספק AI חיצוני, לצורך הצעת ניסוח. אימייל, טלפון וקישורים מוסרים; שמות, מעסיקים ותאריכים בתוך השורות לא, ולכן הטקסט עדיין עלול לזהות אתכם. Groq עשויה לשמור קלט ופלט עד 30 יום לצורכי אמינות ובדיקת שימוש לרעה. Carvio לא שומרת אותם. שום דבר לא משתנה עד שתאשרו כל הצעה.")}</p>
           <button type="button" className="cvs-btn" data-ai onClick={() => { try { localStorage.setItem("carvio.cv-ai.consent.v1", "1"); } catch {} setAiConsent(true); }}>{ui("I agree, enable AI suggestions", "אני מסכים/ה, הפעל הצעות AI")}</button>
         </> : <>
           <button type="button" className="cvs-btn" data-ai disabled={aiBusy} onClick={runAi}>{aiBusy ? ui("Working…", "מעבד…") : ui("Suggest wording with AI", "הצע ניסוח עם AI")}</button>
