@@ -41,7 +41,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`h-full antialiased ${inter.variable} ${heebo.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`h-full antialiased ${inter.variable} ${heebo.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: `(function(){try{var v=localStorage.getItem("carvio.language.v1"),l=v==='"he"'?"he":v==='"en"'?"en":/^(he|iw)\\b/i.test(navigator.language||"")?"he":"en";document.documentElement.setAttribute("data-lang",l)}catch(e){}})();` }} /></head>
       <body className="min-h-full flex flex-col">
         {children}
         <ProductAnalytics />
