@@ -9,7 +9,6 @@ if(!process.argv.includes('--live')||process.env.RADAR_LIVE_ENABLED!=='yes-send-
 const {RADAR_SUPABASE_URL:url,RADAR_SUPABASE_SERVICE_ROLE_KEY:key,RADAR_GMAIL_CLIENT_ID:clientId,RADAR_GMAIL_CLIENT_SECRET:clientSecret,RADAR_GMAIL_REFRESH_TOKEN:refreshToken,RADAR_POSTAL_ADDRESS:postalAddress}=process.env;
 if(url!==DEV_URL||!key)blocked('isolated_dev_database_credentials_required');
 if(!clientId||!clientSecret||!refreshToken)blocked('gmail_oauth_missing');
-if(!postalAddress||!postalAddress.trim())blocked('postal_address_required');
 const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const worker=createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress});
 const ids=[];
