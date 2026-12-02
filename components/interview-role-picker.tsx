@@ -5,24 +5,25 @@ import { useState } from "react";
 export type PickerRole = { id: string; role: string; company: string; closed: boolean };
 export type ManualRole = { role: string; company: string; text: string };
 
-// Saved applications first (every one, open first, closed last), then a manual path.
+// One selector over saved applications (open first, closed last). With none saved, the manual form shows directly.
 export function InterviewRolePicker({ roles, language, onOpen, onCreate }: { roles: PickerRole[]; language: "he" | "en"; onOpen: (id: string) => void; onCreate: (input: ManualRole) => void }) {
   const he = language === "he";
-  const [open, setOpen] = useState(false);
+  const [toggled, setToggled] = useState(false);
   const [role, setRole] = useState("");
   const [company, setCompany] = useState("");
   const [text, setText] = useState("");
+  const noSaved = roles.length === 0;
+  const open = noSaved || toggled;
   const ordered = [...roles.filter(item => !item.closed), ...roles.filter(item => item.closed)];
   const ready = role.trim().length > 0;
-  const submit = () => { if (!ready) return; onCreate({ role: role.trim(), company: company.trim(), text: text.trim() }); setRole(""); setCompany(""); setText(""); setOpen(false); };
+  const submit = () => { if (!ready) return; onCreate({ role: role.trim(), company: company.trim(), text: text.trim() }); setRole(""); setCompany(""); setText(""); setToggled(false); };
   return (
     <div className="interview-role-picker" data-interview-role-picker>
-      <h4>{he ? "המשרות ששמרתם" : "Your saved roles"}</h4>
       {ordered.length > 0
-        ? <div className="interview-role-list">{ordered.map(item => <button className="secondary-button" data-interview-role={item.id} data-closed={item.closed ? "true" : "false"} key={item.id} onClick={() => onOpen(item.id)} type="button">{item.role} · {item.company}{item.closed ? (he ? " · סגורה" : " · closed") : ""}</button>)}</div>
-        : <p className="interview-role-empty">{he ? "עדיין אין משרות שמורות. אפשר להקליד משרה ידנית כאן למטה." : "No saved roles yet. You can type a role manually below."}</p>}
+        ? <label className="interview-role-select">{he ? "בחירת משרה שמורה" : "Choose a saved role"}<select className="form-control" data-interview-role-select value="" onChange={event => { if (event.target.value) onOpen(event.target.value); }}><option value="">{he ? "בחרו משרה…" : "Choose a role…"}</option>{ordered.map(item => <option data-interview-role={item.id} data-closed={item.closed ? "true" : "false"} key={item.id} value={item.id}>{item.role} · {item.company}{item.closed ? (he ? " · סגורה" : " · closed") : ""}</option>)}</select></label>
+        : <p className="interview-role-empty">{he ? "עדיין אין משרות שמורות. הקלידו משרה ידנית:" : "No saved roles yet. Type a role manually:"}</p>}
       <div className="interview-role-manual" data-interview-role-manual>
-        <button className="text-button" type="button" aria-expanded={open} data-manual-toggle onClick={() => setOpen(value => !value)}>{he ? "או הקלידו משרה ידנית" : "Or type a role manually"}</button>
+        {!noSaved && <button className="text-button" type="button" aria-expanded={open} data-manual-toggle onClick={() => setToggled(value => !value)}>{he ? "או הקלידו משרה ידנית" : "Or type a role manually"}</button>}
         {open && <div className="interview-role-form">
           <label>{he ? "תפקיד (חובה)" : "Role (required)"}<input className="form-control" data-manual-role value={role} onChange={event => setRole(event.target.value)} placeholder={he ? "למשל: מנהל/ת מוצר" : "e.g. Product manager"} /></label>
           <label>{he ? "חברה (לא חובה)" : "Company (optional)"}<input className="form-control" data-manual-company value={company} onChange={event => setCompany(event.target.value)} /></label>
