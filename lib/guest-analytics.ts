@@ -1,8 +1,8 @@
 // Reuses PR #145's strict event boundary; only coarse funnel fields survive.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const events = new Set(["guest_visit","search_submitted","search_opened_by_source","return_visit","search_return_observed","job_link_pasted","job_link_review_started","opportunity_saved","first_meaningful_action","career_tool_opened"]);
+const events = new Set(["guest_visit","search_submitted","search_opened_by_source","return_visit","search_return_observed","job_link_pasted","job_link_review_started","opportunity_saved","first_meaningful_action","career_tool_opened","landing_cta_clicked"]);
 const sources = new Set(["linkedin","indeed","google","company","company-careers"]);
-const methods = new Set(["public_search","visibility_after_source_click","cv","outreach","interview","job_saved","standard","broadened"]);
+const methods = new Set(["public_search","visibility_after_source_click","cv","outreach","interview","job_saved","standard","broadened","google","email_link","job_link_field"]);
 export function validateGuestEvent(input: unknown) {
  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
  const row = input as Record<string, unknown>;
