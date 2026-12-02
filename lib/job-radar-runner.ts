@@ -9,7 +9,7 @@ export type RunnerOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 export const RUNNER_SEND_CAP_MAX = 100;
-const FATAL = new Set(['wrong_sender', 'gmail_oauth_missing', 'gmail_oauth_failed', 'gmail_identity_unavailable', 'unsubscribe_and_address_required', 'live_disabled']);
+const FATAL = new Set(['wrong_sender', 'gmail_oauth_missing', 'gmail_oauth_failed', 'gmail_identity_unavailable', 'unsubscribe_required', 'live_disabled']);
 export async function runRadarBatch(options: RunnerOptions) {
   const maxSends = Math.min(Math.max(Math.floor(options.maxSends ?? 25), 1), RUNNER_SEND_CAP_MAX);
   const throttleMs = Math.max(options.throttleMs ?? 3000, 1000);
