@@ -9,6 +9,8 @@ import type { Session } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 import { emitProductEvent } from "@/lib/product-analytics";
+import { NextStepOptIn } from "@/components/next-step-optin";
+import { flushPendingNextStepOptin } from "@/lib/next-step-optin";
 import { createCloudSynchronizer, SyncConflictError, type SyncCheckpoint } from "@/lib/cloud-sync";
 import { isCloudWorkspace, writeCloudWorkspace } from "@/lib/cloud-workspace";
 import { LOCAL_WORKSPACE_OWNER_KEY } from "@/lib/workspace-access";
@@ -143,6 +145,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       }} type="button"><Mail />{language === "he" ? "או קישור כניסה במייל" : "Or use a secure email link"}</button>
       {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
+      {compact && <NextStepOptIn language={language} />}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
@@ -228,6 +231,8 @@ export function CloudAccount({
         setAutoSync(Boolean(id));
       }
       setSession(next);
+      // Saves the reminder opt-in only if the box was ticked before sign-in and the user is now really signed in.
+      void flushPendingNextStepOptin(supabase, next?.user, languageRef.current === "he" ? "he" : "en", localStorage).catch(() => undefined);
     };
     void supabase.auth.getSession().then(({data})=>{if(!changed)apply(data.session);}).catch(()=>{if(!changed)apply(null);});
     const {data} = supabase.auth.onAuthStateChange((event,next)=>{changed=true;apply(next);if(event==="SIGNED_IN"&&next)emitProductEvent("cloud_sign_in_completed",{method:"authenticated"});});
