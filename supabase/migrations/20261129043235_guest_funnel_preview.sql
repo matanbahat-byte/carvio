@@ -3,7 +3,7 @@ revoke all on schema carvio_telemetry from public;
 grant usage on schema carvio_telemetry to anon;
 create table carvio_telemetry.config(name text primary key,secret_hash text not null);
 create table carvio_telemetry.visitors(id uuid primary key,user_id uuid references auth.users(id) on delete set null,first_seen timestamptz not null default now(),last_seen timestamptz not null default now(),last_visit timestamptz,linked_at timestamptz,signup_conversion boolean not null default false,is_test boolean not null default false);
-create table carvio_telemetry.events(id uuid primary key,visitor_id uuid not null references carvio_telemetry.visitors(id) on delete cascade,event_name text not null,source_type text check(source_type in ('linkedin','indeed','google','company','company-careers')),method text check(method in ('public_search','visibility_after_source_click','cv','outreach','interview','job_saved','standard','broadened')),elapsed_seconds integer check(elapsed_seconds between 0 and 604800),created_at timestamptz not null default now());
+create table carvio_telemetry.events(id uuid primary key,visitor_id uuid not null references carvio_telemetry.visitors(id) on delete cascade,event_name text not null,source_type text check(source_type in ('linkedin','indeed','google','company','company-careers')),method text check(method in ('public_search','visibility_after_source_click','cv','outreach','interview','job_saved','standard','broadened','google','email_link','job_link_field')),elapsed_seconds integer check(elapsed_seconds between 0 and 604800),created_at timestamptz not null default now());
 create table carvio_telemetry.limits(bucket text primary key,window_at timestamptz not null,used integer not null);
 create unique index guest_signup_once on carvio_telemetry.visitors(user_id) where signup_conversion and user_id is not null;
 create index on carvio_telemetry.events(visitor_id,created_at);
@@ -14,7 +14,7 @@ alter table carvio_telemetry.events enable row level security;
 alter table carvio_telemetry.limits enable row level security;
 revoke all on all tables in schema carvio_telemetry from anon,authenticated;
 
-alter table carvio_telemetry.events add constraint allowed_guest_events check(event_name in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened'));
+alter table carvio_telemetry.events add constraint allowed_guest_events check(event_name in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened','landing_cta_clicked'));
 CREATE OR REPLACE FUNCTION carvio_telemetry.collect(p_key text, p_guest uuid, p_action text, p_events jsonb, p_ip text, p_test boolean, p_expected uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -49,7 +49,7 @@ begin
  foreach e in array array(select value from jsonb_array_elements(p_events)) loop
   -- Defense in depth behind the server validator, not an arbitrary JSON ingestion function.
   if e->>'id' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-   or e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened')
+   or e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened','landing_cta_clicked')
    or (e->>'eventName'='search_opened_by_source' and coalesce(e->>'sourceType','') not in ('linkedin','indeed','google','company','company-careers')) then raise invalid_parameter_value; end if;
   if e->>'eventName'='return_visit' then continue; end if; -- Returns are determined by server time, never by client claims.
   row_id:=(e->>'id')::uuid;

@@ -27,3 +27,7 @@ test("guest cookie is signed and rate buckets rotate without raw addresses",()=>
  const first=guestRateKey(secret,"127.0.0.1",new Date("2026-11-28"));assert.match(first,/^[a-f0-9]{64}$/);
  assert.notEqual(first,guestRateKey(secret,"127.0.0.1",new Date("2026-11-29")));
 });
+test("landing click events accept only the three coarse methods",()=>{
+ for(const method of ["google","email_link","job_link_field"])assert.deepEqual(validateGuestEvent({id,eventName:"landing_cta_clicked",method,email:"private"}),{id,eventName:"landing_cta_clicked",method});
+ assert.equal(validateGuestEvent({id,eventName:"landing_cta_clicked",method:"someone@example.com"}),null);
+});

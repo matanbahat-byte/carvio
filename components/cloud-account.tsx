@@ -134,8 +134,9 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong></div>}
     {configured && <>
-      <button className="welcome-google-button" disabled={busy} onClick={() => void signInWithGoogle()} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
+      <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
+        emitProductEvent("landing_cta_clicked", { method: "email_link" });
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
         emailInputRef.current?.focus();
