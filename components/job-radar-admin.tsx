@@ -7,6 +7,7 @@ export function RadarAdmin({language}:{language:'he'|'en'}){
  const [day,setDay]=useState(radarLocalDay(new Date())),[period,setPeriod]=useState('day'),[cohort,setCohort]=useState('pilot');
  const [report,setReport]=useState<RadarAdminSummary|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[stopping,setStopping]=useState(false),[stopped,setStopped]=useState(false),[refresh,setRefresh]=useState(0);
  const generation=useRef(0);
+ // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state set when a request starts
  useEffect(()=>{const controller=new AbortController(),version=++generation.current;setBusy(true);setError('');setReport(null);
  fetch('/api/admin/job-radar?'+new URLSearchParams({day,period,cohort}),{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(version===generation.current)setReport(data);}).catch(()=>{if(!controller.signal.aborted&&version===generation.current)setError(t('לא ניתן לטעון נתונים או שאין הרשאה. לא מוצגים אפסים במקום מידע חסר.','Data unavailable or access denied. Missing data is not shown as zero.'));}).finally(()=>{if(version===generation.current)setBusy(false);});
  return()=>controller.abort();
