@@ -1,6 +1,7 @@
 "use client";
 import {Suspense,useState} from "react";
 import {useSearchParams} from "next/navigation";
+import Link from "next/link";
 function Unsubscribe(){
  const params=useSearchParams();const token=params.get("t")||"";const he=params.get("lang")!=="en";
  const [state,setState]=useState<"idle"|"busy"|"done"|"error">("idle");
@@ -17,7 +18,7 @@ function Unsubscribe(){
    {valid&&<button type="button" disabled={state==="busy"} onClick={stop} className="min-h-12 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white">{t("כן, להפסיק התראות","Yes, stop alerts")}</button>}
    {state==="error"&&<p role="alert" className="font-bold text-red-700">{t("לא הצלחנו להפסיק כרגע. נסו שוב בעוד רגע.","We couldn't stop alerts right now. Please try again shortly.")}</p>}
   </>}
-  <a href="/?workspace=1" className="font-bold text-teal-800 underline">{t("לסביבת העבודה","Go to your workspace")}</a>
+  <Link href="/?workspace=1" className="font-bold text-teal-800 underline">{t("לסביבת העבודה","Go to your workspace")}</Link>
  </main>;
 }
 export default function Page(){return <Suspense><Unsubscribe/></Suspense>;}
