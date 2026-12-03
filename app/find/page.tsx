@@ -1,3 +1,4 @@
+import { JobRadar } from "@/components/job-radar";
 import { countryOptions, countryLabel } from "@/lib/country-options";
 import { SearchJourneyAnalytics } from "@/components/search-journey-analytics";
 import { PublicJobCapture } from "@/components/public-job-capture";
@@ -41,6 +42,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
     <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("עיר ", "City ")}<span className="font-normal text-[#526b63]">{t("(לא חובה)", "(optional)")}</span><span className="relative block"><MapPin size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><input name="city" defaultValue={city} placeholder={t("הקלד עיר", "Enter city")} maxLength={80} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"/></span></label>
     <button type="submit" className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#0f766e] to-[#0f766e] px-7 py-4 font-extrabold text-white shadow-[0_12px_28px_rgba(15,118,110,0.3)] transition duration-200 hover:-translate-y-1 hover:shadow-xl"><Search size={19}/>{t(" חיפוש משרות", " Search jobs")}</button>
    </PublicSearchForm><div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ccfbf1] pt-4 text-xs text-[#526b63]"><CheckCircle2 size={15} className="text-[#16aa99]"/>{t(" ללא הרשמה כדי לחפש ", " No account needed to search ")}<span>•</span>{t(" חיפוש בעברית ובאנגלית ", " Search in Hebrew and English ")}<span>•</span>{t(" קישורים למקורות חיצוניים", " Links to external sources")}</div></section></details>
+   <JobRadar language={language} profile={profile} successfulSearch={!!q && !!country && !!searchedAt} />
    <footer className="mx-auto mt-12 max-w-5xl border-t border-[#ccfbf1] pt-5 text-center text-xs leading-6 text-[#526b63]">{t("CARVIO · קישורי חיפוש חיצוניים בלבד · התוצאות והזמינות נקבעות באתרים המקוריים", "CARVIO · External search links only · Results and availability are determined by the source sites")}</footer>
   </div>
  </main>;

@@ -1,0 +1,35 @@
+// Batch loop for the live sender. Pure orchestration so caps, throttling and stop rules are unit tested.
+export type RunnerOutcome = { status: string; code?: string };
+export type RunnerOptions = {
+  userIds: readonly string[];
+  dispatch: (userId: string) => Promise<RunnerOutcome>;
+  maxSends?: number;            // hard cap on accepted sends per run (default 25, never above 100)
+  throttleMs?: number;          // pause after each send attempt (default 3000, never below 1000)
+  maxConsecutiveFailures?: number;
+  sleep?: (ms: number) => Promise<void>;
+};
+export const RUNNER_SEND_CAP_MAX = 100;
+const FATAL = new Set(['wrong_sender', 'gmail_oauth_missing', 'gmail_oauth_failed', 'gmail_identity_unavailable', 'unsubscribe_required', 'live_disabled']);
+export async function runRadarBatch(options: RunnerOptions) {
+  const maxSends = Math.min(Math.max(Math.floor(options.maxSends ?? 25), 1), RUNNER_SEND_CAP_MAX);
+  const throttleMs = Math.max(options.throttleMs ?? 3000, 1000);
+  const maxFailures = Math.max(options.maxConsecutiveFailures ?? 3, 1);
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
+  const summary = { checked: 0, sent: 0, results: {} as Record<string, number>, stopped: '' };
+  let failures = 0;
+  for (const userId of options.userIds) {
+    if (summary.sent >= maxSends) { summary.stopped = 'send_cap_reached'; break; }
+    const outcome = await options.dispatch(userId);
+    summary.checked++;
+    summary.results[outcome.status] = (summary.results[outcome.status] || 0) + 1;
+    if (outcome.status === 'sent') { summary.sent++; failures = 0; }
+    // An unknown outcome means Gmail may have accepted a message. Stop for human reconciliation.
+    if (outcome.status === 'unknown') { summary.stopped = 'unknown_outcome'; break; }
+    if (outcome.status === 'failed' || outcome.status === 'blocked') {
+      failures++;
+      if ((outcome.code && FATAL.has(outcome.code)) || failures >= maxFailures) { summary.stopped = outcome.code && FATAL.has(outcome.code) ? 'fatal_' + outcome.code : 'consecutive_failures'; break; }
+    } else if (outcome.status !== 'sent') failures = 0;
+    if (outcome.status === 'sent' || outcome.status === 'failed') await sleep(throttleMs);
+  }
+  return summary;
+}
