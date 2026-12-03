@@ -84,7 +84,20 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
   }
 
   if (access === "ready") return <div key={identity || "local"}>{children}</div>;
-  if (access === "loading") return <main className="min-h-screen bg-slate-50" aria-label="Checking workspace access" />;
+  if (access === "loading") return <main className="access-shell" aria-busy="true" aria-label="Checking workspace access">
+    {/* Static first paint: no data, no state, no controls. The language comes from a tiny inline script in the layout. */}
+    <p className="access-shell-brand">CARVIO</p>
+    <h1>
+      <span className="shell-en" lang="en">Job searching is a job in itself. <em>Let’s make it simpler.</em></span>
+      <span className="shell-he" lang="he">חיפוש עבודה הוא עבודה בפני עצמה. <em>בואו נעשה את זה פשוט יותר.</em></span>
+    </h1>
+    <p className="access-shell-sub">
+      <span className="shell-en" lang="en">Search jobs, tailor your CV and prepare for interviews, free.</span>
+      <span className="shell-he" lang="he">חפשו משרות, התאימו קורות חיים והתכוננו לראיונות, בחינם.</span>
+    </p>
+    <div className="access-shell-bar" aria-hidden="true" />
+    <div className="access-shell-bar access-shell-bar-short" aria-hidden="true" />
+  </main>;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
       <p className="mb-4 font-bold text-violet-700">CARVIO</p>

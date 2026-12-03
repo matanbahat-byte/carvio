@@ -3,9 +3,9 @@ import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
-import { InterviewStudio } from "@/components/interview-studio";
+const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
 import { dnaEvidenceLines } from "@/lib/career-dna";
-import { CvStudio } from "@/components/cv-studio";
+const CvStudio = dynamic(() => import("@/components/cv-studio").then(m => m.CvStudio), { ssr: false });
 import { pdfItemsToText, normalizeExtracted } from "@/lib/cv-extract";
 import { InterviewRolePicker } from "@/components/interview-role-picker";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
@@ -25,7 +25,7 @@ import { EvidenceLinksEditor } from "@/components/evidence-links-editor";
 import { relinkEvidence, evidenceForRequirements, restorableRequirementEvidence, firstApplicationEvidence } from "@/lib/evidence-links";
 import { messageFollowUpTarget, followUpDate, captureReviewAction, captureStageChange } from "@/lib/message-follow-up";
 import { UsageIntentPicker } from "@/components/usage-intent-picker";
-import { AiEvidenceForm } from "@/components/ai-evidence-form";
+const AiEvidenceForm = dynamic(() => import("@/components/ai-evidence-form").then(m => m.AiEvidenceForm), { ssr: false });
 import { rankNextActions, recommendationExplanation, recommendationKey, staleReviewAge, type NextBestAction } from "@/lib/recommendations";
 import { applyReadiness, type ApplyReadinessTarget } from "@/lib/apply-readiness";
 import { firstJobDecisionComplete, nextActionDueTomorrow } from "@/lib/activation";
@@ -33,6 +33,7 @@ import { completionLoopOptions } from "@/lib/completion-loop";
 import { localProductMetrics, goalMetrics, readinessStates, isCompatibleRecord, messageSubject, generateOutreachMessage, normalizeUsageIntent, goalAction, migrateSource, sourceOutcomes, hasPersonalAnchor, linkContactIds, privateEventProperties, safeSourceUrl, type ProductEventName, type MessageProfile, type UsageIntent, type SourceType } from "@/lib/decision-support";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { applicationContextTool } from "@/lib/application-context-tool";
 import { readCvDraft, writeCvDraft, replaceCvDraft, emptyCvDraft, type CvDraft } from "@/lib/cv-draft";
 import { reviewResumeText, cleanResumeDraft } from "@/lib/resume-review";
@@ -1592,7 +1593,7 @@ function WorkspaceHome() {
       setTheme("light");
       workspaceStorage().setItem(THEME_KEY, JSON.stringify("light"));
       workspaceStorage().setItem(THEME_EXPLICIT_KEY, JSON.stringify(false));
-      setLanguage(handoff?.language || readStored<Language>(LANGUAGE_KEY, "en"));
+      setLanguage(handoff?.language || readStored<Language>(LANGUAGE_KEY, /^(he|iw)\b/i.test(navigator.language || "") ? "he" : "en"));
       const savedProfile = { ...emptyUserProfile, ...readStored<Partial<UserProfile>>(PROFILE_KEY, new URLSearchParams(window.location.search).get("demo") === "1" ? { ...emptyUserProfile, ...demoProfile } : emptyUserProfile) };
       setUserProfile({ ...savedProfile, usageIntent: normalizeUsageIntent(savedProfile.usageIntent) });
       const checkIn = readStored<{ date: string; mood: DailyMood }>(CHECKIN_KEY, { date: "", mood: "" });
@@ -5047,7 +5048,7 @@ function WorkspaceHome() {
               {activeView === "search" && !searchDraftChanged && submittedSearch?.role && <p className="text-sm text-slate-500">{language === "he" ? "בדקו את הפרטים המוצעים מול המודעה. כאשר הפרטים זמינים במקור, נציג אותם במקום פרטי החיפוש." : "Check suggested details against the listing. When the source provides details, they replace the search suggestions."}</p>}
               <div className="smart-capture-review-grid">
                 <Field label={language === "he" ? "מקור (ניתן לתיקון)" : "Source (editable)"}><input list="capture-source-options" className="form-control" value={language === "he" && ["Company careers", "Company careers page"].includes(applicationDraft.source) ? localizedSearchFilter(applicationDraft.source, language) : applicationDraft.source} onChange={(event) => { const value = event.target.value; setApplicationDraft((current) => ({ ...current, source: language === "he" && value === localizedSearchFilter("Company careers", language) ? (["Company careers", "Company careers page"].includes(current.source) ? current.source : "Company careers") : value })); }} /><datalist id="capture-source-options">{["LinkedIn", "Google", "Company careers", "Manual", "Referral", "Recruiter", "Other"].map(source => <option key={source} value={source} label={localizedSearchFilter(source, language)} />)}</datalist></Field>
-                <Field label={language === "he" ? "תפקיד (חובה)" : "Role (required)"}><input autoFocus={!applicationDraft.role} id="capture-role" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.role.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("role"); setApplicationDraft((current) => ({ ...current, role: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "למשל Senior HR Business Partner" : "Senior HR Business Partner"} value={applicationDraft.role} /></Field>
+                <Field label={language === "he" ? "תפקיד (חובה)" : "Role (required)"}><input autoFocus={!applicationDraft.role} id="capture-role" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.role.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("role"); setApplicationDraft((current) => ({ ...current, role: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "למשל: מנהל/ת משאבי אנוש" : "Senior HR Business Partner"} value={applicationDraft.role} /></Field>
                 <Field label={language === "he" ? "חברה (חובה)" : "Company (required)"}><input autoFocus={Boolean(applicationDraft.role)} id="capture-company" aria-invalid={Boolean(smartCaptureError) && !applicationDraft.company.trim()} aria-describedby={smartCaptureError ? "capture-error" : undefined} className="form-control" onChange={(event) => { captureEditedFields.current.add("company"); setApplicationDraft((current) => ({ ...current, company: event.target.value })); setSmartCaptureError(""); }} placeholder={language === "he" ? "שם החברה" : "Company name"} value={applicationDraft.company} /></Field>
                 <Field label={language === "he" ? "מיקום (אופציונלי)" : "Location (optional)"}><input className="form-control" onChange={(event) => { captureEditedFields.current.add("location"); setApplicationDraft((current) => ({ ...current, location: event.target.value })); }} placeholder={language === "he" ? "עיר או אזור" : "City or area"} value={applicationDraft.location} /></Field>
                 <Field label={language === "he" ? "שלב" : "Stage"}><select className="form-control" onChange={(event) => setApplicationDraft((current) => ({ ...current, status: event.target.value as ApplicationStatus }))} value={applicationDraft.status}>{["Considering", "Applied"].map((status) => <option key={status} value={status}>{statusLabel(status as ApplicationStatus)}</option>)}</select></Field>
@@ -5059,7 +5060,7 @@ function WorkspaceHome() {
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
               <div className="smart-capture-review-actions"><button className="secondary-button" onClick={() => { setSmartCaptureStep("link"); setSmartCaptureError(""); }} type="button">{language === "he" ? "חזרה" : "Back"}</button><button className="secondary-button" onClick={openCapturedApplicationDetails} type="button">{language === "he" ? "פרטים נוספים" : "More details"}</button><button className="primary-button" onClick={saveSmartCapture} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "שמירת המשרה" : "Save job"}</button></div>
               <JobAvailabilityCheck url={applicationDraft.jobUrl} language={language} onVerifiedDetails={applyVerifiedCaptureDetails} />
-            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small>{formatDate(language, applicationDraft.nextStepDue, true)} · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
+            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small style={{ display: "block", marginTop: 4 }}><bdi dir={language === "he" ? "rtl" : "ltr"} style={{ whiteSpace: "nowrap" }}>{formatDate(language, applicationDraft.nextStepDue, true)}</bdi> · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
 <button className="primary-button" type="button" onClick={() => { resetSmartCapture(); openCvSupport(applicationDraft as Application, true); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
 <button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openOutreachForApplication(applicationDraft as Application); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
 <button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openInterviewPreparation(applicationDraft as Application, "workspace"); }}>{language === "he" ? "הכנה לראיון" : "Prepare for interview"}</button>

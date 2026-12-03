@@ -17,3 +17,5 @@ Status at this commit:
 - PR stays draft. No production permission is requested.
 
 Hosted QA access uses the deployment's short-lived shareable link to establish a Vercel cookie, rather than treating it as an automation bypass header. The credential is read on hidden stdin and never committed. All third-party requests, telemetry POSTs, unknown service paths, service workers and WebSockets are blocked during hosted acceptance; external source/ATS boundaries are explicit fixtures. The managed outbound proxy requires a certificate exception in the temporary QA browser; these UI checks do not validate public TLS certificates. The network-denial policy has a passing automated regression test. There are now 273 passing local unit tests.
+
+Preview telemetry gateway (2026-12-02): carvio-dev Supabase has this migration applied. Only preview branch matanbahat-byte-patch-4 has the CARVIO_GUEST_* variables. Production has none.
