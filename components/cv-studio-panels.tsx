@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { type CvDocument, type CvLang, defaultHeading, experienceBullets, parseCv, serializeCv } from "@/lib/cv-parse";
 import { type Analysis, type Check, type Tier, hasMetric, pick } from "@/lib/cv-analysis";
 import { type Change, type RewriteAction, applyChange, proposeChanges, rewriteActions, rewriteHonesty } from "@/lib/cv-rewrite";
+import { type AiLine } from "@/lib/cv-ai-guard";
+import { isBullet, stripBullet } from "@/lib/cv-parse";
 import { type Draft, type Question, coachQuestions, draftFromAnswer } from "@/lib/cv-coach";
 import { type JobInput, createJobVersion, matchJob } from "@/lib/cv-job-match";
 import { skillList } from "@/lib/cv-parse";
@@ -84,7 +86,7 @@ export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setE
           {studio.docs.length > 0 && !jobs.length && <button type="button" className="cvs-btn" onClick={() => onMatch("")}>{ui("Open job match", "פתיחת התאמה למשרה")}</button>}
         </section>
       </div>
-      <p className="cvs-hint">{ui("Rule-based analysis on this device. No AI model is used and your CV text is not sent to analytics.", "ניתוח מבוסס כללים במכשיר זה. לא נעשה שימוש במודל AI וטקסט קורות החיים לא נשלח לאנליטיקה.")}</p>
+      <p className="cvs-hint">{ui("The analysis is rule-based and runs on this device, and your CV text is not sent to analytics. Optional AI suggestions live in the Rewrite tab and only run if you turn them on.", "הניתוח מבוסס כללים ופועל במכשיר זה, וטקסט קורות החיים לא נשלח לאנליטיקה. הצעות AI אופציונליות נמצאות בלשונית שכתוב ופועלות רק אם הפעלתם אותן.")}</p>
     </div>
   );
 }
@@ -153,6 +155,39 @@ export function CoachPanel({ ui, lang, doc, analysis, facts, onProfile, withUndo
 export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPending, scopeSection, clearScope, onApproved, onRejected, facts, onProfile, jobKeywords }: { ui: UI; lang: CvLang; doc: CvDocument; withUndo: (d: CvDocument, label: string) => void; pendingAction: RewriteAction | null; clearPending: () => void; scopeSection: string; clearScope: () => void; onApproved: (a: string) => void; onRejected: (a: string) => void; facts: CareerFact[]; onProfile: (p: Patch) => void; jobKeywords?: string[] }) {
   const [scope, setScope] = useState<string>("doc"); const [action, setAction] = useState<RewriteAction | null>(null); const [changes, setChanges] = useState<Change[]>([]); const [editing, setEditing] = useState<string>(""); const [texts, setTexts] = useState<Record<string, string>>({}); const [answers, setAnswers] = useState<Record<string, string>>({}); const [msg, setMsg] = useState("");
   const run = (a: RewriteAction, sc: string) => { const s = sc === "doc" ? ({ kind: "doc" } as const) : ({ kind: "section", sectionId: sc } as const); setAction(a); setChanges(proposeChanges(doc, a, s, { jobKeywords })); setMsg(""); setEditing(""); };
+  const [aiConsent, setAiConsent] = useState(false); const [aiBusy, setAiBusy] = useState(false); const [aiMsg, setAiMsg] = useState("");
+  useEffect(() => { try { setAiConsent(localStorage.getItem("carvio.cv-ai.consent.v1") === "1"); } catch {} }, []);
+  const runAi = async () => {
+    setAiMsg(""); setAiBusy(true);
+    try {
+      const secs = doc.sections.filter(s => scope === "doc" ? (s.key === "experience" || s.key === "summary") : s.id === scope);
+      const meta = new Map<string, { sectionId: string; text: string }>(); const lines: AiLine[] = [];
+      for (const s of secs) for (const raw of s.body.split("\n")) {
+        const t = raw.trim(); if (!t) continue; const text = isBullet(t) ? stripBullet(t) : t;
+        if (text.split(/\s+/).length < 5 || lines.length >= 12) continue;
+        const id = "ai" + lines.length; meta.set(id, { sectionId: s.id, text }); lines.push({ id, text });
+      }
+      if (!lines.length) { setAiMsg(ui("No lines to improve in this scope.", "אין שורות לשיפור בטווח הזה.")); return; }
+      const res = await fetch("/api/cv-ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, job: (jobKeywords || []).join(", "), lang, consent: true }) });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({} as { error?: string }));
+        setAiMsg(res.status === 401 ? ui("AI suggestions need a signed-in account. The rule-based actions above still work.", "הצעות AI דורשות חשבון מחובר. הפעולות מבוססות הכללים למעלה ממשיכות לעבוד.")
+          : e.error === "user-limit" ? ui("You used today's AI suggestions. Try again tomorrow, or use the rule-based actions.", "ניצלתם את הצעות ה-AI להיום. נסו מחר או השתמשו בפעולות מבוססות הכללים.")
+          : ui("AI suggestions are unavailable right now. The rule-based actions above still work.", "הצעות AI לא זמינות כרגע. הפעולות מבוססות הכללים למעלה ממשיכות לעבוד."));
+        return;
+      }
+      const data = await res.json() as { items: { id: string; after: string; ask?: string; note?: string }[]; rejected: number };
+      const out: Change[] = [];
+      for (const it of data.items) {
+        const m = meta.get(it.id); if (!m) continue;
+        const note = { en: "AI suggestion. " + (it.note || ""), he: "הצעת AI. " + (it.note || "") };
+        if (it.ask) out.push({ id: uid(), kind: "ask", sectionId: m.sectionId, before: m.text, after: m.text, ask: { en: it.ask, he: it.ask }, action: "improve" });
+        if (it.after.trim() && it.after.trim() !== m.text) out.push({ id: uid(), kind: "replace", sectionId: m.sectionId, before: m.text, after: it.after.trim(), note, action: "improve" });
+      }
+      setAction("improve"); setChanges(out); setMsg(""); setEditing("");
+      setAiMsg(out.length ? ui("Check each suggestion. Nothing changes until you approve it." + (data.rejected ? " " + (data.rejected === 1 ? "One suggestion was dropped because it did not pass the safety checks." : data.rejected + " suggestions were dropped because they did not pass the safety checks.") : ""), "בדקו כל הצעה. שום דבר לא משתנה עד שתאשרו." + (data.rejected ? " " + (data.rejected === 1 ? "הצעה אחת הוסרה כי לא עברה את בדיקות הבטיחות." : data.rejected + " הצעות הוסרו כי לא עברו את בדיקות הבטיחות.") : "")) : ui("No safe suggestions this time.", "אין הצעות בטוחות הפעם."));
+    } catch { setAiMsg(ui("AI suggestions are unavailable right now.", "הצעות AI לא זמינות כרגע.")); } finally { setAiBusy(false); }
+  };
   useEffect(() => { if (pendingAction) { run(pendingAction, scope); clearPending(); }  }, [pendingAction]);
   useEffect(() => { if (scopeSection) { setScope(scopeSection); clearScope(); }  }, [scopeSection]);
   const drop = (id: string) => setChanges(c => c.filter(x => x.id !== id));
@@ -164,6 +199,17 @@ export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPend
       <label className="cvs-label" htmlFor="cvs-scope">{ui("Apply to", "החל על")}</label>
       <select id="cvs-scope" className="cvs-select" value={scope} onChange={e => setScope(e.target.value)}><option value="doc">{ui("Whole CV", "כל המסמך")}</option>{doc.sections.map(s => <option key={s.id} value={s.id}>{s.heading || defaultHeading(s.key, lang)}</option>)}</select>
       <div className="cvs-actions" role="group" aria-label={ui("Quick actions", "פעולות מהירות")}>{rewriteActions.map(a => <button key={a.id} type="button" className="cvs-chip" aria-pressed={action === a.id} data-ai onClick={() => run(a.id, scope)}>{pick(a.label, lang)}</button>)}</div>
+      <section className="cvs-ai" aria-label={ui("AI suggestions", "הצעות AI")}>
+        <h5>{ui("AI suggestions (beta)", "הצעות AI (בטא)")}</h5>
+        {!aiConsent ? <>
+          <p className="cvs-hint">{ui("Optional. Sends the CV lines you selected (job titles, employer names, dates, achievements) and the job keywords to Groq, an outside AI provider, to suggest wording. Email, phone and links are removed; names, employers and dates inside the lines are not, so this text can still identify you. Our Groq account has Zero Data Retention turned on, so Groq should not store them. Carvio does not store them either. Nothing changes until you approve each suggestion.", "אופציונלי. שולח את שורות קורות החיים שבחרתם (תפקידים, שמות מעסיקים, תאריכים, הישגים) ואת מילות המפתח של המשרה אל Groq, ספק AI חיצוני, לצורך הצעת ניסוח. אימייל, טלפון וקישורים מוסרים; שמות, מעסיקים ותאריכים בתוך השורות לא, ולכן הטקסט עדיין עלול לזהות אתכם. בחשבון ה-Groq שלנו מופעלת מדיניות אפס שמירת נתונים, ולכן Groq אמורה לא לשמור אותם. גם Carvio לא שומרת אותם. שום דבר לא משתנה עד שתאשרו כל הצעה.")}</p>
+          <button type="button" className="cvs-btn" data-ai onClick={() => { try { localStorage.setItem("carvio.cv-ai.consent.v1", "1"); } catch {} setAiConsent(true); }}>{ui("I agree, enable AI suggestions", "אני מסכים/ה, הפעל הצעות AI")}</button>
+        </> : <>
+          <button type="button" className="cvs-btn" data-ai disabled={aiBusy} onClick={runAi}>{aiBusy ? ui("Working…", "מעבד…") : ui("Suggest wording with AI", "הצע ניסוח עם AI")}</button>
+          <button type="button" className="cvs-link" onClick={() => { try { localStorage.removeItem("carvio.cv-ai.consent.v1"); } catch {} setAiConsent(false); }}>{ui("Turn off", "כיבוי")}</button>
+        </>}
+        {aiMsg && <p className="cvs-hint" role="status">{aiMsg}</p>}
+      </section>
       {msg && <p className="cvs-error" role="alert">{msg}</p>}
       {action && !changes.length && <p className="cvs-hint">{ui("Nothing to change with this action. That is a good sign.", "אין מה לשנות בפעולה הזו. זה סימן טוב.")}</p>}
       {changes.map(c => <article key={c.id} className="cvs-change">
