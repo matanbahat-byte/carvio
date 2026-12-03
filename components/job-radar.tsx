@@ -15,6 +15,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   const he = language === "he";
   const t = (a: string, b: string) => he ? a : b;
   const latest = useRef({ profile, savedJob });
+  // eslint-disable-next-line react-hooks/refs -- intentional latest-value ref and one-time offer
   latest.current = { profile, savedJob };
   const touched = useRef(false);
   // Alert criteria come from the saved search first, then the latest saved job. Only with neither do we ask.
@@ -35,6 +36,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   const [message, setMessage] = useState("");
   const saved=useRef<{draft:Preferences;frequency:number}|null>(null);
   const userId = useRef<string | null>(null);
+  const [hasUser, setHasUser] = useState(false);
   const generation = useRef(0);
   const offered = useRef(false);
 
@@ -44,13 +46,13 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     async function load() {
       const version = ++generation.current;
       setReady(false); setRecent([]);setHistoryError(false);setRuntimeEnabled(false);setHasPreferences(false);setBusy(false);setDraft(baseDraft());touched.current=false;setFrequency(7);setAgreed(false);setActive(false); setEditing(false); setOffer(false); setMessage("");
-      userId.current = null;saved.current=null;
+      userId.current = null;setHasUser(false);saved.current=null;
       try {
         const result = client ? await client.auth.getUser() : null;
         const user = result?.data.user;
         if (!alive || version !== generation.current) return;
         if (user?.email_confirmed_at && !user.is_anonymous) {
-          userId.current = user.id;
+          userId.current = user.id;setHasUser(true);
           const { data, error } = await client!.from("job_radar_preferences").select("enabled,preferences,frequency_per_week").eq("user_id", user.id).maybeSingle();
           if (!alive || version !== generation.current) return;
           if (error) { setMessage(t("לא ניתן לטעון התראות כרגע. נסו שוב מאוחר יותר.", "Unable to load alerts right now. Please try again later.")); return; }
@@ -80,6 +82,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     if (!ready || !successfulSearch || offered.current) return;
     offered.current = true;
     try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, "1"); } catch { /* Session suppression still applies. */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional latest-value ref and one-time offer
     setDraft(preferences(profile)); setOffer(true);
   }, [ready, successfulSearch, profile]);
 
@@ -102,7 +105,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   const button = "min-h-11 rounded-xl border border-teal-700 px-4 py-2 font-bold disabled:opacity-50";
   return <section aria-label="Job Radar" dir={he ? "rtl" : "ltr"} className="mx-auto my-4 w-full max-w-5xl rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-base text-[#134e4a] sm:p-6">
     <h2 className="text-xl font-bold">{t("המשרות ש־CARVIO מחפש בשבילך", "Your CARVIO job alerts")}</h2>
-    <p role="status" className="my-3">{!ready?(message?t("מצב ההתראות אינו זמין כרגע. רעננו כדי לנסות שוב.","Alert status is unavailable. Refresh to try again."):t("טוען את מצב ההתראות…","Loading alert status…")):!userId.current?t("התחברו כדי לנהל את ההתראות האישיות שלכם.","Sign in to manage your personal alerts."):active?(runtimeEnabled?t("CARVIO מחפש עבורך משרות לפי ההעדפות ששמרת.","CARVIO is searching for jobs using your saved preferences."):t("ההעדפות שמורות. החיפוש והשליחה האוטומטיים עדיין לא הופעלו עבור החשבון שלך.","Your preferences are saved. Automatic search and sending are not enabled for your account yet.")):hasPreferences?t("ההתראות כבויות. ההעדפות נשמרו ואפשר להפעיל מחדש.","Alerts are off. Your preferences are retained so you can resume anytime."):t("עדיין לא הפעלת התראות משרות.","You have not enabled job alerts yet.")}</p>
+    <p role="status" className="my-3">{!ready?(message?t("מצב ההתראות אינו זמין כרגע. רעננו כדי לנסות שוב.","Alert status is unavailable. Refresh to try again."):t("טוען את מצב ההתראות…","Loading alert status…")):!hasUser?t("התחברו כדי לנהל את ההתראות האישיות שלכם.","Sign in to manage your personal alerts."):active?(runtimeEnabled?t("CARVIO מחפש עבורך משרות לפי ההעדפות ששמרת.","CARVIO is searching for jobs using your saved preferences."):t("ההעדפות שמורות. החיפוש והשליחה האוטומטיים עדיין לא הופעלו עבור החשבון שלך.","Your preferences are saved. Automatic search and sending are not enabled for your account yet.")):hasPreferences?t("ההתראות כבויות. ההעדפות נשמרו ואפשר להפעיל מחדש.","Alerts are off. Your preferences are retained so you can resume anytime."):t("עדיין לא הפעלת התראות משרות.","You have not enabled job alerts yet.")}</p>
     {ready&&hasPreferences&&!editing&&<p className="mb-3 break-words"><bdi>{draft.role}</bdi> · <bdi>{draft.city||draft.country}</bdi> · {alertFrequencyLabel(frequency,he)}</p>}
     {offer && !editing ? <><h2 className="text-xl font-bold">{t("אנחנו נמשיך לחפש בשבילך!", "We’ll keep searching for you!")}</h2><p className="my-3">{t("רוצה ש־CARVIO ישלח לך למייל משרות חדשות שמתאימות לחיפוש שלך, כל יום או פעם בשבוע?", "Want CARVIO to email you new jobs matching your search, every day or once a week?")}</p><div className="flex flex-wrap gap-3"><button className={`${button} bg-teal-700 text-white`} onClick={() => setEditing(true)}>{t("כן, חפשו בשבילי!", "Yes, search for me!")}</button><button className={button} onClick={() => setOffer(false)}>{t("אולי בהמשך", "Maybe later")}</button></div></> : !editing && <button className={button} disabled={!ready} onClick={() => { if (!hasPreferences && !touched.current) setDraft(baseDraft()); setEditing(true); }}>{t("Job Radar · ניהול התראות משרות", "Job Radar · Manage job alerts")}</button>}
     {!editing&&active&&<button className={`${button} mt-3 sm:ms-3`} disabled={busy} onClick={()=>void save(false)}>{t("השהיה / הפסקת התראות","Pause / stop alerts")}</button>}
@@ -113,10 +116,10 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">{([["role", t("תפקיד", "Role")], ["country", t("מדינה", "Country")], ["city", t("עיר", "City")], ["workModel", t("מודל עבודה", "Work model")], ["seniority", t("דרגה", "Seniority")], ["employmentType", t("סוג משרה", "Employment type")]] as [keyof Preferences, string][]).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1">{label}<input className="min-h-11 w-full min-w-0 rounded-lg border border-teal-700 bg-white px-3 text-[#134e4a]" required={key === "role" || key === "country"} maxLength={120} value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })}/></label>)}</div>
       <label className="grid gap-1">{t("כמה פעמים בשבוע?", "How often?")}<select className="min-h-11 rounded-lg border border-teal-700 bg-white p-2 text-[#134e4a]" value={frequency} onChange={e => setFrequency(Number(e.target.value))}>{(frequency===2||frequency===3)&&<option value={frequency}>{alertFrequencyLabel(frequency,he)}</option>}<option value={7}>{alertFrequencyLabel(7,he)}</option><option value={1}>{alertFrequencyLabel(1,he)}</option></select></label>
       <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 h-5 w-5 shrink-0" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/><span>{t("אני מאשר/ת לקבל מ־CARVIO מיילים עם משרות למייל החשבון שלי, לפי החיפוש והתדירות שבחרתי. אפשר להפסיק בכל עת.", "I agree to receive job emails from CARVIO at my account email, based on my search and the frequency I chose. I can stop at any time.")}</span></label>
-      {!userId.current && <a className="underline" href={`/?workspace=1&findLang=${language}`}>{t("כניסה לסביבת העבודה להתחברות", "Open workspace to sign in")}</a>}
+      {!hasUser && <a className="underline" href={`/?workspace=1&findLang=${language}`}>{t("כניסה לסביבת העבודה להתחברות", "Open workspace to sign in")}</a>}
       <div className="flex flex-wrap gap-3"><button disabled={busy} className={`${button} bg-teal-700 text-white`} type="submit">{t("הפעלה ושמירה", "Enable and save")}</button>{active && <button disabled={busy} className={button} type="button" onClick={() => void save(false)}>{t("השהיה / הפסקת התראות", "Pause / stop alerts")}</button>}<button disabled={busy} className={button} type="button" onClick={() => { if(saved.current){setDraft(saved.current.draft);setFrequency(saved.current.frequency);}setEditing(false); setOffer(false); }}>{t("סגירה", "Close")}</button></div>
     </form>}
-    {ready&&userId.current&&<div className="mt-5 border-t border-teal-200 pt-4"><h3 className="text-lg font-bold">{t("המשרות האחרונות שנשלחו אליך","Recently sent to you")}</h3>
+    {ready&&hasUser&&<div className="mt-5 border-t border-teal-200 pt-4"><h3 className="text-lg font-bold">{t("המשרות האחרונות שנשלחו אליך","Recently sent to you")}</h3>
       {historyError?<p role="status">{t("לא ניתן לטעון את המשרות כרגע. רעננו כדי לנסות שוב.","Unable to load recent jobs. Refresh to try again.")}</p>:recent.length===0?<p className="mt-2">{t("עדיין לא נשלחו אליך משרות. כשיישלחו, הן יופיעו כאן.","No jobs have been sent to you yet. They will appear here after sending.")}</p>:<ul className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">{recent.map(job=><li className="min-w-0 rounded-xl border border-teal-200 bg-white p-4" key={job.id}><h4 className="break-words font-bold"><bdi>{job.title}</bdi></h4><p className="break-words"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p><p className="my-2 text-sm">{t("נשלחה ב־","Sent on ")}{new Intl.DateTimeFormat(he?'he-IL':'en-GB',{timeZone:'Asia/Jerusalem',dateStyle:'medium'}).format(new Date(job.sent_at))}</p>
        {radarJobAvailable(job)?<div className="flex flex-wrap gap-3"><a className="underline" href={`/radar/jobs/${job.id}?lang=${language}`}>{t("פרטי המשרה","Job details")}</a>{onSelectJob?<button className={`${button} w-full`} type="button" onClick={()=>onSelectJob(job)}>{t("שמירה או ניהול מועמדות","Save or manage application")}</button>:<a className="underline" href={`/?workspace=1&findLang=${language}`}>{t("לסביבת העבודה לשמירה ולניהול","Open workspace to save and manage")}</a>}</div>:<div><p>{t("המשרה כבר אינה זמינה לשמירה חדשה. מועמדות ששמרת נשארת במעקב.","This job is no longer available to save. Previously saved applications remain in your tracker.")}</p>{onSelectJob&&<button type="button" className={`${button} mt-3 w-full`} onClick={()=>onSelectJob(job)}>{t("ניהול מועמדות קיימת","Manage existing application")}</button>}</div>}</li>)}</ul>}
     </div>}
