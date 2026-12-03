@@ -4,7 +4,7 @@ import {guestCookie,guestRateKey} from "@/lib/guest-cookie";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function configuration(){
- if(process.env.VERCEL_ENV!=="preview")return null;
+ if(process.env.VERCEL_ENV!=="preview"&&process.env.VERCEL_ENV!=="production")return null;
  const url=process.env.CARVIO_GUEST_SUPABASE_URL,key=process.env.CARVIO_GUEST_SUPABASE_ANON_KEY,secret=process.env.CARVIO_GUEST_GATEWAY_KEY;
  if(!url||!key||!secret||secret.length<40)return null;
  try{const parsed=new URL(url);if(parsed.protocol!=="https:"||!parsed.hostname.endsWith(".supabase.co")||parsed.username||parsed.password)return null;}catch{return null;}
@@ -29,7 +29,7 @@ export async function POST(request:NextRequest){
  // Use only the platform-supplied address. Raw addresses never leave this handler.
  const ip=request.headers.get("x-vercel-forwarded-for")||"unknown";
  try{
-  const upstream=await fetch(config.url+"/rest/v1/rpc/carvio_collect_guest",{method:"POST",headers:{apikey:config.key,Authorization:"Bearer "+config.key,"Content-Type":"application/json"},body:JSON.stringify({p_key:config.secret,p_guest:visitor.id,p_action:"events",p_events:events,p_ip:guestRateKey(config.secret,ip),p_test:true,p_expected:null}),signal:AbortSignal.timeout(8000),cache:"no-store"});
+  const upstream=await fetch(config.url+"/rest/v1/rpc/carvio_collect_guest",{method:"POST",headers:{apikey:config.key,Authorization:"Bearer "+config.key,"Content-Type":"application/json"},body:JSON.stringify({p_key:config.secret,p_guest:visitor.id,p_action:"events",p_events:events,p_ip:guestRateKey(config.secret,ip),p_test:process.env.VERCEL_ENV!=="production",p_expected:null}),signal:AbortSignal.timeout(8000),cache:"no-store"});
   if(!upstream.ok)return reply(503);
   const result=await upstream.json();if(result.limited)return reply(429);
   if(result.rotate)return reply(409);
