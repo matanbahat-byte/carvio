@@ -24,7 +24,7 @@ async function hasAccess() {
     const client = await createServerSupabaseClient();
     const { data, error } = await client.auth.getUser();
     if (error || !data.user?.email_confirmed_at || data.user.is_anonymous) return false;
-    const access = await client.rpc("radar_admin_access").abortSignal(AbortSignal.timeout(5000));
+    const access = await client.rpc("carvio_country_admin_access").abortSignal(AbortSignal.timeout(5000));
     return !access.error && access.data === true;
   } catch {
     return false;

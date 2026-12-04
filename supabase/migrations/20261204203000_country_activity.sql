@@ -121,4 +121,23 @@ revoke all on function public.carvio_country_activity(text,date,boolean) from pu
 grant execute on function public.carvio_collect_guest_country(text,uuid,text,jsonb,text,boolean,uuid,text) to anon;
 grant execute on function public.carvio_collect_account_country(text,uuid,jsonb,text,boolean) to anon;
 grant execute on function public.carvio_country_activity(text,date,boolean) to anon;
+
+create table carvio_telemetry.country_report_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table carvio_telemetry.country_report_admins enable row level security;
+revoke all on carvio_telemetry.country_report_admins from public, anon, authenticated;
+
+create function public.carvio_country_admin_access() returns boolean
+language sql stable security definer set search_path = '' as $admin$
+  select exists (
+    select 1 from carvio_telemetry.country_report_admins a
+    join auth.users u on u.id = a.user_id
+    where a.user_id = auth.uid()
+      and u.email_confirmed_at is not null and not u.is_anonymous
+  );
+$admin$;
+revoke all on function public.carvio_country_admin_access() from public, anon;
+grant execute on function public.carvio_country_admin_access() to authenticated;
+
 commit;
