@@ -38,7 +38,6 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   const saved=useRef<{draft:Preferences;frequency:number}|null>(null);
   const userId = useRef<string | null>(null);
   const [hasUser, setHasUser] = useState(false);
-  const [freshSignup, setFreshSignup] = useState(false);
   const generation = useRef(0);
   const offered = useRef(false);
 
@@ -48,13 +47,13 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     async function load() {
       const version = ++generation.current;
       setReady(false); setRecent([]);setHistoryError(false);setRuntimeEnabled(false);setHasPreferences(false);setBusy(false);setDraft(baseDraft());touched.current=false;setFrequency(7);setAgreed(false);setActive(false); setEditing(false); setOffer(false); setMessage("");
-      userId.current = null;setHasUser(false);setFreshSignup(false);saved.current=null;
+      userId.current = null;setHasUser(false);saved.current=null;
       try {
         const result = client ? await client.auth.getUser() : null;
         const user = result?.data.user;
         if (!alive || version !== generation.current) return;
         if (user?.email_confirmed_at && !user.is_anonymous) {
-          userId.current = user.id;setHasUser(true);setFreshSignup(Date.now() - Date.parse(user.created_at) < 24 * 3600 * 1000);
+          userId.current = user.id;setHasUser(true);
           const { data, error } = await client!.from("job_radar_preferences").select("enabled,preferences,frequency_per_week").eq("user_id", user.id).maybeSingle();
           if (!alive || version !== generation.current) return;
           if (error) { setMessage(t("לא ניתן לטעון התראות כרגע. נסו שוב מאוחר יותר.", "Unable to load alerts right now. Please try again later.")); return; }
@@ -89,16 +88,16 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     emitProductEvent("job_alert_offer_shown", { method: "first_search" });
   }, [ready, successfulSearch, profile]);
 
-  // First step after signup: offer Job Radar once per new verified account. No pre-ticked consent; shown once per user and browser.
+  // Offer Job Radar once per verified account (new signups and existing users who have no saved alerts). No pre-ticked consent; shown once per user and browser.
   useEffect(() => {
-    if (!ready || !hasUser || !freshSignup || hasPreferences || offered.current || openSettings || !userId.current) return;
+    if (!ready || !hasUser || hasPreferences || offered.current || openSettings || !userId.current) return;
     const key = `carvio.job-radar.signup-offered.v1:${userId.current}`;
     offered.current = true;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* Session suppression still applies. */ }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional one-time post-signup offer
     setDraft(baseDraft()); setOffer(true);
     emitProductEvent("job_alert_offer_shown", { method: "post_signup" });
-  }, [ready, hasUser, freshSignup, hasPreferences, openSettings]);
+  }, [ready, hasUser, hasPreferences, openSettings]);
 
   async function save(enabled: boolean, opts: { frequency?: number; method?: "one_click" | "form" } = {}) {
     const client = createClient();
@@ -114,7 +113,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
       setHasPreferences(true);setActive(enabled); setEditing(false); setOffer(false); setAgreed(false);
       setMessage(enabled
         ? (opts.method === "one_click"
-          ? t("נשמר! CARVIO ישלח אליך משרות שמתאימות לחיפוש שלך ברגע שהשליחה תופעל. אפשר לבטל בכל רגע.", "Saved! CARVIO will email you jobs matching your search as soon as sending is switched on. You can cancel anytime.")
+          ? t("נשמר! CARVIO ישלח אליך משרות שמתאימות לחיפוש שלך. אפשר לבטל בכל רגע.", "Saved! CARVIO will email you jobs matching your search. You can cancel anytime.")
           : t("ההעדפות נשמרו. מצב המנגנון מוצג למעלה.", "Preferences saved. The current mechanism status is shown above."))
         : t("ההתראות הופסקו.", "Alerts stopped."));
     } catch { if (version === generation.current) setMessage(t("השמירה נכשלה. נסו שוב; לא הוצג אישור שמירה.", "Saving failed. Please try again; your change has not been confirmed.")); }
