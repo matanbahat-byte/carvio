@@ -134,7 +134,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
-    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו את החיפוש וקבלו את הצעד הבא" : "Save your search and get your next step"}</strong></div>}
+    {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
     {configured && <>
       <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
