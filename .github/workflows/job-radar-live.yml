@@ -1,0 +1,67 @@
+name: CARVIO Job Radar production sender
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run reads production and sends nothing; live needs CARVIO_RADAR_LIVE_ENABLED=true'
+        type: choice
+        options:
+          - dry-run
+          - live
+        default: dry-run
+  schedule:
+    # 09:00-09:14 Asia/Jerusalem send window. GitHub cron is UTC only:
+    # 06:xx UTC covers summer (IDT, UTC+3), 07:xx UTC covers winter (IST, UTC+2).
+    # The dispatch slot check skips the run that falls outside the window.
+    - cron: '2 6,7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: carvio-job-radar-live
+  cancel-in-progress: false
+jobs:
+  dry-run:
+    # Manual QA only. Reads the production database, never touches Gmail, OAuth or the catalog, sends nothing.
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Job Radar production dry run (no email)
+        run: node scripts/job-radar-live-prod.mjs --dry-run
+        env:
+          RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+          RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
+          RADAR_MAX_SENDS_PER_RUN: '25'
+          RADAR_THROTTLE_MS: '0'
+  live:
+    # Intentionally unset: merging this file does not activate sending.
+    # The repo owner sets the CARVIO_RADAR_LIVE_ENABLED variable to 'true' only after
+    # the OAuth consent, production secrets and board permissions are in place.
+    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && inputs.mode != 'dry-run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Send consented Job Radar emails
+        run: node scripts/job-radar-live-prod.mjs --live
+        env:
+          RADAR_LIVE_ENABLED: 'yes-send-real-email'
+          RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+          RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
+          RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
+          RADAR_GMAIL_CLIENT_SECRET: ${{ secrets.RADAR_GMAIL_CLIENT_SECRET }}
+          RADAR_GMAIL_REFRESH_TOKEN: ${{ secrets.RADAR_GMAIL_REFRESH_TOKEN }}
+          RADAR_POSTAL_ADDRESS: ${{ secrets.RADAR_POSTAL_ADDRESS }}
+          RADAR_MAX_SENDS_PER_RUN: '25'
+          RADAR_THROTTLE_MS: '3000'
