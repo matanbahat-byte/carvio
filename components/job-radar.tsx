@@ -38,6 +38,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   const saved=useRef<{draft:Preferences;frequency:number}|null>(null);
   const userId = useRef<string | null>(null);
   const [hasUser, setHasUser] = useState(false);
+  const [freshSignup, setFreshSignup] = useState(false);
   const generation = useRef(0);
   const offered = useRef(false);
 
@@ -47,13 +48,13 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     async function load() {
       const version = ++generation.current;
       setReady(false); setRecent([]);setHistoryError(false);setRuntimeEnabled(false);setHasPreferences(false);setBusy(false);setDraft(baseDraft());touched.current=false;setFrequency(7);setAgreed(false);setActive(false); setEditing(false); setOffer(false); setMessage("");
-      userId.current = null;setHasUser(false);saved.current=null;
+      userId.current = null;setHasUser(false);setFreshSignup(false);saved.current=null;
       try {
         const result = client ? await client.auth.getUser() : null;
         const user = result?.data.user;
         if (!alive || version !== generation.current) return;
         if (user?.email_confirmed_at && !user.is_anonymous) {
-          userId.current = user.id;setHasUser(true);
+          userId.current = user.id;setHasUser(true);setFreshSignup(Date.now() - Date.parse(user.created_at) < 24 * 3600 * 1000);
           const { data, error } = await client!.from("job_radar_preferences").select("enabled,preferences,frequency_per_week").eq("user_id", user.id).maybeSingle();
           if (!alive || version !== generation.current) return;
           if (error) { setMessage(t("לא ניתן לטעון התראות כרגע. נסו שוב מאוחר יותר.", "Unable to load alerts right now. Please try again later.")); return; }
@@ -87,6 +88,17 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     setDraft(preferences(profile)); setOffer(true);
     emitProductEvent("job_alert_offer_shown", { method: "first_search" });
   }, [ready, successfulSearch, profile]);
+
+  // First step after signup: offer Job Radar once per new verified account. No pre-ticked consent; shown once per user and browser.
+  useEffect(() => {
+    if (!ready || !hasUser || !freshSignup || hasPreferences || offered.current || openSettings || !userId.current) return;
+    const key = `carvio.job-radar.signup-offered.v1:${userId.current}`;
+    offered.current = true;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* Session suppression still applies. */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional one-time post-signup offer
+    setDraft(baseDraft()); setOffer(true);
+    emitProductEvent("job_alert_offer_shown", { method: "post_signup" });
+  }, [ready, hasUser, freshSignup, hasPreferences, openSettings]);
 
   async function save(enabled: boolean, opts: { frequency?: number; method?: "one_click" | "form" } = {}) {
     const client = createClient();
