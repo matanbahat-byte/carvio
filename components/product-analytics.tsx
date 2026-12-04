@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { createAnalyticsDelivery, safeAnalyticsStorage } from "@/lib/analytics-delivery";
+import { countryEvent } from "@/lib/country-activity";
 import { createAccountSession } from "@/lib/analytics-account-session";
 import { createActiveTimeClock } from "@/lib/analytics-active-time";
 import {
@@ -44,6 +45,18 @@ export function ProductAnalytics() {
       // Stable row IDs make retries idempotent even if the original acknowledgement was lost.
       send: (rows) => supabase.from("product_events").upsert(rows, { onConflict: "id", ignoreDuplicates: true }),
       acknowledged: (rows) => {
+        if (process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true" && navigator.doNotTrack !== "1") {
+          const ids = rows.filter(countryEvent).map(row => row.id);
+          if (ids.length) {
+            void fetch("/api/country-events", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ids, owner: rows[0].user_id }),
+              signal: AbortSignal.timeout(10_000),
+              keepalive: true,
+            }).catch(() => { /* Country delivery is optional. */ });
+          }
+        }
         if (!rows.some((event) => event.event_name === "acquisition_attributed")) return;
         acquisitionRecorded.add(rows[0].user_id);
         localStorage.set(`${ACQUISITION_RECORDED_KEY}:${rows[0].user_id}`, "1");
