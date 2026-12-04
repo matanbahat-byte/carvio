@@ -8,8 +8,14 @@ export type RadarSubscription = { enabled: boolean; consentVersion: string; pref
 export type ApprovedRadarBoard = { board: PublicBoard; permissionReference: string };
 export type RadarSnapshot = { board: PublicBoard; fetchedAt: string; payload: unknown };
 export type SentRadarJob = { id: string; url: string };
-// No employers have verified reuse permission in the current repository.
-export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [];
+// Owner-approved 2026-12-04 (Matan): five public Lever boards, employer-linked postings only. No other sources.
+export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
+  { board: { provider: 'lever', token: 'walkme', company: 'WalkMe' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/walkme; links point to the employer posting' },
+  { board: { provider: 'lever', token: 'lendbuzz', company: 'Lendbuzz' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/lendbuzz; links point to the employer posting' },
+  { board: { provider: 'lever', token: 'Zadara', company: 'Zadara' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/Zadara; links point to the employer posting' },
+  { board: { provider: 'lever', token: 'weloglobal', company: 'Welo Global' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/weloglobal; links point to the employer posting' },
+  { board: { provider: 'lever', token: 'airslate', company: 'airSlate' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/airslate; links point to the employer posting' },
+];
 
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
@@ -89,3 +95,4 @@ export function selectRadarJobs(input: {
   }
   return { jobs, blockers: [...new Set(blockers)] };
 }
+
