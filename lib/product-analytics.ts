@@ -51,6 +51,13 @@ export function activeDurationBucket(activeSeconds: number) {
   return "15m_plus";
 }
 
+// The brand's own inbox and its QA plus-addresses (carvio.team+qa…@gmail.com) are internal
+// test users; their activity must not count as user activity in the funnel.
+const INTERNAL_USER_EMAIL = /^carvio\.team(\+[^@\s]+)?@gmail\.com$/i;
+export function isInternalAnalyticsUser(email: string | null | undefined): boolean {
+  return typeof email === "string" && INTERNAL_USER_EMAIL.test(email.trim());
+}
+
 export function localDateKey(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");

@@ -1,5 +1,11 @@
 // Job alert signup choices. Daily/weekly are stored in the existing frequency_per_week column (7 or 1).
 export const ALERT_CONSENT_VERSION = 'job-radar-v2';
+// One-click join from the post-search offer uses the 2-3 per week cadence. The save RPC pairs
+// 2/3 per week with the v1 consent statement and daily/weekly with v2 (migration 20261201100000).
+export const ONE_CLICK_ALERT_FREQUENCY = 3;
+export function consentVersionForFrequency(frequency: number): string {
+  return frequency === 2 || frequency === 3 ? 'job-radar-v1' : ALERT_CONSENT_VERSION;
+}
 export const ALERT_PENDING_KEY = 'carvio.job-alerts.pending.v1';
 export const ALERT_FREQUENCIES = [7, 1] as const;
 export type AlertFrequency = 7 | 1;

@@ -9,6 +9,7 @@ import {
   PRODUCT_EVENT_CHANNEL,
   acquisitionChannel,
   activeDurationBucket,
+  isInternalAnalyticsUser,
   localDateKey,
 } from "@/lib/product-analytics";
 
@@ -106,8 +107,10 @@ export function ProductAnalytics() {
     };
 
     let authRevision = 0;
-    const applySession = (userId: string | null) => {
+    const applySession = (userId: string | null, email?: string | null) => {
       if (disposed) return;
+      // Internal dev/QA accounts never record product events.
+      if (userId && isInternalAnalyticsUser(email)) { applySession(null, null); return; }
       const changed = delivery.setOwner(userId);
       accountSession.setOwner(userId);
       if (!userId) { acquisitionQueued = false; return; }
@@ -127,12 +130,12 @@ export function ProductAnalytics() {
     };
     const initialRevision = authRevision;
     void supabase.auth.getSession().then(({ data }) => {
-      if (authRevision === initialRevision) applySession(data.session?.user.id || null);
+      if (authRevision === initialRevision) applySession(data.session?.user.id || null, data.session?.user.email);
     }).catch(() => { /* Missing analytics auth must never affect the product. */ });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       authRevision++;
-      applySession(session?.user.id || null);
+      applySession(session?.user.id || null, session?.user.email);
     });
 
     return () => {
