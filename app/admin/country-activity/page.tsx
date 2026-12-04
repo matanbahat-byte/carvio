@@ -51,41 +51,63 @@ export default async function CountryActivityPage({ searchParams }: { searchPara
   const report = allowed ? await loadReport(day) : null;
   const names = new Intl.DisplayNames([lang], { type: "region" });
   const numbers = new Intl.NumberFormat(lang);
+  const countryName = (country: string | null) => country ? names.of(country) : label("לא ידועה", "Unknown");
 
   return (
-    <main dir={lang === "he" ? "rtl" : "ltr"} className="mx-auto max-w-7xl space-y-5 p-6">
+    <main dir={lang === "he" ? "rtl" : "ltr"} className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold">{label("כניסות ופעילות לפי מדינה", "Visits and activity by country")}</h1>
       {!allowed ? (
         <p>{label("הדוח זמין למנהלי מערכת מורשים בלבד.", "This report is restricted to authorized administrators.")}</p>
       ) : (
         <>
-          <form className="flex flex-wrap items-end gap-3">
+          <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-4">
             <input type="hidden" name="lang" value={lang} />
-            <label className="grid gap-1">
+            <label className="grid min-w-0 gap-1 text-sm font-medium">
               {label("תאריך לפי שעון ישראל", "Date in Israel time")}
-              <input className="rounded border p-2" type="date" name="day" defaultValue={day} max={reportDay()} required />
+              <input className="w-full rounded-md border border-slate-300 p-2 text-base" type="date" name="day" defaultValue={day} max={reportDay()} required />
             </label>
-            <button type="submit" className="rounded border px-4 py-2">{label("הצג דוח", "Show report")}</button>
+            <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white">{label("הצג דוח", "Show report")}</button>
           </form>
           {report === null ? <p>{label("נתוני המדינות אינם זמינים כרגע.", "Country data is currently unavailable.")}</p>
             : !report.length ? <p>{label("לא נקלטו אירועים לדוח בתאריך הזה.", "No reportable events were recorded on this date.")}</p>
             : (
-              <div className="overflow-x-auto rounded border">
-                <table className="w-full text-start text-sm">
-                  <thead><tr>
-                    <th scope="col" className="p-3 text-start">{label("מדינה", "Country")}</th>
-                    {columns.map(([key, he, en]) => <th key={key} scope="col" className="p-3 text-end">{label(he, en)}</th>)}
-                  </tr></thead>
-                  <tbody>
-                    {report.map(row => (
-                      <tr key={row.country ?? "unknown"} className="border-t">
-                        <th scope="row" className="whitespace-nowrap p-3 text-start">{row.country ? names.of(row.country) : label("לא ידועה", "Unknown")}</th>
-                        {columns.map(([key]) => <td key={key} className="p-3 text-end tabular-nums">{numbers.format(row[key])}</td>)}
+              <>
+                <div className="grid gap-4 md:grid-cols-2 xl:hidden">
+                  {report.map(row => (
+                    <article key={row.country ?? "unknown"} className="rounded-xl border border-slate-200 bg-white text-slate-900">
+                      <h2 className="break-words rounded-t-xl border-b border-slate-200 bg-slate-50 px-4 py-3 text-lg font-semibold">
+                        {countryName(row.country)}
+                      </h2>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4">
+                        {columns.map(([key, he, en]) => (
+                          <div key={key} className="min-w-0 border-b border-slate-200 pb-2">
+                            <dt className="text-sm leading-snug text-slate-700">{label(he, en)}</dt>
+                            <dd className="mt-1 break-words text-lg font-semibold tabular-nums">{numbers.format(row[key])}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white text-slate-900 xl:block">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-100">
+                      <tr>
+                        <th scope="col" className="p-3 text-start">{label("מדינה", "Country")}</th>
+                        {columns.map(([key, he, en]) => <th key={key} scope="col" className="p-3 text-end">{label(he, en)}</th>)}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {report.map(row => (
+                        <tr key={row.country ?? "unknown"} className="border-t border-slate-200 even:bg-slate-50">
+                          <th scope="row" className="p-3 text-start">{countryName(row.country)}</th>
+                          {columns.map(([key]) => <td key={key} className="p-3 text-end font-medium tabular-nums">{numbers.format(row[key])}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           <p className="text-sm">{label(
             "ספירת המבקרים והפעילים היא ייחודית לכל מדינה ויום. מי שהשתמש כאורח וגם התחבר עשוי להופיע בשתי העמודות.",
