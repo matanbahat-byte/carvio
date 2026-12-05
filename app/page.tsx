@@ -1,6 +1,8 @@
 "use client";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
+import { homeNextSteps } from "@/lib/home-next-steps";
+import { SampleApplicationsBoard, SampleBoardMini } from "@/components/sample-applications-board";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
@@ -1887,6 +1889,8 @@ function WorkspaceHome() {
       : "";
     return { title, support, urgency, target: "applications" };
   }, [actionApplication, language]);
+
+  const homeSteps = useMemo(() => (hydrated && !demoMode ? homeNextSteps(applications, language) : []), [applications, language, hydrated, demoMode]);
 
   function enterWorkspace() {
     window.history.pushState({ carvioView: "workspace" }, "", demoMode ? "/?workspace=1&demo=1" : "/?workspace=1");
@@ -4101,6 +4105,44 @@ function WorkspaceHome() {
     );
   }
 
+  function renderNextStepArea(where: "landing" | "workspace") {
+    if (demoMode || !hydrated) return null;
+    const he = language === "he";
+    const open = (applicationId: string) => {
+      emitProductEvent("next_step_opened", { screen: where });
+      if (where === "landing") enterWorkspace();
+      setShowSmartCapture(false); // A finished capture can be restored from storage; it must not cover the application the user chose.
+      switchView("applications");
+      setWorkspaceApplicationId(applicationId);
+    };
+    if (!applications.length) {
+      if (where === "landing") return null;
+      return <section className="next-step-area" data-next-step-area="empty" aria-labelledby="next-step-title-empty"><h2 id="next-step-title-empty">{he ? "הצעד הבא שלי" : "My next step"}</h2><p>{he ? "עוד אין מועמדויות במעקב. הוסיפו אחת וכאן יופיע הצעד הבא." : "No applications in your tracker yet. Add one and your next step shows up here."}</p><button type="button" className="next-step-add" onClick={() => { emitProductEvent("next_step_add_clicked", { screen: where }); openQuickAdd(); }}><Plus className="h-4 w-4" />{he ? "הוספה למעקב" : "Add to tracking"}</button></section>;
+    }
+    if (!homeSteps.length) return null;
+    const noScheduled = homeSteps.every((step) => step.kind === "set-step");
+    return (
+      <section className="next-step-area" data-next-step-area={noScheduled ? "unscheduled" : "steps"} aria-labelledby={`next-step-title-${where}`}>
+        <h2 id={`next-step-title-${where}`}>{he ? "הצעד הבא שלי" : "My next step"}</h2>
+        {noScheduled && <p>{he ? "אין עדיין צעדים מתוזמנים. בחרו מועמדות וקבעו את הצעד הבא." : "No scheduled steps yet. Pick an application and set the next step."}</p>}
+        <ul>
+          {homeSteps.map((step) => {
+            const application = applications.find((item) => item.id === step.applicationId);
+            return (
+              <li key={step.id} data-next-step-kind={step.kind}>
+                <button type="button" className="next-step-item" onClick={() => open(step.applicationId)}>
+                  <span><strong>{step.label}</strong><small>{step.detail}{step.when && step.kind === "due" ? ` · ${step.when}` : ""}</small></span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {step.interview && application && <button type="button" className="next-step-prep" onClick={() => { emitProductEvent("next_step_interview_prep", { screen: where }); if (where === "landing") enterWorkspace(); setShowSmartCapture(false); openInterviewPreparation(application); }}>{he ? "הכנה לראיון" : "Prepare for interview"}</button>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
+
   function renderMobileNavigation(isLanding: boolean) {
     const openMobileView = (view: AppView) => {
       if (isLanding) enterWorkspace();
@@ -4139,10 +4181,12 @@ function WorkspaceHome() {
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
             <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
             <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
+            {renderNextStepArea("landing")}
             <div className={`welcome-primary-actions welcome-intent-${landingIntent}`} data-landing-intent={landingIntent}>
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
-              <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "add_application" }); enterWorkspace(); openQuickAdd(); }}><Plus className="h-5 w-5" />{language === "he" ? "מעקב הגשות" : "Track applications"}</button>
+              <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "מעקב הגשות" : "Track applications"}</button>
             </div>
+            {applications.length === 0 && <SampleBoardMini language={language} />}
             {applications.length > 0 && <button type="button" className="welcome-my-applications" data-landing-action="my-applications" onClick={() => { enterWorkspace(); switchView("applications"); }}><BriefcaseBusiness className="h-5 w-5" /><span>{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</span><strong>{applications.filter(item => isActiveApplicationStatus(item.status)).length || applications.length}</strong></button>}
             <details className="welcome-signin-details"><summary>{language === "he" ? "כניסה / הרשמה" : "Sign in / Sign up"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
@@ -4153,6 +4197,7 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
+        <SampleApplicationsBoard language={language} applicationsCount={applications.length} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; })} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} onOpenMine={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_mine" }); enterWorkspace(); switchView("applications"); }} />
         <JobAlertsLanding language={language} />
         <section className="welcome-benefits">
           {[
@@ -4285,6 +4330,7 @@ function WorkspaceHome() {
               </div>
             </div>
           </div>
+          {renderNextStepArea("workspace")}
           {returningVisit && (applications.length > 0 || contacts.length > 0) && <section className="returning-user-card" aria-label={language === "he" ? "המשך מהביקור הקודם" : "Continue from your last visit"}><div><span>{language === "he" ? "טוב שחזרתם" : "Welcome back"}</span><strong>{language === "he" ? "יש לכם צעד ברור להמשך." : "A clear next step is ready."}</strong><small>{todayActionPresentation.headline}</small></div><button onClick={() => { emitProductEvent("return_card_continued", { screen: "home" }); setReturningVisit(false); executeTodayPrimaryAction(); }} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowUpRight className="h-4 w-4" /></button><button aria-label={language === "he" ? "סגירת הודעת החזרה" : "Dismiss welcome back message"} onClick={() => { emitProductEvent("return_card_dismissed", { screen: "home" }); setReturningVisit(false); }} type="button"><X className="h-4 w-4" /></button></section>}
           {weeklySavedOpportunities > 0 && <section className="search-return-capture" aria-label={language === "he" ? "התקדמות בשבעת הימים האחרונים" : "Progress in the last seven days"}><strong>{language === "he" ? "התקדמתם השבוע" : "Your progress this week"}</strong><p>{language === "he" ? `נשמרו ${weeklySavedOpportunities} הזדמנויות בשבעת הימים האחרונים. זה צעד ממשי בתהליך.` : `${weeklySavedOpportunities} opportunities recorded in the last seven days. That's real progress.`}</p><small>{language === "he" ? "מבוסס על תאריכי המשרות השמורות בלבד, לא על הגשות שבוצעו." : "Based on saved job dates only, not submitted applications."}</small><button type="button" className="secondary-button" onClick={() => switchView("search")}>{language === "he" ? "למצוא את ההזדמנות הבאה" : "Find your next opportunity"}<ArrowUpRight className="h-4 w-4" /></button></section>}
           {(applications.length > 0 || contacts.length > 0) && <section className="dashboard-v2-today" aria-labelledby="dashboard-v2-today-title">
