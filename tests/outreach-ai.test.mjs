@@ -24,3 +24,7 @@ test('output language follows the draft, so a German draft stays German',()=>{
  assert.equal(ok.ok,true);
  assert.equal(validateOutreach(de,{subject:'x y',body:'שלום אנה, אשמח לשמוע על התפקיד אצלכם ולהציג את הניסיון שלי בתחום.'},'en').reason,'language');
 });
+test('a formal greeting with only the family name is accepted',()=>{
+ const de=cleanOutreachInput({recipientName:'Anna Weber',company:'Nordlicht GmbH',role:'Projektleiter',senderName:'Matan',value:'',context:'',draftBody:'Guten Tag Anna Weber, ich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH und freue mich über ein Gespräch.'});
+ assert.equal(validateOutreach(de,{subject:'Projektleiter',body:'Sehr geehrte Frau Weber,\n\nich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH und freue mich über ein kurzes Gespräch.\n\nMit freundlichen Grüßen\nMatan'},'en').ok,true);
+});
