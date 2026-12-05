@@ -4140,7 +4140,6 @@ function WorkspaceHome() {
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
               <span className="welcome-card-entry">
                 <a href="/card" className="welcome-card-circle" data-landing-action="career-card"><strong>{language === "he" ? "כרטיס הקריירה" : "Career card"}</strong></a>
-                <a href="/card" className="welcome-search-primary welcome-action-add" data-landing-action="career-card" style={{ borderColor: "#ff4fa3" }}><Sparkles className="h-5 w-5" />{language === "he" ? "כרטיס הקריירה שלי" : "My career card"}</a>
               </span>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "add_application" }); enterWorkspace(); openQuickAdd(); }}><Plus className="h-5 w-5" />{language === "he" ? "מעקב הגשות" : "Track applications"}</button>
             </div>
