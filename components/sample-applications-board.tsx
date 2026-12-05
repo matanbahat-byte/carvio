@@ -99,3 +99,21 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
     </section>
   );
 }
+
+// Small preview of the same fictional rows, shown under the Track applications button.
+export function SampleBoardMini({ language }: { language: "he" | "en" }) {
+  const he = language === "he";
+  return (
+    <div className="sample-mini" data-sample-mini dir={he ? "rtl" : "ltr"} role="group" aria-label={he ? "תצוגה מקדימה: לוח מועמדויות לדוגמה" : "Preview: sample applications board"}>
+      <span className="sample-mini-tag">{he ? "לוח לדוגמה" : "Sample board"}</span>
+      <ul>
+        {ROWS.slice(0, 3).map((row) => (
+          <li key={row.id} data-tone={row.status}>
+            <span className="sample-mini-main"><strong dir="auto"><bdi>{row.role[language]}</bdi></strong><span dir="auto"><bdi>{row.company[language]}</bdi></span></span>
+            <span className={`sample-status sample-status-${row.status}`}>{STATUS[row.status][language]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
