@@ -73,6 +73,8 @@ export function validateOutreach(input: OutreachAiInput, out: OutreachAiResult |
   if (draftIsHebrew(input.draftBody) ? !hasHebrew : hasHebrew) return { ok: false, reason: "language" };
   const allowed = numbersIn([input.draftSubject, input.draftBody, input.value, input.context, input.role, input.company].join(" "));
   for (const n of numbersIn(`${subject} ${body}`)) if (!allowed.has(n)) return { ok: false, reason: "new-number" };
-  if (input.recipientName && !body.includes(input.recipientName.split(/\s+/)[0])) return { ok: false, reason: "recipient" };
+  // Formal greetings (Sehr geehrte Frau Weber) use the family name only, so any name part of the recipient is enough.
+  const nameParts = input.recipientName.split(/\s+/).filter((p) => p.length > 1);
+  if (nameParts.length && !nameParts.some((p) => body.includes(p))) return { ok: false, reason: "recipient" };
   return { ok: true, result: { subject, body } };
 }
