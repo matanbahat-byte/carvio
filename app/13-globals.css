@@ -11552,3 +11552,8 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .offer-quick-result ul { list-style: disc; } .offer-quick-result ol { list-style: decimal; }
 .offer-quick-compare { font-weight: 800; color: #087e73; }
 .offer-quick-note { font-size: .82rem; color: #2f5f59; }
+
+.social-preview .social-preview-kicker { color: #087e73; }
+.social-preview .social-preview-text { min-height: 20rem; height: 20rem; }
+.social-preview .social-preview-note { border: 1px solid #99d9cf; background: #e8f8f4; color: #2f5f59; }
+.social-preview .social-preview-note strong { color: #066b62; }
