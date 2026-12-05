@@ -40,7 +40,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="min-h-12 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white shadow-lg transition hover:bg-teal-800">{t("להמשיך להפעלת ההתראות", "Continue to turn on alerts")}</button>
-          <small className="text-[#526b63]">{t("שליחת המיילים מתחילה בקרוב. נדרש חשבון עם מייל מאומת, ושום מייל לא נשלח בלי האישור שלכם.", "Emails start soon. Needs an account with a verified email, and nothing is sent without your confirmation.")}</small>
+          <small className="text-[#526b63]">{t("נדרש חשבון עם מייל מאומת. שליחת המיילים עדיין בפיילוט מוגבל: ההעדפות נשמרות, אבל מייל יישלח רק אחרי האישור שלכם וכשהשליחה תופעל עבור החשבון שלכם.", "Needs an account with a verified email. Email sending is still a limited pilot: your choice is saved, but an email goes out only after you confirm and once sending is turned on for your account.")}</small>
         </div>
       </form>
     </section>
