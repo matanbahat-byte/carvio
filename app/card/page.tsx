@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 export default async function CardPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const p = await searchParams;
-  return <CareerCard language={p.lang === "en" ? "en" : "he"} />;
+  return <CareerCard language={p.lang === "he" ? "he" : "en"} />;
 }
