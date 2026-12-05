@@ -32,7 +32,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
   const he = language === "he";
   const t = (a: string, b: string) => (he ? a : b);
   const scroller = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(true);
+  const [more, setMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     const el = scroller.current;
@@ -55,9 +55,9 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
           {!real && <span className="sample-board-tag">{t("לוח לדוגמה", "Sample board")}</span>}
         </header>
         <div className="sample-board-scroll-wrap">
-          <div className="sample-board-scroll" ref={scroller} tabIndex={0} role="region" aria-label={real ? t("המועמדויות שלי, אפשר לגלול", "My applications, scrollable") : t("לוח מועמדויות לדוגמה, אפשר לגלול", "Sample applications board, scrollable")} data-sample-board-scroll>
+          <div className="sample-board-scroll" ref={scroller} role="region" aria-label={real ? t("המועמדויות שלי", "My applications") : t("לוח מועמדויות לדוגמה", "Sample applications board")} data-sample-board-scroll>
             {real ? <ul>
-              {mine.map((row) => (
+              {mine.slice(0, 3).map((row) => (
                 <li key={row.id} data-real-row={row.id} data-tone={row.tone}>
                   <button type="button" onClick={() => onOpenRow?.(row.id)}>
                     <span className="sample-row-main">
@@ -70,7 +70,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
                 </li>
               ))}
             </ul> : <ul>
-              {ROWS.map((row) => {
+              {ROWS.slice(0, 3).map((row) => {
                 const expanded = open === row.id;
                 return (
                   <li key={row.id} data-sample-row={row.id} data-tone={row.status}>
