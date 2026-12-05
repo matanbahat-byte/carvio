@@ -118,10 +118,10 @@ try{
    assert.equal(await section.locator('[data-sample-fade]').count()+await section.locator('[data-sample-hint]').count(),0,'no scroll hint needed');
    await page.screenshot({path:`${out}/sample-board-start-${lang}.png`});
    // English role titles stay left-to-right inside the Hebrew page.
-   assert.equal(await section.locator('[data-sample-row="spm"] strong').evaluate(el=>getComputedStyle(el.querySelector('bdi')).unicodeBidi!==undefined&&el.getAttribute('dir')),'auto');
-   await section.locator('[data-sample-row="spm"] button').click();
+   assert.equal(await section.locator('[data-sample-row="people"] strong').evaluate(el=>getComputedStyle(el.querySelector('bdi')).unicodeBidi!==undefined&&el.getAttribute('dir')),'auto');
+   await section.locator('[data-sample-row="people"] button').click();
    assert.ok((await section.locator('.sample-row-help').innerText()).length>10);
-   await section.locator('[data-sample-row="spm"] button').click();
+   await section.locator('[data-sample-row="people"] button').click();
    await page.screenshot({path:`${out}/sample-board-end-${lang}.png`});
    // Page scroll still works after the board reaches its end (no scroll trap).
    const y0=await page.evaluate(()=>scrollY);await page.mouse.move(200,300);await page.mouse.wheel(0,400);await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>scrollY)!==y0||await page.evaluate(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-2));
