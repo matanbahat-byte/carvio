@@ -92,11 +92,15 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
       <span className="shell-he" lang="he">חיפוש עבודה הוא עבודה בפני עצמה. <em>בואו נעשה את זה פשוט יותר.</em></span>
     </h1>
     <p className="access-shell-sub">
-      <span className="shell-en" lang="en">Search jobs, tailor your CV and prepare for interviews, free.</span>
-      <span className="shell-he" lang="he">חפשו משרות, התאימו קורות חיים והתכוננו לראיונות, בחינם.</span>
+      <span className="shell-en" lang="en">Find jobs, track your applications and know the next step.</span>
+      <span className="shell-he" lang="he">מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא.</span>
     </p>
-    <div className="access-shell-bar" aria-hidden="true" />
-    <div className="access-shell-bar access-shell-bar-short" aria-hidden="true" />
+    {/* Plain links so both actions work even before the page finishes loading in a slow in-app browser. */}
+    <div className="access-shell-actions">
+      <a className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></a>
+      <a className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></a>
+      <a className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Add application</span><span className="shell-he" lang="he">הוספת מועמדות</span></a>
+    </div>
   </main>;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
