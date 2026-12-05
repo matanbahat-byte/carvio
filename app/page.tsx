@@ -508,7 +508,11 @@ const emptyContact: ContactDraft = {
 // Synthetic sample CV and profile, used only in the labelled demo workspace. Not a real person.
 // One identity per tool, shared by the Overview cards and the Tools list so the same tool never appears under two names.
 const HOME_TOOL_IDS = ["studio", "interview", "cv"] as const;
-const PICKER_TOOL_IDS = ["studio", "interview", "cv", "offer", "social"] as const;
+// The offer review tool is switched off for now (kept in code so it can return).
+const OFFER_REVIEW_ENABLED = false;
+// The post writer is switched off for now too (kept in code so it can return).
+const SOCIAL_POST_ENABLED = false;
+const PICKER_TOOL_IDS = (["studio", "interview", "cv", ...(OFFER_REVIEW_ENABLED ? ["offer"] : []), ...(SOCIAL_POST_ENABLED ? ["social"] : [])]) as readonly CareerTool[];
 function careerToolMeta(language: string) {
   const he = language === "he";
   return {
@@ -4731,7 +4735,7 @@ function WorkspaceHome() {
           )}
         </section>
 
-        <section className={`calm-view social-studio-panel ${activeView !== "tools" || !expandedTools.social ? "calm-view-hidden" : ""}`} id="social-studio">
+        <section hidden={!SOCIAL_POST_ENABLED} className={`calm-view social-studio-panel ${!SOCIAL_POST_ENABLED || activeView !== "tools" || !expandedTools.social ? "calm-view-hidden" : ""}`} id="social-studio">
           <div className="section-heading tool-card-heading relative">
             <div className="tool-card-copy">
               <p className="eyebrow flex items-center gap-2 text-orange-300"><Send className="h-4 w-4" /> {language === "he" ? "סטודיו פוסטים חכם" : "Smart Post Studio"}</p>
@@ -4830,7 +4834,7 @@ function WorkspaceHome() {
           {expandedTools.interview && <div className="interview-prep-workspace"><div><h3>{language === "he" ? "מסמך ההכנה שלכם" : "Your preparation brief"}</h3><p>{language === "he" ? "ערכו את הסיפורים והשאלות עד שהם מדויקים, קצרים ואמיתיים." : "Edit the stories and questions until they are specific, concise, and true."}</p></div><InterviewRolePicker roles={applications.map((item) => ({ id: item.id, role: item.role, company: item.company, closed: isClosedApplicationStatus(item.status) }))} language={language} onOpen={(id) => { const application = applications.find((item) => item.id === id); if (application) openInterviewPreparation(application); }} onCreate={createPracticeRole} />{interviewPrepDraft ? <><textarea aria-label={language === "he" ? "מסמך הכנה לראיון" : "Interview preparation brief"} className="form-control" onChange={(event) => setInterviewPrepDraft(event.target.value)} value={interviewPrepDraft} /><div className="workspace-context-actions"><button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(interviewPrepDraft); setNotice(language === "he" ? "מסמך ההכנה הועתק." : "Preparation brief copied."); }} type="button"><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div></> : <div className="interview-prep-empty"><Target className="h-7 w-7" /><strong>{language === "he" ? "בחרו משרה כדי להתחיל" : "Choose a role to start"}</strong><p>{language === "he" ? "ההכנה נבנית אוטומטית ממה ששמרתם: משרה, דרישות וקורות חיים." : "Your brief is built automatically from what you saved: role, requirements and CV."}</p></div>}</div>}
         </section>
 
-        <section className={`calm-view panel interview-prep-panel offer-decision-panel ${activeView !== "tools" || !expandedTools.offer ? "calm-view-hidden" : ""}`} id="offer-decision">
+        <section hidden={!OFFER_REVIEW_ENABLED} className={`calm-view panel interview-prep-panel offer-decision-panel ${!OFFER_REVIEW_ENABLED || activeView !== "tools" || !expandedTools.offer ? "calm-view-hidden" : ""}`} id="offer-decision">
           <div className="section-heading tool-card-heading">
             <div className="tool-card-copy"><p className="eyebrow flex items-center gap-2 text-emerald-300"><Scale className="h-4 w-4" />{language === "he" ? "החלטה מבוססת־מידע" : "Grounded offer decision"}</p><h2 className="section-title">{language === "he" ? "הבינו את ההצעה לפני שאתם משיבים" : "Understand the offer before you respond"}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{language === "he" ? "Carvio מרכז את מה שכבר נשמר, מציף פרטים חסרים ומכין שאלות לשיחה—בלי להמציא תנאים." : "Carvio brings together what you saved, surfaces missing terms, and prepares questions for the conversation—without inventing details."}</p></div>
             <div className="offer-decision-visual" aria-hidden="true"><Scale className="h-8 w-8" /><span>{language === "he" ? "בהירות לפני החלטה" : "Clarity before commitment"}</span></div>
@@ -5303,7 +5307,7 @@ function WorkspaceHome() {
           <div className="application-workspace application-workspace-v2">
             <header><span aria-hidden="true" className={`application-company-logo ${workspaceApplication.logoUrl ? "application-company-logo-image" : ""}`} style={workspaceApplication.logoUrl ? { backgroundImage: `url("${workspaceApplication.logoUrl}")` } : undefined}>{workspaceApplication.logoUrl ? "" : workspaceApplication.company.slice(0, 1)}</span><div><span className={statusStyles[workspaceApplication.status]}>{statusLabel(workspaceApplication.status)}</span><h3>{workspaceApplication.role}</h3><p>{workspaceApplication.company}{workspaceApplication.location ? ` · ${workspaceApplication.location}` : ""}</p></div><i className={trafficLightMeta[workspaceApplication.trafficLight].dot} /></header>
             <section className="workspace-next-action"><div><span>⚡ {language === "he" ? "הפעולה המומלצת עכשיו" : "Recommended now"}</span><strong>{workspaceApplication.nextStep || (language === "he" ? "הגדירו את הצעד הבא" : "Define the next move")}</strong><small>{workspaceApplication.nextStepDue ? formatDate(language, workspaceApplication.nextStepDue) : (language === "he" ? "ללא תאריך יעד" : "No due date")}</small><p className="workspace-action-reason"><CircleHelp className="h-4 w-4" /><span><b>{language === "he" ? "למה עכשיו?" : "Why this?"}</b>{workspaceActionReason(workspaceApplication, language)}</span></p></div><div className="workspace-primary-action"><button className="workspace-action-primary" onClick={() => workspaceApplication.nextStep ? completeApplicationAction(workspaceApplication) : openEditApplication(workspaceApplication)} type="button">{workspaceApplication.nextStep ? <CheckCircle2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{workspaceApplication.nextStep ? (language === "he" ? "סימון כבוצע" : "Mark done") : (language === "he" ? "הגדרת פעולה" : "Set action")}</button></div></section>
-            {workspaceTool && <button className="primary-button workspace-context-tool" data-application-context-tool={workspaceTool} type="button" onClick={() => {
+            {workspaceTool && (OFFER_REVIEW_ENABLED || workspaceTool !== "offer") && <button className="primary-button workspace-context-tool" data-application-context-tool={workspaceTool} type="button" onClick={() => {
               if (workspaceTool === "interview") openInterviewPreparation(workspaceApplication, "workspace");
               else if (workspaceTool === "offer") openOfferDecision(workspaceApplication);
               else if (workspaceTool === "cv") openCvSupport(workspaceApplication, true);

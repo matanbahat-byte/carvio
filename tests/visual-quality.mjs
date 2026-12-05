@@ -83,7 +83,7 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
   if(index)await navigate(index);await capture(label);
   if(index===0){const why=page.locator('.recommendation-why-trigger');if(await why.isVisible().catch(()=>false)){await why.click();await capture('recommendation-explanation');await why.click();}const saved=page.getByRole('button',{name:/^Open in tracker$|^פתיחה במעקב$/}).first();if(await saved.isVisible().catch(()=>false)){await saved.click();await page.getByRole('dialog').last().waitFor();for(const detail of await page.getByRole('dialog').last().locator('details').all()){if(await detail.isVisible()&&!(await detail.evaluate(el=>el.open)))await detail.locator(':scope > summary').click();}await capture('saved-job-evidence');await closeDialog();}}
   if(index===1||index===3){const button=page.getByRole('button',{name:index===1?/^Add to tracking$|^הוספה למעקב$|^Add application$|^הוספת מועמדות$/:/^Add contact$|^הוספת איש קשר$/}).first();await button.click();await page.getByRole('dialog').last().waitFor();await capture(label+'-form');await closeDialog();}
-  if(index===4)for(let tool=0;tool<5;tool++){await page.locator('.tools-picker button').nth(tool).click();await capture('tool-'+tool);}
+  if(index===4)for(let tool=0;tool<3;tool++){await page.locator('.tools-picker button').nth(tool).click();await capture('tool-'+tool);}
  }
  // Settings, privacy and feedback dialogs use existing navigation only.
  if(viewport.width>=768)await page.getByRole('button',{name:/^Settings and backup$|^הגדרות וגיבוי$/}).first().click();
