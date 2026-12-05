@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createRadarSourceCollector } from '../lib/job-radar-sources.ts';
 const source={board:{provider:'lever',token:'fixture',company:'Fixture'},permissionReference:'fixture-only'};
 const response=(payload=[])=>Response.json(payload);
-test('default configuration makes no requests',async()=>{
- let calls=0; const result=await createRadarSourceCollector(async()=>{calls++;return response();})();
+test('an empty source list makes no requests',async()=>{
+ let calls=0; const result=await createRadarSourceCollector(async()=>{calls++;return response();},[])();
  assert.equal(calls,0); assert.deepEqual(result.blockers,['no_authorized_source']);
 });
 test('reuses cache and coalesces concurrent collections without exposing user preferences',async()=>{
