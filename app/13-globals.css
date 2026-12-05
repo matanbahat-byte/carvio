@@ -11538,3 +11538,17 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .welcome-alerts-link:hover, .welcome-alerts-link:focus-visible { background: #d9f3ed; }
 #job-alerts { scroll-margin-top: .75rem; }
 .welcome-primary-actions .welcome-alerts-link { margin: 0 auto; }
+
+.offer-quick { margin-top: 1rem; padding: 1rem; border: 1px solid #99d9cf; border-radius: 1rem; background: #f4fbf9; color: #0f3d38; }
+.offer-quick h3 { font-size: 1.05rem; font-weight: 800; margin: 0 0 .25rem; }
+.offer-quick > p { font-size: .9rem; line-height: 1.5; margin: 0 0 .8rem; color: #2f5f59; }
+.offer-quick-grid { display: grid; gap: .6rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .offer-quick-grid { grid-template-columns: 1fr 1fr; } }
+.offer-quick-field { display: grid; gap: .25rem; font-size: .85rem; font-weight: 700; }
+.offer-quick-field span { color: #0b5e55; }
+.offer-quick-result { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid #99d9cf; display: grid; gap: .8rem; }
+.offer-quick-result h4 { font-weight: 800; margin: 0 0 .3rem; }
+.offer-quick-result ul, .offer-quick-result ol { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .3rem; font-size: .92rem; }
+.offer-quick-result ul { list-style: disc; } .offer-quick-result ol { list-style: decimal; }
+.offer-quick-compare { font-weight: 800; color: #087e73; }
+.offer-quick-note { font-size: .82rem; color: #2f5f59; }
