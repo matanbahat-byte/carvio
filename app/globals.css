@@ -11532,10 +11532,3 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-mini-main strong { font-size: .88rem; font-weight: 800; color: #0b4f49; overflow-wrap: anywhere; }
 .sample-mini-main span { font-size: .78rem; color: #526b63; }
 .sample-mini .sample-status { padding: .12rem .5rem; font-size: .7rem; }
-
-/* Landing: career card circle badge in the top corner - black with neon pink ring, coming soon, not clickable */
-.welcome-card-badge-row { display: flex; justify-content: flex-end; padding: .5rem 1rem 0; }
-.welcome-card-circle { display: grid; place-items: center; width: 4.6rem; height: 4.6rem; padding: .55rem; border-radius: 50%; background: #0b0b0f; border: 3px solid #ff2d95; box-shadow: 0 0 0 4px rgba(255,45,149,.16), 0 8px 22px rgba(11,11,15,.28); text-align: center; }
-.welcome-card-circle strong { color: #ff4fa8; font-size: .78rem; line-height: 1.2; font-weight: 900; letter-spacing: .01em; text-shadow: 0 0 10px rgba(255,45,149,.55); text-wrap: balance; }
-.welcome-card-circle em { display: block; font-style: normal; font-size: .62rem; font-weight: 700; letter-spacing: .04em; color: #ffd3ea; margin-top: .15rem; text-shadow: none; }
-@media (min-width: 768px) { .welcome-card-badge-row { padding: .8rem 1.4rem 0; } .welcome-card-circle { width: 5.4rem; height: 5.4rem; } .welcome-card-circle strong { font-size: .88rem; } }

@@ -1,4 +1,5 @@
 "use client";
+import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { homeNextSteps } from "@/lib/home-next-steps";
