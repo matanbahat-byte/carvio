@@ -16,7 +16,7 @@ export function alertFrequencyLabel(frequency: number, he: boolean): string {
   if (frequency === 3) return he ? '3 פעמים בשבוע' : '3 times a week';
   return he ? 'לפי ההעדפות שנשמרו' : 'As saved';
 }
-export type PendingAlert = { role: string; country: string; city: string; frequency: AlertFrequency };
+export type PendingAlert = { role: string; country: string; city: string; frequency: 1 | 2 | 3 | 7 };
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 120) : '');
 // Pending choices only prefill the form after sign-in. They are never consent.
 export function parsePendingAlert(raw: string | null): PendingAlert | null {
@@ -24,7 +24,7 @@ export function parsePendingAlert(raw: string | null): PendingAlert | null {
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
     const role = clean(v.role), country = clean(v.country);
-    if (!role || !country || (v.frequency !== 7 && v.frequency !== 1)) return null;
-    return { role, country, city: clean(v.city), frequency: v.frequency };
+    if (!role || !country || (v.frequency !== 7 && v.frequency !== 1 && v.frequency !== 2 && v.frequency !== 3)) return null;
+    return { role, country, city: clean(v.city), frequency: v.frequency as PendingAlert['frequency'] };
   } catch { return null; }
 }
