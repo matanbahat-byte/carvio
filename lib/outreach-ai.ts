@@ -35,6 +35,7 @@ export function buildOutreachMessages(input: OutreachAiInput, mode: OutreachAiMo
     "Rules, all mandatory:",
     "1. Write in the first person as the sender. Output language: exactly the language the sender's draft body is written in (Hebrew, English, German, French, Spanish, or any other). Never translate it and never switch language. Greeting, body and sign-off all in that language, with natural native phrasing and the right formality for a first business contact (for example Sie in German).",
     "2. Use only facts that appear in the data. Never invent employers, titles, results, numbers, dates, skills, shared connections or compliments.",
+    "2b. Do not say the sender's role is current or previous, or add any claim about how or when something happened, unless the data says so.",
     "3. Keep the recipient's name, the company, the role and the sender's name exactly as given. No placeholders, no brackets.",
     "4. Match the intent (introduce, referral, follow up, conversation, thank you) and the recipient type. One clear ask, easy to say yes to. Be specific from the given facts, not generic.",
     he ? "5. Hebrew: the sender's gender is unknown, so use phrasing that works for any gender and avoid slash forms like מעוניין/ת. Use standard spelling (אליך, not אלייך). Keep any job title exactly as given, do not change its gender form." : "5. Plain words. No filler like 'I hope this finds you well'. No clichés.",
@@ -63,8 +64,9 @@ const numbersIn = (text: string) => new Set((text.match(/\d+(?:[.,]\d+)?/g) || [
 export function validateOutreach(input: OutreachAiInput, out: OutreachAiResult | null, _lang: "he" | "en"): { ok: true; result: OutreachAiResult } | { ok: false; reason: string } {
   if (!out) return { ok: false, reason: "unreadable" };
   const dash = (t: string) => t.replace(/\s*[—–]\s*/g, ", ").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
-  const subject = dash(out.subject).replace(/\s*\n\s*/g, " ").slice(0, 120);
-  const body = dash(out.body);
+  const tidy = (t: string) => t.replace(/\u2011/g, "-").replace(/(\d)[\u00A0\u202F ]%/g, "$1%").replace(/\u05D0\u05DC\u05D9\u05D9\u05DA/g, "\u05D0\u05DC\u05D9\u05DA");
+  const subject = tidy(dash(out.subject)).replace(/\s*\n\s*/g, " ").slice(0, 120);
+  const body = tidy(dash(out.body));
   if (body.length < 40 || body.length > 1500) return { ok: false, reason: "length" };
   if (!subject) return { ok: false, reason: "subject" };
   if (/\[[^\]]{1,40}\]|\{\{|\}\}/.test(body)) return { ok: false, reason: "placeholder" };
