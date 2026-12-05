@@ -11537,6 +11537,6 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-board-card[hidden] { display: none; }
 .sample-board-inline { max-width: 24rem; margin: .7rem auto 0; padding: 0; }
 .sample-board-inline .sample-board-scroll { max-height: none; overflow: visible; }
-.welcome-alerts-link { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; margin: .35rem auto 0; padding: .3rem .9rem; border: 0; border-radius: 999px; background: transparent; color: #0b5d55; font-size: .92rem; font-weight: 750; cursor: pointer; }
+.welcome-alerts-link { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; margin: .25rem auto 0; padding: .3rem .9rem; border: 0; border-radius: 999px; background: transparent; color: #0b5d55; font-size: .92rem; font-weight: 750; cursor: pointer; }
 .welcome-alerts-link:hover, .welcome-alerts-link:focus-visible { background: #e8f8f4; }
 #job-alerts { scroll-margin-top: .75rem; }
