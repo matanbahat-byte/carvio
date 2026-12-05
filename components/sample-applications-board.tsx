@@ -26,7 +26,9 @@ const STATUS: Record<Tone, { he: string; en: string }> = {
   closed: { he: "נסגרה", en: "Closed" },
 };
 
-export function SampleApplicationsBoard({ language, applicationsCount, onAddFirst, onOpenMine }: { language: "he" | "en"; applicationsCount: number; onAddFirst: () => void; onOpenMine: () => void }) {
+export type MineRow = { id: string; role: string; company: string; statusText: string; tone: Tone; next?: string };
+export function SampleApplicationsBoard({ language, applicationsCount, onAddFirst, onOpenMine, mine = [], onOpenRow }: { language: "he" | "en"; applicationsCount: number; onAddFirst: () => void; onOpenMine: () => void; mine?: MineRow[]; onOpenRow?: (id: string) => void }) {
+  const real = mine.length > 0;
   const he = language === "he";
   const t = (a: string, b: string) => (he ? a : b);
   const scroller = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     observer?.observe(el);
     return () => { el.removeEventListener("scroll", update); observer?.disconnect(); };
-  }, [open, language]);
+  }, [open, language, real]);
   const heading = t("ניהול מועמדויות", "Manage applications");
   return (
     <section className="sample-board-section" aria-labelledby="sample-board-title" dir={he ? "rtl" : "ltr"}>
@@ -49,12 +51,25 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
       <p className="sample-board-lead">{t("תראו מה שמרתם, לאן הגשתם ועל מה כדאי לעקוב.", "See what you saved, where you applied and what to follow up on.")}</p>
       <div className="sample-board-card">
         <header>
-          <h3>{t("כך נראה לוח מועמדויות", "What an applications board looks like")}</h3>
-          <span className="sample-board-tag">{t("לוח לדוגמה", "Sample board")}</span>
+          <h3>{real ? t("המועמדויות שלי", "My applications") : t("כך נראה לוח מועמדויות", "What an applications board looks like")}</h3>
+          {!real && <span className="sample-board-tag">{t("לוח לדוגמה", "Sample board")}</span>}
         </header>
         <div className="sample-board-scroll-wrap">
-          <div className="sample-board-scroll" ref={scroller} tabIndex={0} role="region" aria-label={t("לוח מועמדויות לדוגמה, אפשר לגלול", "Sample applications board, scrollable")} data-sample-board-scroll>
-            <ul>
+          <div className="sample-board-scroll" ref={scroller} tabIndex={0} role="region" aria-label={real ? t("המועמדויות שלי, אפשר לגלול", "My applications, scrollable") : t("לוח מועמדויות לדוגמה, אפשר לגלול", "Sample applications board, scrollable")} data-sample-board-scroll>
+            {real ? <ul>
+              {mine.map((row) => (
+                <li key={row.id} data-real-row={row.id} data-tone={row.tone}>
+                  <button type="button" onClick={() => onOpenRow?.(row.id)}>
+                    <span className="sample-row-main">
+                      <strong dir="auto"><bdi>{row.role}</bdi></strong>
+                      {row.company && <span dir="auto"><bdi>{row.company}</bdi></span>}
+                      {row.next && <small dir="auto">{row.next}</small>}
+                    </span>
+                    <span className={`sample-status sample-status-${row.tone}`}>{row.statusText}</span>
+                  </button>
+                </li>
+              ))}
+            </ul> : <ul>
               {ROWS.map((row) => {
                 const expanded = open === row.id;
                 return (
@@ -71,14 +86,14 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
           </div>
           {more && <div className="sample-board-fade" aria-hidden="true" data-sample-fade />}
         </div>
         {more && <p className="sample-board-hint" data-sample-hint>{t("↓ גללו בלוח כדי לראות מועמדויות נוספות", "↓ Scroll the board to see more applications")}</p>}
       </div>
       <div className="sample-board-actions">
-        <button type="button" className="sample-board-cta" data-sample-cta="add" onClick={onAddFirst}>{t("הוספת מועמדות ראשונה", "Add your first application")}</button>
+        <button type="button" className="sample-board-cta" data-sample-cta="add" onClick={onAddFirst}>{real ? t("הוספת מועמדות", "Add application") : t("הוספת מועמדות ראשונה", "Add your first application")}</button>
         {applicationsCount > 0 && <button type="button" className="sample-board-mine" data-sample-cta="mine" onClick={onOpenMine}>{t("המועמדויות שלי", "My applications")}<strong>{applicationsCount}</strong></button>}
       </div>
     </section>
