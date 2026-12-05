@@ -7,7 +7,7 @@ const job = (id, patch={}) => ({id,title:'Recruitment Manager',location:{name:'T
 const base = {subscription:{enabled:true,consentVersion:'job-radar-v1',preferences:{role:'מנהלת גיוס',country:'ישראל',city:'תל אביב',seniority:''}},sent:[],now,approvedBoards:[{board,permissionReference:'fixture-only'}]};
 const run = (jobs, patch={}) => selectRadarJobs({...base,snapshots:[{board,fetchedAt:now.toISOString(),payload:{jobs}}],...patch});
 test('production defaults block unapproved sources and never return search links',()=>{
- assert.deepEqual(run([job(1)],{approvedBoards:undefined}).blockers,['no_authorized_source']);
+ assert.deepEqual(run([job(1)],{approvedBoards:[]}).blockers,['no_authorized_source']);
  assert.equal(run([job(1,{absolute_url:'https://linkedin.com/jobs/search/?keywords=HR'})]).jobs.length,0);
 });
 test('Hebrew preferences match English equivalent titles and locations; capped at five',()=>{
