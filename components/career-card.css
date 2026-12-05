@@ -74,53 +74,16 @@
 .cc-ai-badge{margin:-6px 0 14px;text-align:center;font-weight:800;font-size:.8rem;color:var(--ink)}
 .cc-secondary:disabled{opacity:.6;cursor:wait}
 
-/* ---- v2: young, loud, collectible (Gen X / Gen Z). Turquoise, mint, blue, pink and yellow. No purple. ---- */
-.cc-page{background:
-  radial-gradient(circle at 12% 8%,#ffe58a99 0 90px,transparent 91px),
-  radial-gradient(circle at 92% 22%,#ff4fa355 0 70px,transparent 71px),
-  radial-gradient(circle,#0b2a2e22 1.4px,transparent 1.6px) 0 0/18px 18px,
-  var(--paper)}
-.cc-title{font-size:2.3rem;letter-spacing:-.04em;text-transform:none}
-.cc-pop{animation:ccpop .55s cubic-bezier(.2,1.4,.4,1) both;transform:rotate(-1.2deg);position:relative;isolation:isolate}
-@keyframes ccpop{0%{transform:scale(.8) rotate(-6deg);opacity:0}100%{transform:scale(1) rotate(-1.2deg);opacity:1}}
-.cc-pop::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;border-radius:inherit;mix-blend-mode:soft-light;opacity:.55;
-  background:linear-gradient(115deg,transparent 20%,#7ff0dd 36%,#fff6a8 46%,#ff9ad0 54%,#7fd0ff 64%,transparent 80%) 0 0/250% 100%;animation:ccfoil 5s linear infinite}
-@keyframes ccfoil{0%{background-position:130% 0}100%{background-position:-130% 0}}
-.cc-hero{background:
-  radial-gradient(circle,#ffffff44 2px,transparent 2.5px) 0 0/14px 14px,
-  linear-gradient(135deg,#1e6bff 0%,#0fb5a6 70%,#7ff0dd 100%)}
-.cc-nick{font-size:2.35rem;letter-spacing:-.045em;line-height:.98;text-transform:uppercase;font-weight:900;text-shadow:4px 4px 0 var(--ink)}
-html[lang=he] .cc-nick,.cc-card[lang=he] .cc-nick{text-transform:none;letter-spacing:-.02em;font-size:2.15rem}
-.cc-sticker{top:12px;width:104px;height:104px;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:var(--pink);
-  clip-path:polygon(50% 0,61% 14%,78% 7%,80% 25%,97% 29%,88% 45%,100% 58%,84% 66%,86% 84%,68% 83%,58% 100%,46% 87%,29% 96%,24% 78%,6% 74%,15% 58%,2% 45%,18% 36%,18% 18%,36% 20%);
-  transform:rotate(12deg);animation:ccspin 9s ease-in-out infinite;top:10px;inset-inline-end:10px;z-index:3}
-.cc-sticker b{font-size:.62rem;line-height:1.05;font-weight:900;color:#fff;text-align:center;max-width:62px;text-transform:uppercase;letter-spacing:.02em}
-@keyframes ccspin{0%,100%{transform:rotate(12deg) scale(1)}50%{transform:rotate(-6deg) scale(1.08)}}
-.cc-hero{padding-top:64px}
-.cc-ticker{overflow:hidden;white-space:nowrap;background:#ffe58a;border-block:4px solid var(--ink);padding:.32rem 0;font-weight:900;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;margin-top:-4px;position:relative;z-index:1}
-.cc-ticker span{display:inline-block;animation:ccmq 14s linear infinite}
-.cc-ticker em{font-style:normal;padding-inline-end:.4rem}
-@keyframes ccmq{from{transform:translateX(0)}to{transform:translateX(-33%)}}
-.cc-card[dir=rtl] .cc-ticker span{animation-name:ccmqr}
-@keyframes ccmqr{from{transform:translateX(0)}to{transform:translateX(33%)}}
-.cc-avatar{margin-top:-44px;border-width:5px;box-shadow:6px 6px 0 var(--pink),9px 9px 0 var(--ink)}
-.cc-name{font-size:1.75rem;letter-spacing:-.03em;font-weight:900}
-.cc-headline{display:inline-block;background:var(--ink);color:#fff;border-radius:8px;padding:.2rem .6rem;font-size:.85rem;margin-top:6px;transform:rotate(-1deg)}
-.cc-chips li{transform:rotate(-1.5deg);box-shadow:3px 3px 0 var(--ink)}
-.cc-chips li:nth-child(2n){transform:rotate(1.5deg);background:#ffe58a}
-.cc-chips li:nth-child(3n){background:#ffc2de}
-.cc-chips li:nth-child(4n){background:#bfe0ff}
-.cc-roles li{background:#fff!important}
-.cc-footer{background:linear-gradient(90deg,var(--ink),#0b3d44);letter-spacing:.04em;text-transform:uppercase;font-size:.7rem}
-.cc-poster{box-shadow:0 20px 50px #1e6bff55}
-.cc-poster .cc-hero{background:none}
-.cc-poster .cc-ticker{margin-top:0}
-.cc-primary{background:linear-gradient(100deg,#1e6bff,#0fb5a6);text-transform:none;letter-spacing:-.01em}
-.cc-primary:hover,.cc-share-btn:hover,.cc-secondary:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
-@media (prefers-reduced-motion:reduce){.cc-pop,.cc-pop::after,.cc-sticker,.cc-ticker span{animation:none}.cc-pop{transform:none}}
-.cc-hero{padding:96px 16px 58px}
+
+/* ---- v3: calm CARVIO language. One playful accent: the pink starburst sticker. Turquoise, mint, blue, pink accent. No purple. ---- */
+.cc-hero{padding:84px 18px 58px}
 .cc-nick{padding-inline:8px}
-.cc-sticker{width:70px;height:70px}
-.cc-sticker b{font-size:.48rem;max-width:46px}
-.cc-avatar{z-index:3;margin-top:-34px}
-.cc-tag{z-index:3}
+.cc-sticker{width:74px;height:74px;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:var(--pink);
+  clip-path:polygon(50% 0,61% 14%,78% 7%,80% 25%,97% 29%,88% 45%,100% 58%,84% 66%,86% 84%,68% 83%,58% 100%,46% 87%,29% 96%,24% 78%,6% 74%,15% 58%,2% 45%,18% 36%,18% 18%,36% 20%);
+  transform:rotate(10deg);z-index:3}
+.cc-sticker b{font-size:.5rem;line-height:1.1;font-weight:900;color:#fff;text-align:center;max-width:48px;text-transform:uppercase;letter-spacing:.02em}
+.cc-ticker{display:none}
+.cc-headline{display:inline-block;background:var(--ink);color:#fff;border-radius:999px;padding:.25rem .7rem;font-size:.82rem;margin-top:8px;font-weight:800}
+.cc-pop{animation:ccpop .4s ease-out both}
+@keyframes ccpop{0%{transform:scale(.96);opacity:0}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.cc-pop{animation:none}}
