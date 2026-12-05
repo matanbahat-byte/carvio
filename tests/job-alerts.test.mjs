@@ -1,8 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {parsePendingAlert,alertFrequencyLabel,ALERT_CONSENT_VERSION,ONE_CLICK_ALERT_FREQUENCY,consentVersionForFrequency} from '../lib/job-alerts.ts';
-test('pending alert accepts only a complete daily or weekly choice',()=>{
+test('pending alert accepts only a complete supported frequency',()=>{
  assert.deepEqual(parsePendingAlert(JSON.stringify({role:' PM ',country:'Israel',city:'',frequency:7})),{role:'PM',country:'Israel',city:'',frequency:7});
- assert.equal(parsePendingAlert(JSON.stringify({role:'PM',country:'Israel',frequency:3})),null);
+ assert.equal(parsePendingAlert(JSON.stringify({role:'PM',country:'Israel',frequency:3})).frequency,3);
+ assert.equal(parsePendingAlert(JSON.stringify({role:'PM',country:'Israel',frequency:5})),null);
  assert.equal(parsePendingAlert(JSON.stringify({role:'',country:'Israel',frequency:1})),null);
  assert.equal(parsePendingAlert('not json'),null);
  assert.equal(parsePendingAlert(null),null);
