@@ -70,7 +70,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
                 </li>
               ))}
             </ul> : <ul>
-              {ROWS.slice(0, 3).map((row) => {
+              {ROWS.slice(3, 6).map((row) => {
                 const expanded = open === row.id;
                 return (
                   <li key={row.id} data-sample-row={row.id} data-tone={row.status}>
