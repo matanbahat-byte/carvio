@@ -11535,3 +11535,5 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-mini li:has(> button) { padding: 0; }
 .sample-mini li > button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; padding: .4rem 0; background: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .sample-board-card[hidden] { display: none; }
+.sample-board-inline { max-width: 24rem; margin: .7rem auto 0; padding: 0; }
+.sample-board-inline .sample-board-scroll { max-height: none; overflow: visible; }
