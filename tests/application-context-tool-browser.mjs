@@ -46,9 +46,9 @@ try{for(const width of [390,1366])for(const language of ['he','en']){
  const open=async i=>{await page.keyboard.press('Control+k');await page.locator('.command-palette input').fill(`QA Role ${i}`);await page.locator('.command-results button').first().click();};
  for(let i=0;i<5;i++){
   await open(i);const dialog=page.getByRole('dialog'),button=dialog.locator('[data-application-context-tool]');
-  assert.equal(await button.count(),i<4?1:0);
+  assert.equal(await button.count(),i<4&&i!==1?1:0); // offer review is switched off, so the Offer application has no tool button
   assert.equal(await dialog.locator('details.workspace-more-context').evaluate(el=>el.open),false);
-  if(i===4){await page.keyboard.press('Escape');continue;}
+  if(i===4||i===1){await page.keyboard.press('Escape');continue;}
   const label=(language==='he'?['הכנה לראיון הזה','בדיקת ההצעה','התאמת קורות חיים למשרה','ניסוח הודעת מעקב']:['Prepare for this interview','Review this offer','Tailor CV to this role','Draft a follow-up message'])[i];assert.equal(await button.innerText(),label);
   const metrics=await button.evaluate(el=>{const r=el.getBoundingClientRect(),previous=el.previousElementSibling.getBoundingClientRect(),snapshot=el.parentElement.querySelector('.workspace-snapshot').getBoundingClientRect();return {top:r.top,bottom:r.bottom,previousBottom:previous.bottom,snapshotTop:snapshot.top,viewport:innerHeight,width:r.width};});
   assert.ok(metrics.top>=metrics.previousBottom&&metrics.bottom<=metrics.snapshotTop&&metrics.bottom<=metrics.viewport&&metrics.top>=0,JSON.stringify(metrics));
