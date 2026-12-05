@@ -137,7 +137,7 @@ try{
    await page.locator('form[data-public-job-track] button[type=submit]').click();await page.getByTestId('capture-saved-status').waitFor();
    await page.close();page=await r.ctx.newPage();await page.goto(`${base}/`);
    const mine=page.locator('[data-landing-action="my-applications"]');await mine.waitFor({timeout:20000});await mine.scrollIntoViewIfNeeded();
-   assert.equal(await page.locator('.sample-board-section [data-real-row]').count(),1,'saved application is a real row under Track applications');
+   assert.equal(await page.locator('.sample-board-section [data-real-row]').count(),1,'saved application is a real row in the applications card');
    assert.ok((await page.locator('.sample-board-section').innerText()).includes('Acme'));
    assert.equal(await page.locator('[data-sample-row]').count(),0,'no sample rows once there is a saved application');
    assert.equal(await page.locator('.sample-board-section').count(),1,'one board only, no repeated section');
