@@ -49,7 +49,7 @@ async function device(id,mobile=false,seed=[],handoff=""){
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]'));
 const waitFor=async(check,label,limit=100)=>{for(let i=0;i<limit;i++){if(await check())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Timeout: '+label);};
 const navigateApplications=async page=>{const mobile=page.viewportSize().width<768;await page.locator(mobile?'.calm-mobile-nav button':'.calm-desktop-nav .calm-nav-button').nth(mobile?2:1).click();await page.locator('#applications').waitFor({state:'visible'});};
-const add=async(page,company)=>{await navigateApplications(page);await page.getByRole('button',{name:'Add application',exact:true}).first().click();await page.locator('#application-company').fill(company);await page.locator('#application-role').fill('Engineer');await page.getByRole('dialog').getByRole('button',{name:'Add application',exact:true}).click();};
+const add=async(page,company)=>{await navigateApplications(page);await page.getByRole('button',{name:'Add to tracking',exact:true}).first().click();await page.locator('#application-company').fill(company);await page.locator('#application-role').fill('Engineer');await page.getByRole('dialog').getByRole('button',{name:'Add to tracking',exact:true}).click();};
 try{
  const phone=await device(A,true,[{id:'phone-1',company:'Phone One',role:'Engineer'},{id:'phone-2',company:'Phone Two',role:'Designer'}]);
  await waitFor(()=>rows.get(A)?.workspace_data.applications.length===2,'phone automatic upload');

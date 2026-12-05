@@ -18,7 +18,7 @@ try{
   assert.equal(url.searchParams.get('lang'),lang,'language preserved');
   assert.equal(url.searchParams.get('q'),role);assert.equal(url.searchParams.get('country'),'Israel');assert.equal(url.searchParams.get('city'),city);
   assert.ok(url.searchParams.get('searchedAt'),'search time recorded');
-  await page.locator('#public-job-url').waitFor();await page.waitForTimeout(400);
+  await page.locator('form[data-public-job-track]').waitFor({state:'attached'});await page.waitForTimeout(400);
   assert.equal(await page.evaluate(()=>scrollY),0,'Search starts at top');
   const sources=page.locator('a[data-search-provider]');
   assert.equal(await sources.first().getAttribute('data-search-provider'),'linkedin');

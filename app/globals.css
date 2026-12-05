@@ -11395,3 +11395,60 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 html[data-lang="he"] .access-shell { direction: rtl; }
 html[data-lang="he"] .access-shell .shell-he { display: block; }
 html[data-lang="he"] .access-shell .shell-en { display: none; }
+
+/* Journey v1: two visible entry actions, applications back in front, compact Facebook in-app first screen. */
+.welcome-value-line { max-width: 34rem; font-weight: 650; color: #1d4d47 !important; }
+.welcome-primary-actions { display: grid; gap: .65rem; width: 100%; max-width: 22rem; margin-top: 1.1rem; }
+.carvio-welcome .welcome-primary-actions .welcome-search-primary { max-width: none; width: 100%; min-height: 52px; font-size: 1rem; font-weight: 750; cursor: pointer; border: 2px solid #087e73; }
+.welcome-primary-actions .welcome-action-add { background: #fff; color: #066b62; }
+.welcome-primary-actions .welcome-action-add:hover { background: #e8f8f4; }
+.welcome-primary-actions.welcome-intent-track .welcome-action-add { background: #087e73; color: #fff; order: -1; }
+.welcome-primary-actions.welcome-intent-track .welcome-action-search { background: #fff; color: #066b62; }
+.welcome-my-applications { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 22rem; min-height: 48px; margin-top: .7rem; padding: .55rem 1rem; border-radius: 999px; border: 1px solid #99d9cf; background: #e8f8f4; color: #0b5d55; font-weight: 750; cursor: pointer; }
+.welcome-my-applications span { flex: 1; text-align: start; }
+.welcome-my-applications strong { min-width: 1.7rem; padding: .1rem .5rem; border-radius: 999px; background: #087e73; color: #fff; text-align: center; font-size: .85rem; }
+.welcome-signin-details { width: 100%; max-width: 22rem; margin-top: .6rem; }
+.welcome-signin-details > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 44px; padding: .4rem .2rem; color: #3f6b64; font-size: .9rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.welcome-signin-details > summary::-webkit-details-marker { display: none; }
+.welcome-signin-details[open] > summary { text-decoration: none; }
+.welcome-signin-details .welcome-account-access { margin-top: .5rem; }
+
+.job-track-fields { display: grid; gap: .55rem; }
+.job-track-label { font-size: .85rem; font-weight: 700; color: #26433e; }
+.job-track-input { width: 100%; min-height: 46px; }
+.job-track-note { margin: 0; font-size: .78rem; line-height: 1.45; color: #4d6660; }
+.job-track-row { display: grid; gap: .55rem; grid-template-columns: 1fr; }
+@media (min-width: 520px) { .job-track-row { grid-template-columns: 1fr 1fr; } }
+.job-track-status { border: 0; padding: 0; margin: .2rem 0 0; display: grid; gap: .4rem; }
+.job-track-status legend { font-size: .85rem; font-weight: 700; color: #26433e; padding: 0; margin-bottom: .3rem; }
+.job-track-status [role="radiogroup"] { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.job-track-status-option { display: grid; gap: .1rem; text-align: start; min-height: 56px; padding: .55rem .75rem; border: 2px solid #b8e3da; border-radius: 14px; background: #fff; color: #17352f; cursor: pointer; }
+.job-track-status-option small { color: #4d6660; font-size: .75rem; }
+.job-track-status-option.is-selected { border-color: #087e73; background: #e5f7f2; box-shadow: inset 0 0 0 1px #087e73; }
+.job-track-actions { display: grid; gap: .5rem; margin-top: .75rem; position: sticky; bottom: 0; padding: .6rem 0 .2rem; background: linear-gradient(to top, #fff 75%, rgba(255,255,255,0)); }
+.job-track-submit { width: 100%; min-height: 50px; }
+.job-track-status-line { margin: .2rem 0; font-size: .9rem; color: #26433e; }
+.public-job-track { display: grid; gap: .7rem; margin-top: .75rem; }
+.job-track-card .job-track-input { background: #fff; color: #17352f; border: 1px solid #99d9cf; border-radius: 12px; padding: .6rem .8rem; }
+
+.access-shell-actions { display: grid; gap: .65rem; max-width: 22rem; margin-top: 1.2rem; }
+.access-shell-action { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 999px; border: 2px solid #087e73; font-weight: 750; text-decoration: none; background: #fff; color: #066b62; }
+.access-shell-action-primary { background: #087e73; color: #fff; }
+.access-shell-action span { display: none; }
+.access-shell .access-shell-action .shell-en { display: inline; }
+html[data-lang="he"] .access-shell .access-shell-action .shell-en { display: none; }
+html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inline; }
+
+@media (max-width: 767px) {
+  .carvio-welcome .welcome-landscape, .carvio-welcome .welcome-kicker { display: none; }
+  .carvio-welcome .welcome-nav { min-height: 2.6rem; }
+  .carvio-welcome .welcome-hero { padding-block: .6rem 1rem; gap: .9rem; }
+  .carvio-welcome .welcome-copy h1 { margin-top: .4rem; font-size: clamp(1.7rem, 8vw, 2.2rem); line-height: 1.12; }
+  .carvio-welcome[dir="rtl"] .welcome-copy h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); line-height: 1.15; }
+  .carvio-welcome .welcome-copy > p.welcome-value-line { margin-top: .6rem; font-size: 1rem; line-height: 1.45; }
+  .carvio-welcome .welcome-free-note { display: block; margin-top: .4rem; }
+  .carvio-welcome .carvio-art-landing { display: none; }
+  /* Keep fields reachable: hide the fixed bottom navigation while typing, so the keyboard never stacks on top of it. */
+  body:has(input:focus, textarea:focus, select:focus) .calm-mobile-nav { display: none; }
+}
+.public-job-track .job-track-submit, .job-track-actions .job-track-submit { background:#087e73; color:#fff; border:0; border-radius:14px; font-weight:750; }
