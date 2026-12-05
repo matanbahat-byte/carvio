@@ -20,7 +20,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
     window.location.assign(`/?workspace=1&findLang=${language}`);
   }
   return (
-    <section aria-label={t("התראות משרות במייל", "Job alerts by email")} dir={he ? "rtl" : "ltr"} className="mx-auto my-8 w-full max-w-5xl rounded-[1.6rem] border border-[#cfe9e1] bg-gradient-to-br from-[#f0fdfa] to-white p-5 text-[#134e4a] shadow-[0_14px_40px_rgba(30,74,62,0.08)] sm:p-8">
+    <section id="job-alerts" aria-label={t("התראות משרות במייל", "Job alerts by email")} dir={he ? "rtl" : "ltr"} className="mx-auto my-8 w-full max-w-5xl rounded-[1.6rem] border border-[#cfe9e1] bg-gradient-to-br from-[#f0fdfa] to-white p-5 text-[#134e4a] shadow-[0_14px_40px_rgba(30,74,62,0.08)] sm:p-8">
       <span className="text-sm font-extrabold text-teal-700">{t("התראות משרות", "Job alerts")}</span>
       <h2 className="mt-1 text-2xl font-black sm:text-3xl">{t("המשרות הבאות שלך, ישר למייל", "Your next jobs, straight to your inbox")}</h2>
       <p className="mt-2 max-w-2xl text-sm leading-7 text-[#526b63]">{t("בחרו תפקיד ומיקום, ואיזו תדירות מתאימה לכם: כל יום או פעם בשבוע. אם כבר שמרתם חיפוש או משרה, נשתמש בהם. בשלב האחרון תאשרו בעצמכם קבלת מיילים. אפשר להפסיק בכל רגע.", "Pick a role and place, then choose how often: every day or once a week. If you already saved a search or job, we use that. You confirm the emails yourself in the last step. Stop anytime.")}</p>
