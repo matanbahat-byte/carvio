@@ -28,3 +28,8 @@ test('a formal greeting with only the family name is accepted',()=>{
  const de=cleanOutreachInput({recipientName:'Anna Weber',company:'Nordlicht GmbH',role:'Projektleiter',senderName:'Matan',value:'',context:'',draftBody:'Guten Tag Anna Weber, ich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH und freue mich über ein Gespräch.'});
  assert.equal(validateOutreach(de,{subject:'Projektleiter',body:'Sehr geehrte Frau Weber,\n\nich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH und freue mich über ein kurzes Gespräch.\n\nMit freundlichen Grüßen\nMatan'},'en').ok,true);
 });
+test('Hebrew spelling and percent formatting are tidied',()=>{
+ const he=cleanOutreachInput({recipientName:'דנה כהן',company:'נורת',role:'מנהל',senderName:'מתן',value:'קיצרתי עיכובים ב-22%',context:'',draftBody:'שלום דנה כהן, אשמח לשמוע על התפקיד אצלכם ולהציג את הניסיון שלי בתחום.'});
+ const r=validateOutreach(he,{subject:'היכרות',body:'שלום דנה כהן,\n\nשמח לפנות אלייך. קיצרתי עיכובים ב\u201122 % ואשמח לשמוע על התפקיד.\n\nתודה,\nמתן'},'he');
+ assert.equal(r.ok,true);assert.match(r.result.body,/אליך/);assert.ok(!r.result.body.includes('אלייך'));assert.match(r.result.body,/22%/);
+});
