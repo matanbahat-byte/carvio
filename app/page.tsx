@@ -9,6 +9,7 @@ const CvStudio = dynamic(() => import("@/components/cv-studio").then(m => m.CvSt
 import { pdfItemsToText, normalizeExtracted } from "@/lib/cv-extract";
 import { InterviewRolePicker } from "@/components/interview-role-picker";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
+import { JobTrackFields } from "@/components/job-track-fields";
 import type { VerifiedJobDetails } from "@/lib/job-availability";
 import { SearchRoleAlternatives } from "@/components/search-role-alternatives";
 import { SearchSourceCards } from "@/components/search-source-cards";
@@ -1373,6 +1374,7 @@ function WorkspaceHome() {
   const [searchTaskDraft, setSearchTaskDraft] = useState({ role: "", location: "", action: "", due: "" });
   const [hydrated, setHydrated] = useState(false);
   const [showLanding, setShowLanding] = useState(false);
+  const [landingIntent, setLandingIntent] = useState<"search" | "track">("search");
   const [applications, setApplications] = useState<Application[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [applicationDraft, setApplicationDraft] = useState<ApplicationDraft>(emptyApplication);
@@ -1468,7 +1470,7 @@ function WorkspaceHome() {
   const [showSmartCapture, setShowSmartCapture] = useState(false);
   const [showGoalTarget, setShowGoalTarget] = useState(false);
   const [cvEvidenceApplicationId, setCvEvidenceApplicationId] = useState("");
-  const [smartCaptureStep, setSmartCaptureStep] = useState<"link" | "review" | "success">("link");
+  const [smartCaptureStep, setSmartCaptureStep] = useState<"quick" | "link" | "review" | "success">("link");
   const [firstSaveInviteId,setFirstSaveInviteId]=useState<string|null>(null);
   const [smartCaptureSavedId, setSmartCaptureSavedId] = useState<string | null>(null);
   const [smartCaptureUrl, setSmartCaptureUrl] = useState("");
@@ -1604,8 +1606,9 @@ function WorkspaceHome() {
       window.localStorage.setItem(WORKSPACE_LAST_VISIT_KEY, today);
       workspaceStorage().removeItem(LANDING_KEY);
       setShowLanding(landingVisibleForUrl(window.location.search));
-      const captureRecovery = readStored<{draft: ApplicationDraft; url:string; text:string; step:"link"|"review"|"success"; savedId:string|null; edited:(keyof VerifiedJobDetails)[]} | null>("carvio.capture-review.v1", null);
-      if (captureRecovery && typeof captureRecovery.url === "string" && captureRecovery.draft && ["link","review","success"].includes(captureRecovery.step)) {
+      setLandingIntent(new URLSearchParams(window.location.search).get("start") === "track" ? "track" : "search");
+      const captureRecovery = readStored<{draft: ApplicationDraft; url:string; text:string; step:"quick"|"link"|"review"|"success"; savedId:string|null; edited:(keyof VerifiedJobDetails)[]} | null>("carvio.capture-review.v1", null);
+      if (captureRecovery && typeof captureRecovery.url === "string" && captureRecovery.draft && ["quick","link","review","success"].includes(captureRecovery.step)) {
         setApplicationDraft(captureRecovery.draft);
         setSmartCaptureUrl(captureRecovery.url);
         setSmartCaptureText(captureRecovery.text || "");
@@ -2598,6 +2601,24 @@ function WorkspaceHome() {
     } catch { /* Storage unavailable: review remains usable in memory. */ }
   }, [hydrated,showSmartCapture,applicationDraft,smartCaptureUrl,smartCaptureText,smartCaptureStep,smartCaptureSavedId]);
 
+  const quickAddLinkConsumed = useRef(false);
+  const consumeQuickAddLink = useEffectEvent(() => {
+    if (!hydrated || quickAddLinkConsumed.current) return;
+    quickAddLinkConsumed.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") !== "1") return;
+    params.delete("add");
+    params.set("workspace", "1");
+    window.history.replaceState({ carvioView: "workspace" }, "", `${window.location.pathname}?${params}`);
+    setShowLanding(false);
+    openQuickAdd();
+  });
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => consumeQuickAddLink(), 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated]);
+
   const captureHandoffConsumed = useRef(false);
   const consumeCaptureHandoff = useEffectEvent(() => {
     if (!hydrated || captureHandoffConsumed.current) return;
@@ -2607,6 +2628,23 @@ function WorkspaceHome() {
       const raw = sessionStorage.getItem("carvio.capture-handoff.v1");
       if (!raw) return;
       const pending = JSON.parse(raw);
+      if (pending.quick) {
+        // Public search page "add to tracking" form: the workspace gate has already checked ownership, so saving here is safe.
+        const quick = quickAddDraft({ role: String(pending.role || ""), company: String(pending.company || ""), status: pending.status === "Applied" ? "Applied" : "Considering" });
+        setLanguage(pending.language === "he" ? "he" : "en");
+        setSmartCaptureUrl("");
+        setApplicationDraft(quick);
+        setSmartCaptureError("");
+        setSmartCaptureSavedId(null);
+        setSmartCaptureStep("quick");
+        setShowSmartCapture(true);
+        sessionStorage.removeItem("carvio.capture-handoff.v1");
+        const quickParams = new URLSearchParams(window.location.search);
+        quickParams.delete("captureReview");
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}?${quickParams}`);
+        if (pending.commit) saveQuickAdd(quick);
+        return;
+      }
       captureJobLink(pending.url);
       setSmartCaptureUrl(pending.url);
       setLanguage(pending.language === "he" ? "he" : "en");
@@ -2624,6 +2662,56 @@ function WorkspaceHome() {
     return () => window.clearTimeout(timer);
   }, [hydrated]);
 
+  function quickAddDraft(input: { role?: string; company?: string; status?: "Considering" | "Applied" } = {}): ApplicationDraft {
+    return {
+      ...emptyApplication,
+      source: "Manual",
+      role: input.role || "",
+      company: input.company || "",
+      status: input.status || "Considering",
+      capturedAt: new Date().toISOString(),
+      nextStep: captureReviewAction(language),
+      nextStepDue: applications.length === 0 ? nextActionDueTomorrow() : "",
+    };
+  }
+
+  function openQuickAdd() {
+    captureEditedFields.current.clear();
+    setEditingApplicationId(null);
+    setApplicationDraft(quickAddDraft());
+    setSmartCaptureUrl("");
+    setSmartCaptureText("");
+    setSmartCaptureError("");
+    setSmartCaptureSavedId(null);
+    setSmartCaptureStep("quick");
+    setShowSmartCapture(true);
+  }
+
+  function updateQuickAdd(patch: Partial<{ role: string; company: string; status: "Considering" | "Applied" }>) {
+    setSmartCaptureError("");
+    setApplicationDraft(current => ({ ...current, ...(patch.role !== undefined ? { role: patch.role } : {}), ...(patch.company !== undefined ? { company: patch.company } : {}), ...(patch.status ? { status: patch.status } : {}) }));
+  }
+
+  function sameRoleAndCompany(draft: { role: string; company: string }) {
+    const key = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    return applications.find(item => key(item.role) === key(draft.role) && key(item.company) === key(draft.company)) || null;
+  }
+
+  function saveQuickAdd(draft: ApplicationDraft = applicationDraft) {
+    if (!draft.role.trim() || !draft.company.trim()) {
+      setSmartCaptureError(language === "he" ? "מלאו תפקיד וחברה." : "Fill in the role and company.");
+      document.getElementById(!draft.role.trim() ? "quick-add-role" : "quick-add-company")?.focus();
+      return;
+    }
+    const existing = sameRoleAndCompany(draft);
+    if (existing) {
+      finishCapturedSave(existing);
+      setNotice(language === "he" ? "המועמדות הזו כבר בלוח. פתחנו את הרשומה הקיימת." : "This application is already on your board. We opened the existing record.");
+      return;
+    }
+    saveSmartCapture(draft);
+  }
+
   function resetSmartCapture() {
     setShowSmartCapture(false);
     setSmartCaptureStep("link");
@@ -2633,22 +2721,22 @@ function WorkspaceHome() {
     setSmartCaptureSavedId(null);
   }
 
-  function saveSmartCapture() {
-    if (!applicationDraft.role.trim() || !applicationDraft.company.trim()) {
+  function saveSmartCapture(draft: ApplicationDraft = applicationDraft) {
+    if (!draft.role.trim() || !draft.company.trim()) {
       setSmartCaptureError(language === "he" ? "יש להשלים תפקיד וחברה לפני השמירה." : "Add the role and company before saving.");
-      document.getElementById(!applicationDraft.role.trim() ? "capture-role" : "capture-company")?.focus();
+      document.getElementById(!draft.role.trim() ? "capture-role" : "capture-company")?.focus();
       return;
     }
-    if (applications.length === 0 && !firstJobDecisionComplete(applicationDraft)) {
+    if (applications.length === 0 && !firstJobDecisionComplete(draft)) {
       setSmartCaptureError(language === "he" ? "כדי ליצור סיבה ברורה לחזור, יש לבחור פעולה הבאה ומועד." : "Choose a next action and due date so Carvio can bring you back to a clear next move.");
       return;
     }
-    if (openExistingCapture(applicationDraft.jobUrl)) return;
+    if (openExistingCapture(draft.jobUrl)) return;
     const savedApplication = normalizeApplication({
-      ...applicationDraft,
-      ...captureStageChange(applicationDraft, applicationDraft.status, language),
+      ...draft,
+      ...captureStageChange(draft, draft.status, language),
       id: makeId("app"),
-      appliedDate: applicationDraft.status === "Applied" ? new Date().toISOString().slice(0, 10) : applicationDraft.appliedDate,
+      appliedDate: draft.status === "Applied" ? new Date().toISOString().slice(0, 10) : draft.appliedDate,
       lastActivityAt: new Date().toISOString(),
     });
     setApplications((items) => [savedApplication, ...items]);
@@ -2674,7 +2762,7 @@ function WorkspaceHome() {
   }
 
   function finishCapturedSave(application: Application) {
-    if(!demoMode&&!cloudAccountStatus.email&&applications.length===0&&savedJobListingUrl(application.jobUrl))setFirstSaveInviteId(application.id);
+    if(!demoMode&&!cloudAccountStatus.email&&applications.length===0&&(savedJobListingUrl(application.jobUrl)||application.source==="Manual"))setFirstSaveInviteId(application.id);
     setApplicationDraft(application);
     // The saved listing lives in applicationDraft; clear the quick-entry field
     // so the next job can be pasted without accidentally reusing the old URL.
@@ -4047,9 +4135,15 @@ function WorkspaceHome() {
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
             <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
-            <p>{language === "he" ? "מצאו משרות שמתאימות לכם, נהלו את החיפוש, שפרו את קורות החיים והגיעו מוכנים לראיון — הכל במקום אחד." : "Find the right jobs, manage your search, tailor your CV and prepare for interviews — all in one place."}</p>
-            <a href={`/find?lang=${language}`} className="welcome-search-primary"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
-            <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
+            <div className={`welcome-primary-actions welcome-intent-${landingIntent}`} data-landing-intent={landingIntent}>
+              <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
+              <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "add_application" }); enterWorkspace(); openQuickAdd(); }}><Plus className="h-5 w-5" />{language === "he" ? "הוספת מועמדות" : "Add application"}</button>
+            </div>
+            {applications.length > 0 && <button type="button" className="welcome-my-applications" data-landing-action="my-applications" onClick={() => { enterWorkspace(); switchView("applications"); }}><BriefcaseBusiness className="h-5 w-5" /><span>{language === "he" ? "המועמדויות שלי" : "My applications"}</span><strong>{applications.filter(item => isActiveApplicationStatus(item.status)).length || applications.length}</strong></button>}
+            <details className="welcome-signin-details"><summary>{language === "he" ? "כניסה / הרשמה" : "Sign in / Sign up"}</summary>
+              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            </details>
             <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
           </div>
           <div className="welcome-landscape" aria-hidden="true"><svg viewBox="0 0 800 110" preserveAspectRatio="none"><defs><radialGradient id="welcome-sun"><stop stopColor="#fff4c9"/><stop offset="1" stopColor="#fff4c9" stopOpacity="0"/></radialGradient></defs><circle cx="660" cy="53" r="58" fill="url(#welcome-sun)"/><path d="M0 40 Q100 0 250 55 T520 58 T800 28 V110 H0Z" fill="#cce8e8"/><path d="M0 75 Q170 30 340 85 T800 50 V110 H0Z" fill="#a3d8d1"/><path d="M0 95 Q160 60 360 98 T800 77 V110 H0Z" fill="#72bfb4"/></svg></div>
@@ -4288,7 +4382,8 @@ function WorkspaceHome() {
             <div className="section-heading">
               <div><p className="eyebrow text-emerald-300">{copy.applicationsEyebrow}</p><h2 className="section-title">{copy.activeOpportunities}</h2><p className="applications-v2-section-copy">{language === "he" ? "סרקו את ההזדמנויות ובחרו את הצעד הבא בלי לנהל גיליון." : "Scan your opportunities and choose the next move without managing a spreadsheet."}</p></div>
               <div className="application-heading-actions">
-                <button className="primary-button" onClick={openNewApplication} type="button"><Plus className="h-4 w-4" /> {copy.addApplication}</button>
+                <button className="primary-button" data-add-application onClick={openQuickAdd} type="button"><Plus className="h-4 w-4" /> {copy.addApplication}</button>
+                <button className="secondary-button" onClick={openNewApplication} type="button">{language === "he" ? "טופס מלא" : "Full form"}</button>
                 <button className="applications-v2-smart-capture" onClick={() => setShowSmartCapture(true)} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "לכידה מקישור" : "Capture from link"}</button>
               </div>
             </div>
@@ -4342,7 +4437,7 @@ function WorkspaceHome() {
             )}
             <div className="mt-5">
               {applications.length === 0 ? (
-                <EmptyState icon={<BriefcaseBusiness className="h-6 w-6" />} title={language === "he" ? "עדיין אין מועמדויות" : "No applications yet"} text={language === "he" ? "הוסיפו את ההזדמנות הראשונה והתחילו לנהל את התהליך במקום אחד." : "Add your first opportunity to start tracking your pipeline."} action={copy.addApplication} onAction={openNewApplication} art={{ src: "/carvio-application-timeline-v1.jpg", alt: language === "he" ? "איור של מועמדויות לאורך מסלול ברור" : "Illustration of applications along a clear path" }} />
+                <EmptyState icon={<BriefcaseBusiness className="h-6 w-6" />} title={language === "he" ? "עדיין אין מועמדויות" : "No applications yet"} text={language === "he" ? "הוסיפו את ההזדמנות הראשונה והתחילו לנהל את התהליך במקום אחד." : "Add your first opportunity to start tracking your pipeline."} action={copy.addApplication} onAction={openQuickAdd} art={{ src: "/carvio-application-timeline-v1.jpg", alt: language === "he" ? "איור של מועמדויות לאורך מסלול ברור" : "Illustration of applications along a clear path" }} />
               ) : visibleApplications.length === 0 ? (
                 <div className="application-no-results">
                   <Search className="h-5 w-5" />
@@ -4987,7 +5082,7 @@ function WorkspaceHome() {
       {showQuickAdd && (
         <Modal title={language === "he" ? "מה תרצו להוסיף? ✨" : "What would you like to add? ✨"} description={language === "he" ? "בחרו פעולה מהירה אחת. תמיד אפשר להשלים פרטים בהמשך." : "Choose one quick action. You can add more details later."} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={() => setShowQuickAdd(false)}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button className="quick-add-card" onClick={() => { setShowQuickAdd(false); openNewApplication(); }} type="button"><span>💼</span><strong>{language === "he" ? "מועמדות" : "Application"}</strong><small>{language === "he" ? "תיעוד הזדמנות חדשה" : "Track a new opportunity"}</small></button>
+            <button className="quick-add-card" onClick={() => { setShowQuickAdd(false); openQuickAdd(); }} type="button"><span>💼</span><strong>{language === "he" ? "מועמדות" : "Application"}</strong><small>{language === "he" ? "תיעוד הזדמנות חדשה" : "Track a new opportunity"}</small></button>
             <button className="quick-add-card" onClick={() => { setShowQuickAdd(false); openNewContact(); }} type="button"><span>🤝</span><strong>{language === "he" ? "איש קשר" : "Contact"}</strong><small>{language === "he" ? "שמירת קשר מקצועי חשוב" : "Save a warm connection"}</small></button>
             <button className="quick-add-card" onClick={() => { setShowQuickAdd(false); setEditingApplicationId(null); setApplicationDraft({ ...emptyApplication, status: "Interview", eventType: "Interview", nextStep: "Prepare for interview" }); setShowApplicationDetails(true); setShowApplicationModal(true); }} type="button"><span>📅</span><strong>{language === "he" ? "ראיון" : "Interview"}</strong><small>{language === "he" ? "הוספה והכנה רגועה" : "Add it and prepare calmly"}</small></button>
             <button className="quick-add-card" onClick={() => { setShowQuickAdd(false); setEditingApplicationId(null); setApplicationDraft({ ...emptyApplication, status: "Applied", nextStep: language === "he" ? "שליחת הודעת מעקב" : "Send a follow-up" }); setShowApplicationDetails(false); setShowApplicationModal(true); }} type="button"><span>✉️</span><strong>{language === "he" ? "פעולת המשך" : "Follow-up"}</strong><small>{language === "he" ? "תיעוד הצעד הבא" : "Capture the next move"}</small></button>
@@ -5030,10 +5125,13 @@ function WorkspaceHome() {
         <button type="button" className="primary-button" onClick={() => setShowGoalTarget(false)}>{language === "he" ? "סיום ושמירה" : "Done and saved"}</button>
       </Modal>}
       {showSmartCapture && (
-        <Modal title={smartCaptureStep === "success" ? (language === "he" ? "המשרה נשמרה" : "Job saved") : (language === "he" ? "שמירת משרה ב־CARVIO" : "Save a job to CARVIO")} description={smartCaptureStep === "link" ? (language === "he" ? "הדביקו קישור למשרה. בשלב הבא תבדקו את הפרטים לפני השמירה." : "Paste a job link. You will review the details before saving.") : smartCaptureStep === "review" ? (language === "he" ? "בדקו רק את הפרטים החשובים. אפשר להשלים את השאר בהמשך." : "Review only the essentials. You can complete everything else later.") : (language === "he" ? "ההזדמנות נוספה ל־CARVIO." : "The opportunity is now in CARVIO.")} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={resetSmartCapture}>
+        <Modal title={smartCaptureStep === "success" ? (language === "he" ? "המשרה נשמרה" : "Job saved") : smartCaptureStep === "quick" ? (language === "he" ? "הוספת מועמדות" : "Add an application") : (language === "he" ? "שמירת משרה ב־CARVIO" : "Save a job to CARVIO")} description={smartCaptureStep === "quick" ? (language === "he" ? "תפקיד וחברה מספיקים. את השאר אפשר להשלים אחר כך." : "Role and company are enough. You can fill in the rest later.") : smartCaptureStep === "link" ? (language === "he" ? "הדביקו קישור למשרה. בשלב הבא תבדקו את הפרטים לפני השמירה." : "Paste a job link. You will review the details before saving.") : smartCaptureStep === "review" ? (language === "he" ? "בדקו רק את הפרטים החשובים. אפשר להשלים את השאר בהמשך." : "Review only the essentials. You can complete everything else later.") : (language === "he" ? "ההזדמנות נוספה ל־CARVIO." : "The opportunity is now in CARVIO.")} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={resetSmartCapture}>
           <div className="smart-capture">
-            <ol aria-label={language === "he" ? "שלבי שמירת המשרה" : "Job save steps"} className="smart-capture-steps"><li aria-current={smartCaptureStep === "link" ? "step" : undefined}><span>1</span>{language === "he" ? "קישור" : "Link"}</li><li aria-current={smartCaptureStep === "review" ? "step" : undefined}><span>2</span>{language === "he" ? "בדיקה" : "Review"}</li><li aria-current={smartCaptureStep === "success" ? "step" : undefined}><span>3</span>{language === "he" ? "שמירה" : "Save"}</li></ol>
-            {smartCaptureStep === "link" ? <>
+            {smartCaptureStep !== "quick" && <ol hidden={smartCaptureStep === "success"} aria-label={language === "he" ? "שלבי שמירת המשרה" : "Job save steps"} className="smart-capture-steps"><li aria-current={smartCaptureStep === "link" ? "step" : undefined}><span>1</span>{language === "he" ? "קישור" : "Link"}</li><li aria-current={smartCaptureStep === "review" ? "step" : undefined}><span>2</span>{language === "he" ? "בדיקה" : "Review"}</li><li aria-current={smartCaptureStep === "success" ? "step" : undefined}><span>3</span>{language === "he" ? "שמירה" : "Save"}</li></ol>}
+            {smartCaptureStep === "quick" ? <>
+              <JobTrackFields language={language} idPrefix="quick-add" value={{ role: applicationDraft.role, company: applicationDraft.company, status: applicationDraft.status === "Applied" ? "Applied" : "Considering" }} onChange={updateQuickAdd} error={smartCaptureError} />
+              <div className="job-track-actions"><button className="primary-button job-track-submit" onClick={() => saveQuickAdd()} type="button"><CheckCircle2 className="h-4 w-4" />{applicationDraft.status === "Applied" ? (language === "he" ? "שמירה וסימון כהוגשה" : "Save as applied") : (language === "he" ? "שמירה למעקב" : "Save to tracking")}</button></div>
+            </> : smartCaptureStep === "link" ? <>
               <div className="smart-capture-icon"><WandSparkles className="h-7 w-7" /></div>
               <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input autoFocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
               <button type="button" className="secondary-button w-full" onClick={async () => { try { const value = await navigator.clipboard.readText(); if (!/^https?:\/\//i.test(value.trim())) { setSmartCaptureError(language === "he" ? "בלוח ההעתקה לא נמצא קישור למשרה." : "No job URL found on your clipboard."); return; } setSmartCaptureUrl(value.trim()); setSmartCaptureError(""); } catch { setSmartCaptureError(language === "he" ? "לא ניתן לקרוא מהלוח. הדביקו את הקישור בשדה למעלה." : "Clipboard access unavailable. Paste the link above."); } }} >{language === "he" ? "הדבקת קישור מהלוח" : "Paste link from clipboard"}</button>
@@ -5058,13 +5156,13 @@ function WorkspaceHome() {
               {applicationDraft.jobDescription.trim() && <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3"><p className="text-sm font-semibold text-emerald-200">{language === "he" ? "תיאור המשרה יישמר עם המועמדות" : "Job description will be saved with this application"}</p><p className="mt-1 text-xs text-slate-300">{language === "he" ? "כך תוכלו לחזור לדרישות גם אם המודעה תוסר. התוכן מבוסס על הטקסט שהדבקתם." : "Revisit the requirements even if the listing disappears. Based on the text you pasted."}</p><details className="mt-2"><summary className="cursor-pointer text-sm text-white">{language === "he" ? "תצוגה מקדימה של התיאור" : "Preview description"}</summary><p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-slate-200">{applicationDraft.jobDescription}</p></details></div>}
               {!applicationDraft.jobDescription.trim() && <p className="text-xs text-amber-200">{language === "he" ? "לא נשמר תיאור משרה. אם תרצו לחזור לדרישות גם אחרי שהמודעה תוסר, חזרו לשלב הקודם והדביקו את תיאור המשרה." : "No job description saved. To retain requirements after the listing disappears, go back and paste the description."}</p>}
               {smartCaptureError && <p id="capture-error" role="alert" className="form-error">{smartCaptureError}</p>}
-              <div className="smart-capture-review-actions"><button className="secondary-button" onClick={() => { setSmartCaptureStep("link"); setSmartCaptureError(""); }} type="button">{language === "he" ? "חזרה" : "Back"}</button><button className="secondary-button" onClick={openCapturedApplicationDetails} type="button">{language === "he" ? "פרטים נוספים" : "More details"}</button><button className="primary-button" onClick={saveSmartCapture} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "שמירת המשרה" : "Save job"}</button></div>
+              <div className="smart-capture-review-actions"><button className="secondary-button" onClick={() => { setSmartCaptureStep("link"); setSmartCaptureError(""); }} type="button">{language === "he" ? "חזרה" : "Back"}</button><button className="secondary-button" onClick={openCapturedApplicationDetails} type="button">{language === "he" ? "פרטים נוספים" : "More details"}</button><button className="primary-button" onClick={() => saveSmartCapture()} type="button"><CheckCircle2 className="h-4 w-4" />{language === "he" ? "שמירת המשרה" : "Save job"}</button></div>
               <JobAvailabilityCheck url={applicationDraft.jobUrl} language={language} onVerifiedDetails={applyVerifiedCaptureDetails} />
-            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small style={{ display: "block", marginTop: 4 }}><bdi dir={language === "he" ? "rtl" : "ltr"} style={{ whiteSpace: "nowrap" }}>{formatDate(language, applicationDraft.nextStepDue, true)}</bdi> · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
+            </> : <div className="smart-capture-success">{firstSaveInvite}<div className="smart-capture-success-icon"><CheckCircle2 className="h-9 w-9" /></div><div><strong>{applicationDraft.role}</strong><span>{applicationDraft.company}</span></div><p className="job-track-status-line" data-testid="capture-saved-status">{language === "he" ? "נוספה ללוח המעקב · מצב: " : "Added to your board · Status: "}<strong>{statusLabel(applicationDraft.status)}</strong></p><p>{applicationDraft.nextStep.trim() ? (language === "he" ? `הצעד הבא שלכם מוכן: ${applicationDraft.nextStep}` : `Your next move is ready: ${applicationDraft.nextStep}`) : (language === "he" ? "המשרה נשמרה. אפשר להגדיר פעולה הבאה כשתהיו מוכנים." : "Your job is saved. Set a next action when you are ready.")}{applicationDraft.nextStepDue && <small style={{ display: "block", marginTop: 4 }}><bdi dir={language === "he" ? "rtl" : "ltr"} style={{ whiteSpace: "nowrap" }}>{formatDate(language, applicationDraft.nextStepDue, true)}</bdi> · {language === "he" ? "כשתחזרו, הפעולה תחכה לכם בסקירה." : "When you return, this move will be waiting in Overview."}</small>}</p><div className="grid gap-3" data-testid="capture-career-tools">
 <button className="primary-button" type="button" onClick={() => { resetSmartCapture(); openCvSupport(applicationDraft as Application, true); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
 <button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openOutreachForApplication(applicationDraft as Application); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
 <button className="secondary-button" type="button" onClick={() => { resetSmartCapture(); openInterviewPreparation(applicationDraft as Application, "workspace"); }}>{language === "he" ? "הכנה לראיון" : "Prepare for interview"}</button>
-</div><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
+</div><button className="primary-button" onClick={openSavedCapture} type="button">{language === "he" ? "פתיחת המועמדות בלוח" : "Open it on my board"}<ArrowRight className="h-4 w-4" /></button><div className="smart-capture-share"><span>{language === "he" ? "מכירים מישהו שזה יעזור לו?" : "Know someone this could help?"}</span><button onClick={() => void shareCarvio("whatsapp")} type="button">WhatsApp</button><button onClick={() => void shareCarvio("copy")} type="button">{language === "he" ? "העתקת קישור" : "Copy link"}</button></div><button className="smart-capture-not-now" onClick={resetSmartCapture} type="button">{language === "he" ? "חזרה לסקירה" : "Back to overview"}</button></div>}
           </div>
         </Modal>
       )}
@@ -5207,7 +5305,7 @@ function WorkspaceHome() {
             <label><Search className="h-5 w-5" /><input autoFocus onChange={(event) => setCommandQuery(event.target.value)} placeholder={language === "he" ? "חיפוש או פקודה…" : "Search or type a command…"} value={commandQuery} /><kbd>ESC</kbd></label>
             <div className="command-results">
               {[
-                { label: language === "he" ? "הוספת מועמדות" : "Add application", icon: "💼", action: () => openNewApplication() },
+                { label: language === "he" ? "הוספת מועמדות" : "Add application", icon: "💼", action: () => openQuickAdd() },
                 { label: language === "he" ? "לכידה חכמה מקישור" : "Smart capture from URL", icon: "✨", action: () => setShowSmartCapture(true) },
                 { label: language === "he" ? "הוספת איש קשר" : "Add networking contact", icon: "🤝", action: () => openNewContact() },
                 { label: language === "he" ? "חיפוש משרות" : "Search jobs", icon: "🔎", action: () => switchView("search") },
