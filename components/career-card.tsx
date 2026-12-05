@@ -101,20 +101,22 @@ export function CareerCard({ language }: { language: CardLang }) {
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
-    const hash = new URLSearchParams(window.location.hash.slice(1)).get("d");
-    if (hash) {
-      const shared = decodeCard(hash);
-      if (shared) { setCard(shared); setStep("view"); return; }
-      setError(copy[language].viewBad);
-      return;
-    }
-    try {
-      const saved = window.localStorage.getItem(STORE);
-      const parsed = saved ? JSON.parse(saved) as CareerCardData : null;
-      if (parsed && Array.isArray(parsed.roles) && Array.isArray(parsed.skills)) { setCard({ ...parsed, headline: parsed.headline || parsed.roles.join(" · "), ai: !!parsed.ai }); setSkillsText(parsed.skills.join(", ")); setRolesText(parsed.roles.join(", ")); setStep("card"); }
-    } catch { /* ignore broken saved data */ }
-    return () => window.clearTimeout(timer.current);
+    const id = window.setTimeout(() => {
+      setOrigin(window.location.origin);
+      const hash = new URLSearchParams(window.location.hash.slice(1)).get("d");
+      if (hash) {
+        const shared = decodeCard(hash);
+        if (shared) { setCard(shared); setStep("view"); return; }
+        setError(copy[language].viewBad);
+        return;
+      }
+      try {
+        const saved = window.localStorage.getItem(STORE);
+        const parsed = saved ? JSON.parse(saved) as CareerCardData : null;
+        if (parsed && Array.isArray(parsed.roles) && Array.isArray(parsed.skills)) { setCard({ ...parsed, headline: parsed.headline || parsed.roles.join(" · "), ai: !!parsed.ai }); setSkillsText(parsed.skills.join(", ")); setRolesText(parsed.roles.join(", ")); setStep("card"); }
+      } catch { /* ignore broken saved data */ }
+    }, 0);
+    return () => { window.clearTimeout(id); window.clearTimeout(timer.current); };
   }, [language]);
 
   useEffect(() => {
