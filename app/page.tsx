@@ -1,4 +1,6 @@
 "use client";
+import { generateSocialPost } from "@/lib/social-post";
+import { OfferQuickCheck } from "@/components/offer-quick-check";
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
@@ -1193,41 +1195,6 @@ function companyLogoFromWebsite(value: string) {
 }
 
 
-
-function generateSocialPost(profile: PostProfile, language: Language) {
-  const topic = profile.topic.trim() || (language === "he" ? "תובנה מקצועית שלמדתי לאחרונה" : "a professional lesson I learned recently");
-  const audience = profile.audience.trim() || (language === "he" ? "אנשים בתחום שלי" : "people in my field");
-  const point = profile.keyPoint.trim() || (language === "he" ? "התקדמות אמיתית מתחילה בצעד קטן ומדויק" : "real progress starts with one small, deliberate action");
-  const cta = profile.callToAction.trim() || (language === "he" ? "מה הניסיון שלכם בנושא?" : "What has your experience been?");
-  const hashtagSource = topic.split(/\s+/).filter((word) => word.length > 3).slice(0, 3).map((word) => `#${word.replace(/[^\p{L}\p{N}]/gu, "")}`).join(" ");
-  const platformTag = profile.platform === "LinkedIn" ? "#CareerGrowth" : profile.platform === "Instagram" ? "#CareerJourney" : "#ProfessionalGrowth";
-  const hook = language === "he"
-    ? profile.tone === "Bold" ? `דעה שאולי לא כולם יסכימו איתה: ${point}.` : profile.tone === "Inspirational" ? `לפעמים שינוי גדול מתחיל ברגע קטן. ✨` : `לאחרונה אני חושב/ת הרבה על ${topic}.`
-    : profile.tone === "Bold" ? `A view not everyone will agree with: ${point}.` : profile.tone === "Inspirational" ? "Sometimes a meaningful change begins with one small moment. ✨" : `I’ve been thinking a lot about ${topic}.`;
-  const goalBridge = language === "he"
-    ? ({
-        "Share expertise": "הנה התובנה המקצועית שהפכה עבורי את הרעיון לפרקטיקה:",
-        "Tell a story": "החוויה הזו לימדה אותי משהו שלא היה ברור לי בהתחלה:",
-        "Start a conversation": "אני משתף/ת את זה לא כתשובה סופית, אלא כהזמנה לשיחה:",
-        "Celebrate a milestone": "זה רגע ששווה לעצור, להעריך וללמוד ממנו:",
-        "Job-search visibility": "המסר הזה משקף גם את סוג העשייה וההשפעה שאני רוצה להביא לתפקיד הבא:",
-      } as Record<PostProfile["goal"], string>)[profile.goal]
-    : ({
-        "Share expertise": "Here is the professional insight that made the idea practical for me:",
-        "Tell a story": "The experience taught me something I could not see clearly at first:",
-        "Start a conversation": "I’m sharing this not as a final answer, but as an invitation to compare perspectives:",
-        "Celebrate a milestone": "This is a moment worth pausing to appreciate—and learn from:",
-        "Job-search visibility": "It also reflects the kind of work and impact I want to bring to my next role:",
-      } as Record<PostProfile["goal"], string>)[profile.goal];
-  const body = language === "he"
-    ? `${goalBridge}\n\nמה שהבנתי הוא ש${point}.\n\nעבור ${audience}, זו לא רק תיאוריה—זו דרך לקבל החלטות טובות יותר, ללמוד תוך כדי תנועה ולבנות אמון לאורך זמן.`
-    : `${goalBridge}\n\nWhat I keep coming back to is this: ${point}.\n\nFor ${audience}, this is more than an idea—it is a practical way to make better decisions, learn in motion, and build trust over time.`;
-  const platformOpening = profile.platform === "Instagram" ? "📌 " : profile.platform === "Facebook" ? "💭 " : "";
-  const extra = profile.length === "Long"
-    ? (language === "he" ? `\n\nשלוש שאלות שכדאי לקחת מכאן:\n1. מה כבר עובד?\n2. מה אפשר לפשט?\n3. מהו הצעד הקטן הבא?` : `\n\nThree questions worth taking away:\n1. What is already working?\n2. What could be simplified?\n3. What is the next small step?`)
-    : profile.length === "Short" ? "" : (language === "he" ? `\n\nהמטרה היא לא שלמות. המטרה היא תנועה עם כוונה.` : `\n\nThe goal is not perfection. The goal is intentional movement.`);
-  return `${platformOpening}${hook}\n\n${body}${extra}\n\n${cta}\n\n${hashtagSource} ${platformTag}`.trim();
-}
 
 const trafficLightMeta: Record<TrafficLight, { label: string; dot: string; card: string }> = {
   none: { label: "No signal", dot: "bg-white", card: "border-white/10" },
@@ -4760,14 +4727,14 @@ function WorkspaceHome() {
                 <button className="primary-button social-generate-button w-full sm:w-auto" onClick={createPostDraft} type="button"><WandSparkles className="h-4 w-4" /> {language === "he" ? "יצירת פוסט" : "Create my post"}</button>
               </div>
               <div className="social-preview">
-                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-orange-300">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div>{(() => { const PlatformIcon = postProfile.platform === "LinkedIn" ? Briefcase : postProfile.platform === "Instagram" ? Camera : MessageCircle; return <PlatformIcon aria-hidden="true" className="h-8 w-8" />; })()}</div>
-                <textarea aria-label="Social post draft" className="form-control mt-5 min-h-96 resize-y text-base leading-7" onChange={(event) => setGeneratedPost(event.target.value)} placeholder={language === "he" ? "אפשר לכתוב כאן פוסט באופן עצמאי, או להשתמש באשף ליצירת טיוטה." : "Write your own post here, or use the assistant to create a draft."} value={generatedPost} />
+                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider social-preview-kicker">{postProfile.platform} preview</p><h3 className="mt-1 font-semibold">{language === "he" ? "הפוסט שלך" : "Your post draft"}</h3><p className="mt-1 text-xs text-slate-500">{language === "he" ? "אפשר לערוך כל מילה לפני הפרסום" : "Edit every word before publishing"}</p></div>{(() => { const PlatformIcon = postProfile.platform === "LinkedIn" ? Briefcase : postProfile.platform === "Instagram" ? Camera : MessageCircle; return <PlatformIcon aria-hidden="true" className="h-8 w-8" />; })()}</div>
+                <textarea aria-label="Social post draft" className="form-control social-preview-text mt-5 resize-y text-base leading-7" onChange={(event) => setGeneratedPost(event.target.value)} placeholder={language === "he" ? "אפשר לכתוב כאן פוסט באופן עצמאי, או להשתמש באשף ליצירת טיוטה." : "Write your own post here, or use the assistant to create a draft."} value={generatedPost} />
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button className="secondary-button" disabled={!generatedPost.trim()} onClick={() => { void navigator.clipboard.writeText(generatedPost); setNotice(language === "he" ? "הפוסט הועתק 📋" : "Post copied 📋"); }} type="button"><Copy className="h-4 w-4" /> {language === "he" ? "העתקה" : "Copy"}</button>
-                  <button className="primary-button bg-orange-500 hover:bg-orange-400" disabled={!generatedPost.trim()} onClick={() => { void sharePost(); }} type="button"><Send className="h-4 w-4" /> {language === "he" ? "שיתוף מהטלפון" : "Share from device"}</button>
+                  <button className="primary-button" disabled={!generatedPost.trim()} onClick={() => { void sharePost(); }} type="button"><Send className="h-4 w-4" /> {language === "he" ? "שיתוף מהטלפון" : "Share from device"}</button>
                   <button className="secondary-button" onClick={() => { void openSocialPlatform(); }} type="button"><ExternalLink className="h-4 w-4" /> {language === "he" ? `פתיחת ${postProfile.platform}` : `Open ${postProfile.platform}`}</button>
                 </div>
-                <div className="mt-4 rounded-xl border border-orange-400/15 bg-orange-400/5 p-3 text-xs leading-5 text-slate-400"><strong className="text-orange-200">{language === "he" ? "פרסום בשליטתך:" : "You stay in control:"}</strong> {language === "he" ? "Carvio תעתיק את הפוסט ותפתח את הפלטפורמה. מטעמי פרטיות ובטיחות, רק אתם מאשרים את הפרסום הסופי." : "Carvio copies the post and opens the platform. For privacy and safety, only you approve the final publication."}</div>
+                <div className="social-preview-note mt-4 rounded-xl p-3 text-xs leading-5"><strong>{language === "he" ? "פרסום בשליטתך:" : "You stay in control:"}</strong> {language === "he" ? "Carvio תעתיק את הפוסט ותפתח את הפלטפורמה. מטעמי פרטיות ובטיחות, רק אתם מאשרים את הפרסום הסופי." : "Carvio copies the post and opens the platform. For privacy and safety, only you approve the final publication."}</div>
               </div>
             </div>
           )}
@@ -4836,7 +4803,7 @@ function WorkspaceHome() {
             <div className="offer-decision-visual" aria-hidden="true"><Scale className="h-8 w-8" /><span>{language === "he" ? "בהירות לפני החלטה" : "Clarity before commitment"}</span></div>
             <div className="tool-card-actions"><button aria-expanded={expandedTools.offer} className="secondary-button" onClick={() => setExpandedTools((current) => ({ ...current, offer: !current.offer, interview: false, cv: false, studio: false, social: false }))} type="button">{expandedTools.offer ? (language === "he" ? "סגירת המסמך" : "Close decision brief") : (language === "he" ? "פתיחת מסמך החלטה" : "Open decision brief")}<ChevronDown className={`h-4 w-4 transition ${expandedTools.offer ? "rotate-180" : ""}`} /></button></div>
           </div>
-          <Field label={language === "he" ? "בחירת הצעה לבדיקה" : "Choose an offer to review"}><select className="form-control" value={offerDecisionApplicationId} onChange={(event) => { const application = applications.find((item) => item.id === event.target.value); if (application) openOfferDecision(application); }}><option value="">{language === "he" ? "בחרו הצעה…" : "Choose an offer…"}</option>{applications.filter((item) => item.status === "Offer").map((item) => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{!applications.some((item) => item.status === "Offer") && <button className="secondary-button" onClick={() => switchView("applications")} type="button">{language === "he" ? "למועמדויות ולעדכון שלב" : "Review applications and update a stage"}</button>}
+          <Field label={language === "he" ? "בחירת הצעה לבדיקה" : "Choose an offer to review"}><select className="form-control" value={offerDecisionApplicationId} onChange={(event) => { const application = applications.find((item) => item.id === event.target.value); if (application) openOfferDecision(application); }}><option value="">{language === "he" ? "בחרו הצעה…" : "Choose an offer…"}</option>{applications.filter((item) => item.status === "Offer").map((item) => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{!applications.some((item) => item.status === "Offer") && <button className="secondary-button" onClick={() => switchView("applications")} type="button">{language === "he" ? "למועמדויות ולעדכון שלב" : "Review applications and update a stage"}</button>}{!applications.some((item) => item.status === "Offer") && <OfferQuickCheck language={language} />}
           {expandedTools.offer && <div className="interview-prep-workspace offer-decision-workspace"><div><h3>{language === "he" ? "מסמך ההחלטה שלכם" : "Your offer decision brief"}</h3><p>{language === "he" ? "השלימו את החסר, כתבו מה חשוב לכם ואמתו כל תנאי מול ההצעה הרשמית." : "Fill the gaps, capture what matters to you, and verify every term against the official offer."}</p></div>{offerDecisionApplicationId ? <><textarea aria-label={language === "he" ? "מסמך החלטה על הצעה" : "Offer decision brief"} className="form-control" onChange={(event) => { const value = event.target.value; setOfferDecisionDraft(value); setApplications((items) => items.map((item) => item.id === offerDecisionApplicationId ? { ...item, offerDetails: { ...item.offerDetails, decisionBrief: value, decisionBriefUpdatedAt: new Date().toISOString() } } : item)); }} value={offerDecisionDraft} /><p role="status">{language === "he" ? "העריכה נשמרת אוטומטית בתוך המשרה שנבחרה." : "Edits are saved automatically inside the selected role."}</p><div className="workspace-context-actions"><button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(offerDecisionDraft); setNotice(language === "he" ? "מסמך ההחלטה הועתק." : "Offer decision brief copied."); }} type="button"><Copy className="h-4 w-4" />{language === "he" ? "העתקה" : "Copy brief"}</button></div></> : <div className="interview-prep-empty"><Scale className="h-7 w-7" /><strong>{language === "he" ? "פתחו הצעה כדי להתחיל" : "Open an offer to begin"}</strong><p>{language === "he" ? "מתוך סביבת מועמדות בשלב הצעה, בחרו ‘בדיקת ההצעה’." : "From an application at Offer stage, choose ‘Review offer’."}</p></div>}</div>}
         </section>
 
