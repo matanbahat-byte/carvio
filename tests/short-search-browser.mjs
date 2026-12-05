@@ -20,7 +20,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA source role',company:'QA source company',location:'Tel Aviv',jobDescription:'Requirements\nSQL\n3 years of experience',descriptionStatus:'available'}}}));
  await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill(lang==='he'?'מנהל משאבי אנוש':'VP HR');await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
  await Promise.all([page.waitForURL(u=>u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
- await page.locator('#public-job-url').waitFor({state:'attached'});await page.waitForTimeout(500);
+ await page.locator('form[data-public-job-track]').waitFor({state:'attached'});await page.waitForTimeout(500);
  assert.equal(await page.evaluate(()=>scrollY),0,'Search starts at top');
  const sources=page.locator('a[data-search-provider]');assert.equal(await sources.first().getAttribute('data-search-provider'),'linkedin');
  for(const source of await sources.all()){assert.equal(await source.getAttribute('target'),'_blank');} const more=page.locator('#search-sources details').first().locator('summary');await more.click();for(const source of await sources.all()){assert.ok(await source.isVisible());const box=await source.boundingBox();assert.ok(box&&box.height>=44,`Source touch target ${await source.getAttribute('data-search-provider')}: ${box?.height}`);}await more.click();
@@ -33,26 +33,25 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  assert.deepEqual(violations.map(v=>({id:v.id,nodes:v.nodes.length})),[],'Public search accessibility');
  if([390,1440].includes(width))await page.screenshot({path:`${artifactDir}/after-${lang}-${width}.png`,fullPage:true,caret:'initial'});
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),lang==='he'?'מנהל משאבי אנוש':'VP HR');
- await page.locator('details').filter({has:page.locator('#public-job-url')}).locator('summary').first().click();await page.locator('#public-job-url').waitFor();await page.waitForFunction(()=>!document.querySelector('#public-job-url').form.querySelector('button').disabled);
  const [external]=await Promise.all([context.waitForEvent('page'),sources.first().click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
- await page.locator('#public-job-url').fill('https://jobs.lever.co/qa/12345678-abcd-abcd-abcd-123456789012');
- await page.locator('#public-job-url').locator('..').getByRole('button',{name:lang==='he'?'בדיקת הפרטים':'Review details',exact:true}).click();
- await page.locator('#capture-role').waitFor();await page.waitForFunction(()=>document.querySelector('#capture-role')?.value==='QA source role');
- await page.locator('#capture-role').fill('QA manually edited role');await page.waitForTimeout(200);await page.reload();await page.locator('#capture-role').waitFor();assert.equal(await page.locator('#capture-role').inputValue(),'QA manually edited role');
+ const manualRole=lang==='he'?'תפקיד בדיקה ידני':'QA manual role';
+ await page.locator('#public-track-role').fill(manualRole);
+ await page.locator('#public-track-company').fill(lang==='he'?'חברת בדיקה':'QA company');
+ await page.locator('[data-track-status="Applied"]').click();
+ await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
+ await page.locator('form[data-public-job-track] button[type=submit]').click();
+ await page.getByTestId('capture-saved-status').waitFor();
  await page.addScriptTag({content:axeSource});
  const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[role=dialog]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
- assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Capture review accessibility');
+ assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Saved application accessibility');
  for(const control of await page.getByRole('dialog').locator('button,input,select,summary').all()){
-  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Review control touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Review control not horizontally clipped');
+  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Saved dialog control touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Saved dialog control not horizontally clipped');
  }
-
- await page.getByRole('button',{name:lang==='he'?'שמירת המשרה':'Save job',exact:true}).click();
- await page.getByTestId('capture-career-tools').waitFor();
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')));assert.equal(saved.length,1);assert.equal(saved[0].role,'QA manually edited role');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')));assert.equal(saved.length,1);assert.equal(saved[0].role,manualRole);assert.equal(saved[0].status,'Applied');
  await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
  await page.locator('#cv-lab').waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`No overflow ${lang} ${width}`);
  assert.deepEqual(errors,[]);
- console.log(`PASS short journey ${lang} ${width}: top, sources, return, review, edit/reload, save, CV context, overflow`);
+ console.log(`PASS short journey ${lang} ${width}: top, sources, return, manual track, save, CV context, overflow`);
  } finally {await browser.close();}
 }
