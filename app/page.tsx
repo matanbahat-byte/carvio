@@ -390,7 +390,7 @@ const uiCopy = {
     todayFocus: "Today’s focus", careerTools: "Career tools", support: "Insights & support",
     applicationIntro: "Focus on one opportunity at a time.", networkingIntro: "Keep warm relationships moving naturally.", toolsIntro: "Open only the tool you need right now.", supportIntro: "Understand your search, reset after setbacks, and personalize Carvio.",
     ready: "Ready to move", low: "Low energy", difficult: "This feels difficult",
-    applicationsEyebrow: "Job applications", activeOpportunities: "Active opportunities", addApplication: "Add application", networkingTitle: "Warm connections", addContact: "Add contact",
+    applicationsEyebrow: "Job applications", activeOpportunities: "Active opportunities", addApplication: "Add to tracking", networkingTitle: "Warm connections", addContact: "Add contact",
     nextBestAction: "Next Best Action", nextMoves: "The moves most likely to create momentum", prioritized: "Prioritized from your data",
     reflection: "Your reflection space", whatHelps: "What would help right now?", destination: "Choose a clear destination—no guessing, no endless settings list.",
     preferences: "Settings", preferencesTitle: "Make Carvio feel right for you", appearance: "Appearance", appearanceHelp: "Light, dark and color themes", language: "Language", privacy: "Data & privacy", privacyHelp: "Backup, restore or delete data", pilotFeedback: "Pilot feedback", pilotFeedbackHelp: "Help shape the next version",
@@ -405,7 +405,7 @@ const uiCopy = {
     todayFocus: "המיקוד להיום", careerTools: "כלי קריירה", support: "תובנות ותמיכה",
     applicationIntro: "להתמקד בכל הזדמנות בנפרד.", networkingIntro: "לשמור על קשרים חמים ולהניע אותם בטבעיות.", toolsIntro: "לפתוח רק את הכלי שנחוץ לך עכשיו.", supportIntro: "להבין את החיפוש, להתאושש מאכזבות ולהתאים את Carvio אליך.",
     ready: "מוכן להתקדם", low: "מעט אנרגיה", difficult: "זה מרגיש קשה",
-    applicationsEyebrow: "מועמדויות לעבודה", activeOpportunities: "הזדמנויות פעילות", addApplication: "הוספת מועמדות", networkingTitle: "קשרים חמים", addContact: "הוספת איש קשר",
+    applicationsEyebrow: "מועמדויות לעבודה", activeOpportunities: "הזדמנויות פעילות", addApplication: "הוספה למעקב", networkingTitle: "קשרים חמים", addContact: "הוספת איש קשר",
     nextBestAction: "הפעולה המומלצת הבאה", nextMoves: "הצעדים שסביר ביותר שייצרו תנופה", prioritized: "מתועדף לפי הנתונים שלך",
     reflection: "מרחב להתבוננות", whatHelps: "מה יעזור לך עכשיו?", destination: "בחרו יעד ברור—בלי לנחש ובלי רשימת הגדרות אינסופית.",
     preferences: "הגדרות", preferencesTitle: "להתאים את Carvio אליך", appearance: "תצוגה", appearanceHelp: "מצב בהיר, כהה וערכות צבעים", language: "שפה", privacy: "מידע ופרטיות", privacyHelp: "גיבוי, שחזור או מחיקת מידע", pilotFeedback: "משוב על הפיילוט", pilotFeedbackHelp: "עזרו לנו לעצב את הגרסה הבאה",
@@ -5305,7 +5305,7 @@ function WorkspaceHome() {
             <label><Search className="h-5 w-5" /><input autoFocus onChange={(event) => setCommandQuery(event.target.value)} placeholder={language === "he" ? "חיפוש או פקודה…" : "Search or type a command…"} value={commandQuery} /><kbd>ESC</kbd></label>
             <div className="command-results">
               {[
-                { label: language === "he" ? "הוספת מועמדות" : "Add application", icon: "💼", action: () => openQuickAdd() },
+                { label: language === "he" ? "הוספה למעקב" : "Add to tracking", icon: "💼", action: () => openQuickAdd() },
                 { label: language === "he" ? "לכידה חכמה מקישור" : "Smart capture from URL", icon: "✨", action: () => setShowSmartCapture(true) },
                 { label: language === "he" ? "הוספת איש קשר" : "Add networking contact", icon: "🤝", action: () => openNewContact() },
                 { label: language === "he" ? "חיפוש משרות" : "Search jobs", icon: "🔎", action: () => switchView("search") },
@@ -5329,7 +5329,7 @@ function WorkspaceHome() {
       </Modal>}
 
       {showApplicationModal && (
-        <Modal title={language === "he" ? (editingApplicationId ? "עריכת מועמדות" : "הוספת מועמדות") : (editingApplicationId ? "Edit application" : "Add application")} description={language === "he" ? "תעדו את ההזדמנות, מצב התהליך, לוחות הזמנים והצעד הבא." : "Capture the opportunity, its signal, timing, and your next move."} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={() => setShowApplicationModal(false)}>
+        <Modal title={language === "he" ? (editingApplicationId ? "עריכת מועמדות" : "הוספה למעקב") : (editingApplicationId ? "Edit application" : "Add to tracking")} description={language === "he" ? "תעדו את ההזדמנות, מצב התהליך, לוחות הזמנים והצעד הבא." : "Capture the opportunity, its signal, timing, and your next move."} closeLabel={language === "he" ? "סגירת החלון" : "Close modal"} onClose={() => setShowApplicationModal(false)}>
           <form className="application-form-compact space-y-4" onInvalid={() => setApplicationValidationAttempted(true)} onSubmit={saveApplication}>
             {!editingApplicationId && <div className="workflow-help"><figure className="workflow-illustration"><Image alt={language === "he" ? "איור של הוספת מועמדות במהירות למסלול מסודר" : "Illustration of quickly adding an application to an organized path"} fill sizes="180px" src="/carvio-fast-capture-v1.jpg" /></figure><div><strong>{language === "he" ? "מתחילים רק במה שחשוב עכשיו" : "Start with only what matters now"}</strong><small>{language === "he" ? "חברה, תפקיד והפעולה הבאה. אפשר להשלים פרטים נוספים בהמשך." : "Company and role are required. Next action and other details can be added now or later."}</small></div></div>}
             <datalist id="application-source-options">{["LinkedIn", "Company careers page", "Referral", "Recruiter", "Indeed", "Google Jobs", "Networking", "Job board", "Other"].map((option) => <option key={option} value={option} />)}</datalist>
