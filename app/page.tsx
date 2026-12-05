@@ -1,4 +1,5 @@
 "use client";
+import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { homeNextSteps } from "@/lib/home-next-steps";
@@ -4173,6 +4174,9 @@ function WorkspaceHome() {
           <strong>CARVIO</strong>
           {languageSwitcher}
         </header>
+        <div className="welcome-card-badge-row">
+          <span className="welcome-card-circle" role="img" aria-label={language === "he" ? "כרטיס הקריירה - בקרוב" : "Career card - coming soon"}><strong>{language === "he" ? "כרטיס הקריירה" : "Career card"}<em>{language === "he" ? "בקרוב" : "Coming soon"}</em></strong></span>
+        </div>
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
