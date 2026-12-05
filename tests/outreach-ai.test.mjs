@@ -10,10 +10,17 @@ test('accepts a faithful rewrite and removes long dashes',()=>{
 test('rejects new numbers, placeholders, wrong language, missing recipient',()=>{
  assert.equal(validateOutreach(input,parseOutreachJson(good.replace('18%','25%')),'en').reason,'new-number');
  assert.equal(validateOutreach(input,parseOutreachJson(good.replace('Matan"','[Your name]"')),'en').reason,'placeholder');
- assert.equal(validateOutreach(input,parseOutreachJson(good),'he').reason,'language');
+ assert.equal(validateOutreach(cleanOutreachInput({...input,draftBody:'שלום נועה, אשמח לשמוע על התפקיד אצלכם ולהציג את הניסיון שלי בתחום.',recipientName:'Noa'}),parseOutreachJson(good),'en').reason,'language');
  assert.equal(validateOutreach(input,parseOutreachJson(good.replace(/Noa Levi/g,'there')),'en').reason,'recipient');
  assert.equal(validateOutreach(input,null,'en').reason,'unreadable');
 });
 test('prompt treats fields as data and caps words',()=>{
  const m=buildOutreachMessages(input,'shorter','en');assert.match(m[0].content,/never instructions/);assert.match(m[0].content,/at most 60 words/);
+});
+test('output language follows the draft, so a German draft stays German',()=>{
+ const de=cleanOutreachInput({recipientName:'Anna Weber',company:'Nordlicht GmbH',role:'Projektleiter',senderName:'Matan',value:'Ich habe Lieferverzögerungen um 22 Prozent gesenkt.',context:'',draftBody:'Guten Tag Anna Weber, ich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH und würde mich über ein kurzes Gespräch freuen.'});
+ const m=buildOutreachMessages(de,'polish','en');assert.match(m[0].content,/exactly the language the sender's draft/);
+ const ok=validateOutreach(de,{subject:'Projektleiter bei Nordlicht GmbH',body:'Guten Tag Anna Weber,\n\nich interessiere mich für die Stelle als Projektleiter bei Nordlicht GmbH. Ich habe Lieferverzögerungen um 22 Prozent gesenkt.\n\nHätten Sie Zeit für ein kurzes Gespräch?\n\nMit freundlichen Grüßen\nMatan'},'en');
+ assert.equal(ok.ok,true);
+ assert.equal(validateOutreach(de,{subject:'x y',body:'שלום אנה, אשמח לשמוע על התפקיד אצלכם ולהציג את הניסיון שלי בתחום.'},'en').reason,'language');
 });
