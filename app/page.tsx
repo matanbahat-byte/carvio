@@ -1420,6 +1420,7 @@ function WorkspaceHome() {
   const [messageProfile, setMessageProfile] = useState<MessageProfile>(emptyMessageProfile);
   const [messageContext, setMessageContext] = useState<MessageContext | null>(null);
   const [generatedMessage, setGeneratedMessage] = useState("");
+  const [outreachAi, setOutreachAi] = useState<{ status: "idle" | "busy" | "error"; error?: string; suggestion?: { subject: string; body: string; mode: "polish" | "shorter" } }>({ status: "idle" });
   const [draftProvenance, setDraftProvenance] = useState<MessageProvenance | null>(null);
   const [draftManuallyEdited, setDraftManuallyEdited] = useState(false);
   const [messageSubjectDraft, setMessageSubjectDraft] = useState("");
@@ -3884,6 +3885,24 @@ function WorkspaceHome() {
     setNotice(language === "he" ? "טיוטת הפוסט מוכנה לעריכה" : "Your post draft is ready to edit");
   }
 
+  async function improveOutreachWithAi(mode: "polish" | "shorter") {
+    if (!generatedMessage.trim() || outreachAi.status === "busy") return;
+    setOutreachAi({ status: "busy" });
+    try {
+      const res = await fetch("/api/outreach-ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: language, mode, input: { recipientType: messageProfile.recipientType, intent: messageProfile.intent, tone: messageProfile.tone, recipientName: messageProfile.recipientName, company: messageProfile.company, role: messageProfile.role, senderName: messageProfile.senderName, value: messageProfile.value, context: messageProfile.context, draftSubject: messageSubjectDraft, draftBody: generatedMessage } }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setOutreachAi({ status: "error", error: String(data?.error || "upstream") }); return; }
+      setOutreachAi({ status: "idle", suggestion: { subject: String(data.subject || ""), body: String(data.body || ""), mode } });
+    } catch { setOutreachAi({ status: "error", error: "upstream" }); }
+  }
+  function outreachAiErrorText(code: string) {
+    const he = language === "he";
+    if (code === "unavailable") return he ? "העזרה החכמה לא זמינה כרגע. הטיוטה שלכם נשארה כמו שהיא." : "The AI helper is not available right now. Your draft is unchanged.";
+    if (code === "user-limit" || code === "global-limit") return he ? "הגעתם למכסה היומית של העזרה החכמה. הטיוטה שלכם נשארה." : "You reached today's limit for the AI helper. Your draft is unchanged.";
+    if (code.startsWith("rejected")) return he ? "ההצעה לא עברה את בדיקות הנאמנות לטיוטה שלכם, אז לא הצגנו אותה. אפשר לנסות שוב." : "The suggestion did not pass the check against your own draft, so it was not shown. You can try again.";
+    return he ? "לא הצלחנו לקבל הצעה. הטיוטה שלכם נשארה, אפשר לנסות שוב." : "We could not get a suggestion. Your draft is unchanged, you can try again.";
+  }
+
   async function sharePost() {
     if (!generatedPost.trim()) return;
     if (navigator.share) {
@@ -4711,6 +4730,23 @@ function WorkspaceHome() {
                 <details className="message-premium-disclosure message-provenance-disclosure"><summary>{language === "he" ? "על מה מבוססת הטיוטה?" : "What is this draft based on?"}</summary><MessageTrustCard snapshot={draftProvenance} changed={Boolean(draftProvenance && messageInputsChanged(draftProvenance, messageProfile, language))} edited={draftManuallyEdited} language={language} /></details>
                 <label className="message-subject-field"><span>{language === "he" ? "נושא" : "Subject"}</span><input className="form-control" dir={language === "he" ? "rtl" : "ltr"} onChange={(event) => { setMessageSubjectDraft(event.target.value); setDraftManuallyEdited(true); }} value={messageSubjectDraft} /></label>
                 <textarea aria-label={language === "he" ? "טיוטת פנייה ניתנת לעריכה" : "Editable outreach message"} className="form-control message-draft-editor" dir={language === "he" ? "rtl" : "ltr"} onChange={(event) => { setGeneratedMessage(event.target.value); setDraftManuallyEdited(true); recordActionEvent("message_draft_edited", messageContext?.applicationId || messageContext?.contactId || "draft"); }} ref={messageDraftRef} value={generatedMessage} />
+                <div className="outreach-ai" data-outreach-ai>
+                  <div className="outreach-ai-actions">
+                    <button className="secondary-button" disabled={outreachAi.status === "busy"} onClick={() => { void improveOutreachWithAi("polish"); }} type="button" data-outreach-ai-polish><Sparkles className="h-4 w-4" />{outreachAi.status === "busy" ? (language === "he" ? "מנסחים…" : "Writing…") : (language === "he" ? "ליטוש חכם" : "Polish with AI")}</button>
+                    <button className="secondary-button" disabled={outreachAi.status === "busy"} onClick={() => { void improveOutreachWithAi("shorter"); }} type="button" data-outreach-ai-shorter>{language === "he" ? "גרסה קצרה" : "Make it shorter"}</button>
+                  </div>
+                  <small>{language === "he" ? "שירות AI חינמי מלטש את הטיוטה שלכם. פרטי קשר מוסרים לפני השליחה, ושום דבר לא נשלח לנמען." : "A free AI service polishes your draft. Contact details are removed first, and nothing is sent to the recipient."}</small>
+                  {outreachAi.status === "error" && <p className="outreach-ai-note" role="status">{outreachAiErrorText(outreachAi.error || "")}</p>}
+                  {outreachAi.suggestion && <div className="outreach-ai-suggestion" role="status">
+                    <strong>{language === "he" ? "ההצעה לטיוטה" : "Suggested version"}</strong>
+                    <p className="outreach-ai-subject" dir={language === "he" ? "rtl" : "ltr"}>{outreachAi.suggestion.subject}</p>
+                    <pre dir={language === "he" ? "rtl" : "ltr"}>{outreachAi.suggestion.body}</pre>
+                    <div className="outreach-ai-actions">
+                      <button className="primary-button" onClick={() => { const next = outreachAi.suggestion; if (!next) return; setGeneratedMessage(next.body); setMessageSubjectDraft(next.subject); setDraftManuallyEdited(true); setOutreachAi({ status: "idle" }); setNotice(language === "he" ? "ההצעה הוחלפה בטיוטה. אפשר לערוך כל מילה." : "Suggestion applied. Every word is still editable."); }} type="button">{language === "he" ? "להשתמש בהצעה" : "Use this version"}</button>
+                      <button className="secondary-button" onClick={() => setOutreachAi({ status: "idle" })} type="button">{language === "he" ? "להשאיר את שלי" : "Keep mine"}</button>
+                    </div>
+                  </div>}
+                </div>
                 <div className="message-draft-actions">
                   <button className="secondary-button" onClick={() => { void copyMessageText(false); }} type="button"><Copy className="h-4 w-4" /> {language === "he" ? "העתקת ההודעה" : "Copy message"}</button>
                   <div className="email-handoff-control">
