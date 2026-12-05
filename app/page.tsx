@@ -2,7 +2,7 @@
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { homeNextSteps } from "@/lib/home-next-steps";
-import { SampleApplicationsBoard } from "@/components/sample-applications-board";
+import { SampleApplicationsBoard, SampleBoardMini } from "@/components/sample-applications-board";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
@@ -4183,6 +4183,7 @@ function WorkspaceHome() {
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "מעקב הגשות" : "Track applications"}</button>
             </div>
+            {applications.length === 0 && <SampleBoardMini language={language} />}
             {applications.length > 0 && <button type="button" className="welcome-my-applications" data-landing-action="my-applications" onClick={() => { enterWorkspace(); switchView("applications"); }}><BriefcaseBusiness className="h-5 w-5" /><span>{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</span><strong>{applications.filter(item => isActiveApplicationStatus(item.status)).length || applications.length}</strong></button>}
             <details className="welcome-signin-details"><summary>{language === "he" ? "כניסה / הרשמה" : "Sign in / Sign up"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />

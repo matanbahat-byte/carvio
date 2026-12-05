@@ -11522,3 +11522,13 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 @media (min-width: 768px) { .sample-board-scroll { --row: 4.4rem; max-height: calc(var(--row) * 4.4); } }
 .sample-board-scroll { max-height: none; overflow: visible; }
 @media (min-width: 768px) { .sample-board-scroll { max-height: none; } }
+
+/* Mini preview of the sample board, under the Track applications button */
+.sample-mini { position: relative; width: 100%; max-width: 21rem; margin: .7rem auto 0; padding: .55rem .65rem .35rem; border: 1px solid #b8e4dc; border-radius: 1rem; background: rgba(255,255,255,.85); text-align: start; }
+.sample-mini-tag { display: inline-block; margin-bottom: .2rem; padding: .1rem .5rem; border-radius: 999px; background: #e1f6f1; color: #0b5d55; font-size: .7rem; font-weight: 800; }
+.sample-mini ul { margin: 0; padding: 0; list-style: none; }
+.sample-mini li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-top: 1px solid #e3f2ee; }
+.sample-mini-main { display: grid; min-width: 0; line-height: 1.25; }
+.sample-mini-main strong { font-size: .88rem; font-weight: 800; color: #0b4f49; overflow-wrap: anywhere; }
+.sample-mini-main span { font-size: .78rem; color: #526b63; }
+.sample-mini .sample-status { padding: .12rem .5rem; font-size: .7rem; }
