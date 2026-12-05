@@ -1,3 +1,4 @@
+// Env: GROQ_API_KEY is set Preview-only, scoped to the career-card branch. Never enable it for Production without explicit approval.
 import { buildCardMessages, parseAiCard, splitList, stripContact, type CardInput } from "@/lib/career-card";
 import { makeQuota } from "@/lib/cv-ai-guard";
 
