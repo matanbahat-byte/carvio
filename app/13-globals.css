@@ -11538,3 +11538,12 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .welcome-alerts-link:hover, .welcome-alerts-link:focus-visible { background: #d9f3ed; }
 #job-alerts { scroll-margin-top: .75rem; }
 .welcome-primary-actions .welcome-alerts-link { margin: 0 auto; }
+
+.outreach-ai { display: grid; gap: .6rem; margin: .8rem 0; padding: .8rem; border: 1px solid #99d9cf; border-radius: 1rem; background: #f4fbf9; }
+.outreach-ai-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.outreach-ai small { color: #2f5f59; line-height: 1.45; }
+.outreach-ai-note { color: #0b5e55; font-size: .9rem; }
+.outreach-ai-suggestion { display: grid; gap: .5rem; padding: .8rem; border-radius: .9rem; background: #fff; border: 1px solid #99d9cf; color: #0f3d38; }
+.outreach-ai-suggestion strong { color: #087e73; }
+.outreach-ai-subject { font-weight: 800; }
+.outreach-ai-suggestion pre { white-space: pre-wrap; font: inherit; line-height: 1.6; margin: 0; }
