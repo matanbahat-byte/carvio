@@ -46,7 +46,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
   }, [open, language, real]);
   const heading = t("ניהול מועמדויות", "Manage applications");
   return (
-    <section className="sample-board-section" aria-labelledby="sample-board-title" dir={he ? "rtl" : "ltr"}>
+    <section className="sample-board-section" id="applications-board" aria-labelledby="sample-board-title" dir={he ? "rtl" : "ltr"}>
       <h2 id="sample-board-title">{heading}</h2>
       <p className="sample-board-lead">{t("תראו מה שמרתם, לאן הגשתם ועל מה כדאי לעקוב.", "See what you saved, where you applied and what to follow up on.")}</p>
       <div className="sample-board-card">
