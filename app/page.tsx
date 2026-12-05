@@ -4175,6 +4175,7 @@ function WorkspaceHome() {
         </header>
         <section className="welcome-hero">
           <div className="welcome-copy">
+            <span className="welcome-free-circle" data-testid="welcome-free-circle"><strong>{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</strong></span>
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
             <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
             <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
