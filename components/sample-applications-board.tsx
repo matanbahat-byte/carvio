@@ -49,7 +49,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
     <section className="sample-board-section" id="applications-board" aria-labelledby="sample-board-title" dir={he ? "rtl" : "ltr"}>
       <h2 id="sample-board-title">{heading}</h2>
       <p className="sample-board-lead">{t("תראו מה שמרתם, לאן הגשתם ועל מה כדאי לעקוב.", "See what you saved, where you applied and what to follow up on.")}</p>
-      <div className="sample-board-card">
+      <div className="sample-board-card" hidden={real && mine.length <= 3}>
         <header>
           <h3>{real ? t("המועמדויות שלי", "My applications") : t("כך נראה לוח מועמדויות", "What an applications board looks like")}</h3>
           {!real && <span className="sample-board-tag">{t("לוח לדוגמה", "Sample board")}</span>}
@@ -57,7 +57,7 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
         <div className="sample-board-scroll-wrap">
           <div className="sample-board-scroll" ref={scroller} role="region" aria-label={real ? t("המועמדויות שלי", "My applications") : t("לוח מועמדויות לדוגמה", "Sample applications board")} data-sample-board-scroll>
             {real ? <ul>
-              {mine.slice(0, 3).map((row) => (
+              {mine.slice(3, 6).map((row) => (
                 <li key={row.id} data-real-row={row.id} data-tone={row.tone}>
                   <button type="button" onClick={() => onOpenRow?.(row.id)}>
                     <span className="sample-row-main">
@@ -100,14 +100,23 @@ export function SampleApplicationsBoard({ language, applicationsCount, onAddFirs
   );
 }
 
-// Small preview of the same fictional rows, shown under the Track applications button.
-export function SampleBoardMini({ language }: { language: "he" | "en" }) {
+// Small preview under the Track applications button. Guests see fictional rows, users with saved
+// applications see their first three real rows (the rest sit in the board below).
+export function SampleBoardMini({ language, mine = [], onOpenMine }: { language: "he" | "en"; mine?: MineRow[]; onOpenMine?: () => void }) {
   const he = language === "he";
+  const real = mine.length > 0;
   return (
-    <div className="sample-mini" data-sample-mini dir={he ? "rtl" : "ltr"} role="group" aria-label={he ? "תצוגה מקדימה: לוח מועמדויות לדוגמה" : "Preview: sample applications board"}>
-      <span className="sample-mini-tag">{he ? "לוח לדוגמה" : "Sample board"}</span>
+    <div className="sample-mini" data-sample-mini={real ? "mine" : "sample"} dir={he ? "rtl" : "ltr"} role="group" aria-label={real ? (he ? "המועמדויות שלי" : "My applications") : (he ? "תצוגה מקדימה: לוח מועמדויות לדוגמה" : "Preview: sample applications board")}>
+      <span className="sample-mini-tag">{real ? (he ? "המועמדויות שלי" : "My applications") : (he ? "לוח לדוגמה" : "Sample board")}</span>
       <ul>
-        {ROWS.slice(0, 3).map((row) => (
+        {real ? mine.slice(0, 3).map((row) => (
+          <li key={row.id} data-tone={row.tone} data-mini-real-row={row.id}>
+            <button type="button" onClick={onOpenMine}>
+              <span className="sample-mini-main"><strong dir="auto"><bdi>{row.role}</bdi></strong>{row.company && <span dir="auto"><bdi>{row.company}</bdi></span>}</span>
+              <span className={`sample-status sample-status-${row.tone}`}>{row.statusText}</span>
+            </button>
+          </li>
+        )) : ROWS.slice(0, 3).map((row) => (
           <li key={row.id} data-tone={row.status}>
             <span className="sample-mini-main"><strong dir="auto"><bdi>{row.role[language]}</bdi></strong><span dir="auto"><bdi>{row.company[language]}</bdi></span></span>
             <span className={`sample-status sample-status-${row.status}`}>{STATUS[row.status][language]}</span>
