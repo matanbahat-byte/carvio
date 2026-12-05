@@ -100,7 +100,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     <div className="access-shell-actions">
       <Link className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></Link>
       <Link className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></Link>
-      <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Add application</span><span className="shell-he" lang="he">הוספת מועמדות</span></Link>
+      <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Track applications</span><span className="shell-he" lang="he">מעקב הגשות</span></Link>
     </div>
   </main>;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
