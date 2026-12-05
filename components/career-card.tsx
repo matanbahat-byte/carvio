@@ -19,7 +19,7 @@ const copy = {
     nick: "כינוי", skills: "כוחות על (מופרדים בפסיק)", cv: "קישור לקורות חיים", cvToggle: "הצגת קישור לקורות חיים בכרטיס המשותף", cvOff: "כבוי כברירת מחדל. הקישור לא ישותף אלא אם הפעלתם.", cvBad: "הקישור לא תקין",
     share: "שיתוף", linkedin: "LinkedIn", whatsapp: "WhatsApp", email: "אימייל", copyLink: "העתקת קישור", copied: "הקישור הועתק", nativeShare: "שיתוף מהמכשיר",
     privacy: "הכרטיס נשמר רק במכשיר הזה. בקישור המשותף יש רק מה שמופיע בכרטיס.", startOver: "כרטיס חדש", viewCta: "יצירת כרטיס משלך", viewBad: "הקישור לכרטיס לא תקין.",
-    needRole: "כתבו לפחות תפקיד אחד", photoErr: "לא הצלחנו לקרוא את התמונה", cvLink: "קורות חיים", home: "לדף הבית",
+    needRole: "כתבו לפחות תפקיד אחד", aiNote: "ה-AI כותב את הכרטיס ממה שמילאתם. הטקסט נשלח למודל חיצוני ולא נשמר אצלנו.", aiBadge: "נוצר עם AI, שום דבר לא נשמר", aiBusy: "ה-AI עמוס כרגע, אז הכרטיס נוצר בגרסה הפשוטה. אפשר לערוך הכול.", headlineLabel: "כותרת", photoErr: "לא הצלחנו לקרוא את התמונה", cvLink: "קורות חיים", home: "לדף הבית",
   },
   en: {
     kicker: "Career card", title: "Your card. In seconds.", sub: "Tell us a few things and CARVIO builds a card you can share. You can edit everything afterwards.",
@@ -31,7 +31,7 @@ const copy = {
     nick: "Nickname", skills: "Superpowers (comma separated)", cv: "CV link", cvToggle: "Show a CV link on the shared card", cvOff: "Off by default. The link is not shared unless you switch it on.", cvBad: "That link doesn't look valid",
     share: "Share", linkedin: "LinkedIn", whatsapp: "WhatsApp", email: "Email", copyLink: "Copy link", copied: "Link copied", nativeShare: "Share from device",
     privacy: "Your card is saved on this device only. A shared link contains only what's on the card.", startOver: "New card", viewCta: "Make your own card", viewBad: "This card link isn't valid.",
-    needRole: "Add at least one role", photoErr: "Couldn't read that photo", cvLink: "CV", home: "Home",
+    needRole: "Add at least one role", aiNote: "AI writes your card from what you enter. Your text is sent to an outside AI model and is not saved by us.", aiBadge: "Generated with AI, nothing is saved", aiBusy: "The AI is busy right now, so this card was built with our simple generator. You can edit everything.", headlineLabel: "Headline", photoErr: "Couldn't read that photo", cvLink: "CV", home: "Home",
   },
 } as const;
 
@@ -59,17 +59,19 @@ function CardFace({ card, lang }: { card: CareerCardData; lang: CardLang }) {
   const t = copy[lang];
   const cv = card.cvShared ? safeHttpUrl(card.cvUrl) : "";
   const initial = (card.name || "C").trim().slice(0, 1).toUpperCase();
-  return <article className={`cc-card cc-${card.theme}`} dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="career-card">
+  return <article className={`cc-card cc-${card.theme} cc-pop`} dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="career-card">
     <div className="cc-hero">
       <span className="cc-tag">{t.cardNo} {cardNumber(card.name)}</span>
-      <span className="cc-sticker">{t.open}</span>
+      <span className="cc-sticker"><b>{t.open}</b></span>
       <h2 className="cc-nick">{card.nickname}</h2>
     </div>
+    <div className="cc-ticker" aria-hidden="true"><span>{Array.from({ length: 6 }).map((_, i) => <em key={i}>{t.open} ✦ {t.seeking} ✦ </em>)}</span></div>
     <div className="cc-avatar" aria-hidden={!card.photo}>
       {card.photo ? <img src={card.photo} alt={card.name} /> : <span>{initial}</span>}
     </div>
     <div className="cc-body">
       <p className="cc-name">{card.name || (lang === "he" ? "השם שלך" : "Your name")}</p>
+      {card.headline && <p className="cc-headline">{card.headline}</p>}
       {card.city && <p className="cc-city">{card.city}</p>}
       <p className="cc-label">{t.seeking}</p>
       <ul className="cc-chips cc-roles">{card.roles.map(r => <li key={r}>{r}</li>)}</ul>
@@ -90,6 +92,8 @@ export function CareerCard({ language }: { language: CardLang }) {
   const [card, setCard] = useState<CareerCardData | null>(null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
+  const [aiNotice, setAiNotice] = useState("");
+  const [regen, setRegen] = useState(false);
   const [error, setError] = useState("");
   const [skillsText, setSkillsText] = useState("");
   const [rolesText, setRolesText] = useState("");
@@ -108,7 +112,7 @@ export function CareerCard({ language }: { language: CardLang }) {
     try {
       const saved = window.localStorage.getItem(STORE);
       const parsed = saved ? JSON.parse(saved) as CareerCardData : null;
-      if (parsed && Array.isArray(parsed.roles) && Array.isArray(parsed.skills)) { setCard(parsed); setSkillsText(parsed.skills.join(", ")); setRolesText(parsed.roles.join(", ")); setStep("card"); }
+      if (parsed && Array.isArray(parsed.roles) && Array.isArray(parsed.skills)) { setCard({ ...parsed, headline: parsed.headline || parsed.roles.join(" · "), ai: !!parsed.ai }); setSkillsText(parsed.skills.join(", ")); setRolesText(parsed.roles.join(", ")); setStep("card"); }
     } catch { /* ignore broken saved data */ }
     return () => window.clearTimeout(timer.current);
   }, [language]);
@@ -128,13 +132,41 @@ export function CareerCard({ language }: { language: CardLang }) {
     } catch { setError(t.photoErr); }
   }
 
-  function make(event: React.FormEvent) {
+  async function askAi(input: { name: string; roles: string; about: string; city: string }, avoid = ""): Promise<{ nickname: string; headline: string; about: string; skills: string[] } | null> {
+    try {
+      const res = await fetch("/api/career-card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...input, lang: language, avoid }), signal: AbortSignal.timeout(22000) });
+      if (!res.ok) return null;
+      const data = await res.json() as { card?: { nickname: string; headline: string; about: string; skills?: string[]; strengths?: string[] } };
+      return data.card ? { nickname: data.card.nickname, headline: data.card.headline, about: data.card.about, skills: data.card.skills || data.card.strengths || [] } : null;
+    } catch { return null; }
+  }
+
+  async function make(event: React.FormEvent) {
     event.preventDefault();
     if (!splitList(form.roles, 3).length) { setError(t.needRole); return; }
-    setError("");
+    setError(""); setAiNotice("");
     const generated = generateCard({ ...form, lang: language });
     setStep("making");
-    timer.current = window.setTimeout(() => { setCard(generated); setSkillsText(generated.skills.join(", ")); setRolesText(generated.roles.join(", ")); setEditing(false); setStep("card"); }, 1600);
+    const started = Date.now();
+    const ai = await askAi(form);
+    const wait = Math.max(0, 1600 - (Date.now() - started));
+    timer.current = window.setTimeout(() => {
+      const next: CareerCardData = ai ? { ...generated, nickname: ai.nickname, headline: ai.headline, about: ai.about, skills: ai.skills, ai: true } : generated;
+      if (!ai) setAiNotice(t.aiBusy);
+      setCard(next); setSkillsText(next.skills.join(", ")); setRolesText(next.roles.join(", ")); setEditing(false); setStep("card");
+    }, wait);
+  }
+
+  async function anotherArchetype() {
+    if (!card) return;
+    if (card.ai) {
+      setRegen(true);
+      const ai = await askAi({ name: card.name, roles: card.roles.join(", "), about: card.about, city: card.city }, card.nickname);
+      setRegen(false);
+      if (ai) { update({ nickname: ai.nickname, headline: ai.headline, skills: ai.skills }); setSkillsText(ai.skills.join(", ")); return; }
+    }
+    const next = card.nicknameIndex + 1;
+    update({ nicknameIndex: next, nickname: nicknameFor(next, card.lang) });
   }
 
   const cvBad = !!card && card.cvShared && !!card.cvUrl.trim() && !safeHttpUrl(card.cvUrl);
@@ -173,6 +205,7 @@ export function CareerCard({ language }: { language: CardLang }) {
         <label>{t.city}<input value={form.city} maxLength={40} autoComplete="address-level2" onChange={e => setForm({ ...form, city: e.target.value })} /></label>
         {error && <p role="alert" className="cc-error">{error}</p>}
         <button type="submit" className="cc-primary">{t.make} ✦</button>
+        <p className="cc-hint">{t.aiNote}</p>
       </form>
     </section>}
 
@@ -185,13 +218,15 @@ export function CareerCard({ language }: { language: CardLang }) {
     {(step === "card" || step === "view") && card && <section className="cc-result">
       {error && <p role="alert" className="cc-error">{error}</p>}
       <CardFace card={card} lang={card.lang} />
+      {step === "card" && card.ai && <p className="cc-ai-badge">✦ {t.aiBadge}</p>}
+      {step === "card" && aiNotice && <p role="status" className="cc-hint">{aiNotice}</p>}
 
       {step === "view" && <div className="cc-view-cta"><Link className="cc-primary" href={`/card?lang=${card.lang}`}>{copy[card.lang].viewCta} ✦</Link></div>}
 
       {step === "card" && <>
         <div className="cc-actions">
           <button type="button" className="cc-secondary" onClick={() => setEditing(v => !v)} aria-expanded={editing}>{editing ? t.done : `✎ ${t.edit}`}</button>
-          <button type="button" className="cc-secondary" onClick={() => { const next = card.nicknameIndex + 1; update({ nicknameIndex: next, nickname: nicknameFor(next, card.lang) }); }}>↻ {t.otherType}</button>
+          <button type="button" className="cc-secondary" disabled={regen} onClick={() => void anotherArchetype()}>↻ {t.otherType}</button>
         </div>
 
         {editing && <div className="cc-edit">
@@ -201,7 +236,8 @@ export function CareerCard({ language }: { language: CardLang }) {
             <button type="button" aria-pressed={card.theme === "poster"} onClick={() => update({ theme: "poster" })}>{t.poster}</button>
           </div>
           <label>{t.name}<input value={card.name} maxLength={40} onChange={e => update({ name: e.target.value })} /></label>
-          <label>{t.nick}<input value={card.nickname} maxLength={48} onChange={e => update({ nickname: e.target.value })} /></label>
+          <label>{t.nick}<input value={card.nickname} maxLength={60} onChange={e => update({ nickname: e.target.value })} /></label>
+          <label>{t.headlineLabel}<input value={card.headline} maxLength={90} onChange={e => update({ headline: e.target.value })} /></label>
           <label>{t.role}<input value={rolesText} maxLength={140} onChange={e => { setRolesText(e.target.value); update({ roles: splitList(e.target.value, 3, 48) }); }} /></label>
           <label>{t.about}<textarea rows={3} value={card.about} maxLength={400} onChange={e => update({ about: e.target.value })} /></label>
           <label>{t.skills}<input value={skillsText} onChange={e => { setSkillsText(e.target.value); update({ skills: splitList(e.target.value, 5) }); }} /></label>
