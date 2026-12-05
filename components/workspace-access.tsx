@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
+import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -97,9 +98,9 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     </p>
     {/* Plain links so both actions work even before the page finishes loading in a slow in-app browser. */}
     <div className="access-shell-actions">
-      <a className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></a>
-      <a className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></a>
-      <a className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Add application</span><span className="shell-he" lang="he">הוספת מועמדות</span></a>
+      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></Link>
+      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></Link>
+      <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Add application</span><span className="shell-he" lang="he">הוספת מועמדות</span></Link>
     </div>
   </main>;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
