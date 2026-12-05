@@ -137,6 +137,9 @@ try{
    await page.locator('form[data-public-job-track] button[type=submit]').click();await page.getByTestId('capture-saved-status').waitFor();
    await page.close();page=await r.ctx.newPage();await page.goto(`${base}/`);
    const mine=page.locator('[data-sample-cta="mine"]');await mine.waitFor({timeout:20000});await mine.scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('[data-sample-mini="mine"] [data-mini-real-row]').count(),1,'saved application shows as a real row under Track applications');
+   assert.ok((await page.locator('[data-sample-mini="mine"]').innerText()).includes('Acme'));
+   assert.equal(await page.locator('[data-sample-mini="sample"]').count(),0,'no sample card once there is a saved application');
    await page.screenshot({path:`${out}/sample-board-returning-${lang}.png`});
    await mine.click();await page.locator('.applications-focus-strip, .application-focus-card, [data-application-card]').first().waitFor({timeout:10000}).catch(()=>{});
    assert.ok((await page.locator('body').innerText()).includes('Acme'));
