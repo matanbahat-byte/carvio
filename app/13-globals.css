@@ -11520,3 +11520,5 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-board-cta { min-height: 46px; font-size: .95rem; }
 .sample-board-mine { min-height: 42px; }
 @media (min-width: 768px) { .sample-board-scroll { --row: 4.4rem; max-height: calc(var(--row) * 4.4); } }
+.sample-board-scroll { max-height: none; overflow: visible; }
+@media (min-width: 768px) { .sample-board-scroll { max-height: none; } }
