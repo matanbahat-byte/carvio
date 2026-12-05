@@ -4132,7 +4132,7 @@ function WorkspaceHome() {
           {languageSwitcher}
         </header>
         <div className="welcome-card-badge-row">
-          <a href="/card" className="welcome-card-circle" data-landing-action="career-card"><strong>{language === "he" ? "כרטיס הקריירה" : "Career card"}</strong></a>
+          <span className="welcome-card-circle" role="img" aria-label={language === "he" ? "כרטיס הקריירה - בקרוב" : "Career card - coming soon"}><strong>{language === "he" ? "כרטיס הקריירה" : "Career card"}<em>{language === "he" ? "בקרוב" : "Coming soon"}</em></strong></span>
         </div>
         <section className="welcome-hero">
           <div className="welcome-copy">
