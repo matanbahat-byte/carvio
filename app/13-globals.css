@@ -11532,3 +11532,6 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-mini-main strong { font-size: .88rem; font-weight: 800; color: #0b4f49; overflow-wrap: anywhere; }
 .sample-mini-main span { font-size: .78rem; color: #526b63; }
 .sample-mini .sample-status { padding: .12rem .5rem; font-size: .7rem; }
+.sample-mini li:has(> button) { padding: 0; }
+.sample-mini li > button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; padding: .4rem 0; background: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.sample-board-card[hidden] { display: none; }

@@ -4167,6 +4167,7 @@ function WorkspaceHome() {
   }
 
   if (showLanding) {
+    const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
     return (
       <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
         <header className="welcome-nav carvio-language-bar" dir="ltr">
@@ -4183,7 +4184,7 @@ function WorkspaceHome() {
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "מעקב הגשות" : "Track applications"}</button>
             </div>
-            {applications.length === 0 && <SampleBoardMini language={language} />}
+            <SampleBoardMini language={language} mine={landingMine} onOpenMine={() => { emitProductEvent("landing_cta_clicked", { method: "mini_board_mine" }); enterWorkspace(); switchView("applications"); }} />
             {applications.length > 0 && <button type="button" className="welcome-my-applications" data-landing-action="my-applications" onClick={() => { enterWorkspace(); switchView("applications"); }}><BriefcaseBusiness className="h-5 w-5" /><span>{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</span><strong>{applications.filter(item => isActiveApplicationStatus(item.status)).length || applications.length}</strong></button>}
             <details className="welcome-signin-details"><summary>{language === "he" ? "כניסה / הרשמה" : "Sign in / Sign up"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
@@ -4194,7 +4195,7 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-        <SampleApplicationsBoard language={language} applicationsCount={applications.length} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; })} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} onOpenMine={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_mine" }); enterWorkspace(); switchView("applications"); }} />
+        <SampleApplicationsBoard language={language} applicationsCount={applications.length} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} onOpenMine={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_mine" }); enterWorkspace(); switchView("applications"); }} />
         <JobAlertsLanding language={language} />
         <section className="welcome-benefits">
           {[
