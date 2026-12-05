@@ -111,21 +111,17 @@ try{
    await page.goto(`${base}/`);
    const section=page.locator('.sample-board-section');await section.waitFor({timeout:20000});await section.scrollIntoViewIfNeeded();
    assert.equal(await section.getByText(T(lang,'לוח לדוגמה','Sample board'),{exact:true}).count(),1,'sample tag appears once');
-   assert.equal(await section.locator('[data-sample-row]').count(),8);
+   assert.equal(await section.locator('[data-sample-row]').count(),3,'three sample rows, all shown');
    assert.equal(await section.locator('[data-sample-cta="mine"]').count(),0,'new visitor has no my-applications shortcut');
-   const sc=section.locator('[data-sample-board-scroll]');
-   const geo=await page.evaluate(()=>{const s=document.querySelector('[data-sample-board-scroll]').getBoundingClientRect();return [...document.querySelectorAll('[data-sample-row]')].slice(0,5).map(r=>{const b=r.getBoundingClientRect();return {top:b.top-s.top,bottom:b.bottom-s.top,h:s.height};});});
-   assert.ok(geo[0].top>=-1&&geo[2].bottom<=geo[0].h+1,'three full rows visible: '+JSON.stringify(geo));
-   assert.ok(geo[3].top<geo[3].h-10&&geo[3].bottom>geo[3].h+4,'peek of the fourth row: '+JSON.stringify(geo));
-   await section.locator('[data-sample-fade]').waitFor();await section.locator('[data-sample-hint]').waitFor();
+   const geo=await page.evaluate(()=>{const s=document.querySelector('[data-sample-board-scroll]');const sb=s.getBoundingClientRect();return {fits:s.scrollHeight<=s.clientHeight+2,rows:[...document.querySelectorAll('[data-sample-row]')].map(r=>{const b=r.getBoundingClientRect();return {top:b.top-sb.top,bottom:b.bottom-sb.top};}),h:sb.height};});
+   assert.ok(geo.fits&&geo.rows.every(r=>r.top>=-1&&r.bottom<=geo.h+1),'three full rows visible, no inner scroll: '+JSON.stringify(geo));
+   assert.equal(await section.locator('[data-sample-fade]').count()+await section.locator('[data-sample-hint]').count(),0,'no scroll hint needed');
    await page.screenshot({path:`${out}/sample-board-start-${lang}.png`});
    // English role titles stay left-to-right inside the Hebrew page.
    assert.equal(await section.locator('[data-sample-row="spm"] strong').evaluate(el=>getComputedStyle(el.querySelector('bdi')).unicodeBidi!==undefined&&el.getAttribute('dir')),'auto');
    await section.locator('[data-sample-row="spm"] button').click();
    assert.ok((await section.locator('.sample-row-help').innerText()).length>10);
    await section.locator('[data-sample-row="spm"] button').click();
-   await sc.evaluate(el=>{el.scrollTop=el.scrollHeight;});
-   await section.locator('[data-sample-fade]').waitFor({state:'detached'});await section.locator('[data-sample-hint]').waitFor({state:'detached'});
    await page.screenshot({path:`${out}/sample-board-end-${lang}.png`});
    // Page scroll still works after the board reaches its end (no scroll trap).
    const y0=await page.evaluate(()=>scrollY);await page.mouse.move(200,300);await page.mouse.wheel(0,400);await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>scrollY)!==y0||await page.evaluate(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-2));
