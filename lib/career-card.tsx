@@ -28,9 +28,9 @@ const ARCHETYPES: Archetype[] = [
   { he: "סופת הנתונים", en: "The Data Storm", words: ["נתונים", "data", "sql", "analy", "ניתוח", "bi", "דאטה", "מחקר", "research"] },
   { he: "הלב של הצוות", en: "The Heart of the Team", words: ["צוות", "team", "אנשים", "people", "hr", "גיוס", "recruit", "תמיכה", "support", "שירות", "service"] },
   { he: "הגשר בין אנשים לתוצאות", en: "The Bridge to Results", words: ["ניהול", "manager", "lead", "מוביל", "project", "פרויקט", "product", "מוצר", "תפעול", "operations"] },
-  { he: "הכוכב שמוכר הכול", en: "The Natural Closer", words: ["מכירות", "sales", "לקוחות", "customer", "עסקי", "business", "שיווק", "marketing", "growth"] },
-  { he: "הרעיון שלא עוצר", en: "The Idea Engine", words: ["יצירתי", "creative", "design", "עיצוב", "תוכן", "content", "ux", "brand", "מותג", "כתיבה"] },
-  { he: "הלוחם שלא מוותר", en: "The One Who Never Quits", words: [] },
+  { he: "כוכב המכירות", en: "The Natural Closer", words: ["מכירות", "sales", "לקוחות", "customer", "עסקי", "business", "שיווק", "marketing", "growth"] },
+  { he: "מנוע הרעיונות", en: "The Idea Engine", words: ["יצירתי", "creative", "design", "עיצוב", "תוכן", "content", "ux", "brand", "מותג", "כתיבה"] },
+  { he: "הנחישות שלא מוותרת", en: "The One Who Never Quits", words: [] },
   { he: "המוח מאחורי המספרים", en: "The Mind Behind the Numbers", words: ["כספים", "finance", "חשבונאות", "accounting", "תקציב", "budget", "כלכלה", "controller"] },
 ];
 
