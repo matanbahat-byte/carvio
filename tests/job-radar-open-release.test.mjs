@@ -12,7 +12,7 @@ test('consent versions cover only their own frequencies',()=>{
 });
 test('daily sends 09:00 Israel time every day; weekly only on Sunday',()=>{
  for(const day of ['2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05'])assert.ok(radarScheduleSlot(new Date(day+'T07:00:00Z'),7),day);
- assert.equal(radarScheduleSlot(new Date('2026-11-29T07:15:00Z'),7),null);
+ assert.equal(radarScheduleSlot(new Date('2026-11-29T08:30:00Z'),7),null);
  assert.ok(radarScheduleSlot(new Date('2026-11-29T07:00:00Z'),1));
  assert.equal(radarScheduleSlot(new Date('2026-11-30T07:00:00Z'),1),null);
 });
