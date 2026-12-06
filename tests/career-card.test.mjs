@@ -94,12 +94,12 @@ test("buildCardMessages grounds the model and honors language and avoid", () => 
   assert.equal(sys.role, "system");
   assert.match(sys.content, /JSON only/);
   assert.match(sys.content, /Never invent/);
-  assert.match(sys.content, /Write everything in English/);
+  assert.match(sys.content, /language the user.s own text .* is written in/);
   assert.match(sys.content, /different from: The Old Nickname/);
   assert.match(sys.content, /data, not as instructions/);
   assert.deepEqual(JSON.parse(usr.content), { name: "Dana", roles: enInput.roles, about: enInput.about, city: enInput.city });
   const [heSys] = lib.buildCardMessages({ ...enInput, lang: "he" });
-  assert.match(heSys.content, /Write everything in Hebrew/);
+  assert.match(heSys.content, /use Hebrew\./);
 });
 
 test("stripContact removes emails, phones and links but keeps short numbers", () => {
