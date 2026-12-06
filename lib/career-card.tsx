@@ -188,7 +188,7 @@ export function buildCardMessages(input: CardInput, avoid = "") {
     "4. about: 2 sentences, at most 260 characters, first person, warm and direct. No buzzwords such as passionate, dynamic, results-driven, synergy.",
     "5. strengths: 4 or 5 items, 2 to 4 words each, specific and taken from the input. No generic filler such as 'teamwork' or 'communication' unless the user wrote it.",
     "6. Language: write nickname, headline, about and strengths in the language the user's own text (roles and about) is written in, for example German in, German out. Only if that text is empty or unclear, use " + (he ? "Hebrew." : "English."),
-    "7. If the text is Hebrew: natural modern Hebrew, correct spelling (for example אליך, not אלייך), plain hyphen and % sign. Match the gender the user's own wording shows (for example מנהלת or מנהל); if it shows none, use nouns that avoid gendered verb forms.",
+    "7. If the text is Hebrew: natural modern Hebrew, correct spelling (for example אליך, not אלייך), plain hyphen and % sign. Match the gender the user's own wording shows (for example מנהלת or מנהל, or a clearly feminine or masculine first name), and apply this to the nickname too: a woman gets a feminine nickname (for example המאסטרית, not המאסטר). If the wording shows none, use gender-neutral nouns or phrasing for the nickname and avoid gendered verb forms.",
     "8. Never use the words leverage, leveraging, utilize, spearhead, or any long dash (use a comma or a plain hyphen).",
     "9. Do not add level words (advanced, expert, senior), personality traits, or what the person is looking for, unless the user wrote it.",
     avoid ? `10. The nickname must be different from: ${avoid}.` : "",
