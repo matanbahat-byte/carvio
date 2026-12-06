@@ -15,13 +15,14 @@ export async function runRadarBatch(options: RunnerOptions) {
   const throttleMs = Math.max(options.throttleMs ?? 3000, 1000);
   const maxFailures = Math.max(options.maxConsecutiveFailures ?? 3, 1);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
-  const summary = { checked: 0, sent: 0, results: {} as Record<string, number>, stopped: '' };
+  const summary = { checked: 0, sent: 0, results: {} as Record<string, number>, codes: {} as Record<string, number>, stopped: '' };
   let failures = 0;
   for (const userId of options.userIds) {
     if (summary.sent >= maxSends) { summary.stopped = 'send_cap_reached'; break; }
     const outcome = await options.dispatch(userId);
     summary.checked++;
     summary.results[outcome.status] = (summary.results[outcome.status] || 0) + 1;
+    if (outcome.code) summary.codes[outcome.code] = (summary.codes[outcome.code] || 0) + 1;
     if (outcome.status === 'sent') { summary.sent++; failures = 0; }
     // An unknown outcome means Gmail may have accepted a message. Stop for human reconciliation.
     if (outcome.status === 'unknown') { summary.stopped = 'unknown_outcome'; break; }
