@@ -8,13 +8,17 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const heebo = Heebo({ subsets: ["hebrew", "latin"], display: "swap", variable: "--font-heebo" });
 
+const title = "CARVIO — ניהול חיפוש עבודה | Job search in one place";
+const description =
+  "מרכזים את המשרות, המועמדויות ואנשי הקשר במקום אחד: קורות חיים מותאמים לכל משרה, הכנה לראיונות עבודה והצעד הבא שלך. בחינם. Track applications, tailor your CV to every job and know your next step. Free.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://carvio-pi.vercel.app"),
-  title: "Carvio — Your job-search command center",
-  description: "Track opportunities, make clearer decisions, and always know your next move.",
+  title,
+  description,
   openGraph: {
-    title: "Carvio — Your job-search command center",
-    description: "Track opportunities, make clearer decisions, and always know your next move.",
+    title,
+    description,
     url: "/",
     siteName: "Carvio",
     images: [{ url: "/carvio-og.png", width: 1200, height: 630, alt: "Carvio job-search command center" }],
@@ -22,8 +26,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Carvio — Your job-search command center",
-    description: "Track opportunities, make clearer decisions, and always know your next move.",
+    title,
+    description,
     images: ["/carvio-og.png"],
   },
 };
