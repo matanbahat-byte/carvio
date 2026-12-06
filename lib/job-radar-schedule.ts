@@ -12,7 +12,24 @@ export function radarScheduleSlot(now: Date, frequency: number): string | null {
   if (!Number.isFinite(now.getTime()) || ![1,2,3,7].includes(frequency)) return null;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
   const days = frequency===7 ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : frequency===1 ? ['Sun'] : frequency===2 ? ['Sun','Thu'] : ['Sun','Tue','Thu'];
-  // Small delay window for best-effort cron; never catch up at a different hour.
-  if (!days.includes(parts.weekday) || parts.hour!=='09' || Number(parts.minute)>=15) return null;
+  // Bounded catch-up for best-effort cron: 09:00 to 10:29 Jerusalem only, never later in the day.
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  if (!days.includes(parts.weekday) || minutes < RADAR_WINDOW_START_MIN || minutes >= RADAR_WINDOW_END_MIN) return null;
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+export const RADAR_WINDOW_START_MIN = 9 * 60;
+export const RADAR_WINDOW_END_MIN = 10 * 60 + 30;
+export function radarWindowState(now: Date): 'before' | 'in' | 'after' {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  return minutes < RADAR_WINDOW_START_MIN ? 'before' : minutes < RADAR_WINDOW_END_MIN ? 'in' : 'after';
+}
+export function radarDueToday(now: Date, frequency: number): boolean {
+  const wd = new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,weekday:'short'}).format(now);
+  const days = frequency===7 ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : frequency===1 ? ['Sun'] : frequency===2 ? ['Sun','Thu'] : frequency===3 ? ['Sun','Tue','Thu'] : [];
+  return days.includes(wd);
+}
+export function radarJerusalemDate(now: Date): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
