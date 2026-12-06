@@ -6,7 +6,8 @@ test('09:00 Israel time in winter, summer and DST transition weeks; two or three
  for(const stamp of ['2026-11-29T07:00:00Z','2026-07-05T06:00:00Z','2026-03-29T06:00:00Z','2026-10-25T07:00:00Z'])assert.ok(radarScheduleSlot(new Date(stamp),3));
  assert.equal(radarScheduleSlot(new Date('2026-12-01T07:00:00Z'),2),null);
  assert.ok(radarScheduleSlot(new Date('2026-12-03T07:00:00Z'),2));
- for(const stamp of ['2026-11-29T06:00:00Z','2026-11-29T07:15:00Z','2026-11-30T07:00:00Z'])assert.equal(radarScheduleSlot(new Date(stamp),3),null);
+ for(const stamp of ['2026-11-29T06:00:00Z','2026-11-29T08:30:00Z','2026-11-29T11:00:00Z','2026-11-30T07:00:00Z'])assert.equal(radarScheduleSlot(new Date(stamp),3),null);
+ for(const stamp of ['2026-11-29T07:15:00Z','2026-11-29T08:29:00Z'])assert.equal(radarScheduleSlot(new Date(stamp),3),'2026-11-29');
 });
 test('default dry-run selects max five, revalidates, logs simulation and never invokes Gmail or catalog publishing',async()=>{
  const f=radarDispatchFixture();assert.deepEqual(await f.run(),{status:'dry_run_ready',jobs:5});
