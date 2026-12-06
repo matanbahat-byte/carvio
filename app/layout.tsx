@@ -8,9 +8,9 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const heebo = Heebo({ subsets: ["hebrew", "latin"], display: "swap", variable: "--font-heebo" });
 
-const title = "CARVIO — ניהול חיפוש עבודה במקום אחד";
+const title = "CARVIO — ניהול חיפוש עבודה | Job search in one place";
 const description =
-  "מרכזים את המשרות, המועמדויות ואנשי הקשר במקום אחד: קורות חיים מותאמים לכל משרה, הכנה לראיונות עבודה והצעד הבא שלך. בחינם.";
+  "מרכזים את המשרות, המועמדויות ואנשי הקשר במקום אחד: קורות חיים מותאמים לכל משרה, הכנה לראיונות עבודה והצעד הבא שלך. בחינם. Track applications, tailor your CV to every job and know your next step. Free.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://carvio-pi.vercel.app"),
