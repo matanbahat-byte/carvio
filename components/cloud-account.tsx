@@ -135,6 +135,11 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
+    {configured && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
+      <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
+      <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>
+      <li><CheckCircle2 aria-hidden="true" />{he ? "בלי סיסמה, בלי כרטיס אשראי. אפשר לעצור בכל רגע" : "No password, no card. Stop anytime"}</li>
+    </ul>}
     {configured && <>
       <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {

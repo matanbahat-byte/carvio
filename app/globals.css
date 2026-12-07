@@ -11551,3 +11551,8 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 /* Visible create-account entry on the landing page (audit 2026-12-07). Same pill size as the other actions. */
 .welcome-signin-details > summary.welcome-signin-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: .6rem 1rem; border: 2px solid #0f766e; border-radius: 999px; background: #fff; color: #0f766e; font-size: 1rem; font-weight: 800; text-decoration: none; text-align: center; }
 .welcome-signin-details[open] > summary.welcome-signin-cta { background: #ecfdf5; }
+
+/* Why-a-free-account benefits above the sign-in buttons (second audit pass, 2026-12-07). */
+.welcome-benefits-list { list-style: none; margin: .1rem 0 .7rem; padding: 0; display: grid; gap: .45rem; text-align: start; }
+.welcome-benefits-list li { display: flex; align-items: flex-start; gap: .5rem; font-size: .92rem; line-height: 1.4; color: #134e4a; }
+.welcome-benefits-list svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .12rem; color: #0f766e; }
