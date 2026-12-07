@@ -1,0 +1,6 @@
+.jr-sweep{position:relative;width:64px;height:64px;border-radius:9999px;border:2px solid #0f766e;background:radial-gradient(circle,#f0fdfa 0 18%,transparent 19%),repeating-radial-gradient(circle,rgba(15,118,110,.25) 0 1px,transparent 1px 15px),#ecfeff;overflow:hidden;flex:none}
+.jr-sweep::before{content:"";position:absolute;inset:0;border-radius:9999px;background:conic-gradient(from 0deg,rgba(13,148,136,0) 0deg,rgba(13,148,136,.55) 70deg,rgba(13,148,136,0) 71deg);animation:jr-spin 3.2s linear infinite}
+.jr-sweep i{position:absolute;width:6px;height:6px;border-radius:9999px;background:#0d9488;opacity:0;animation:jr-blip 3.2s ease-out infinite}
+.jr-sweep i:nth-child(1){top:14px;left:38px;animation-delay:.5s}.jr-sweep i:nth-child(2){top:40px;left:16px;animation-delay:1.7s}.jr-sweep i:nth-child(3){top:44px;left:44px;animation-delay:2.6s}
+@keyframes jr-spin{to{transform:rotate(360deg)}}
+@keyframes jr-blip{0%,10%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1.2)}60%{opacity:.5}100%{opacity:0}}
