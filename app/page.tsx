@@ -1480,6 +1480,8 @@ function WorkspaceHome() {
   const [cvEvidenceApplicationId, setCvEvidenceApplicationId] = useState("");
   const [smartCaptureStep, setSmartCaptureStep] = useState<"quick" | "link" | "review" | "success">("link");
   const [firstSaveInviteId,setFirstSaveInviteId]=useState<string|null>(null);
+  const [saveInviteCount,setSaveInviteCount]=useState(1);
+  const secondSaveNudgeDue=(count:number)=>{if(count!==1)return false;try{return localStorage.getItem("carvio.second-save-nudge.v1")!=="1";}catch{return false;}};
   const [smartCaptureSavedId, setSmartCaptureSavedId] = useState<string | null>(null);
   const [smartCaptureUrl, setSmartCaptureUrl] = useState("");
   const [smartCaptureText, setSmartCaptureText] = useState("");
@@ -2772,7 +2774,7 @@ function WorkspaceHome() {
   }
 
   function finishCapturedSave(application: Application) {
-    if(!demoMode&&!cloudAccountStatus.email&&applications.length===0&&(savedJobListingUrl(application.jobUrl)||application.source==="Manual"))setFirstSaveInviteId(application.id);
+    if(!demoMode&&!cloudAccountStatus.email&&(applications.length===0||secondSaveNudgeDue(applications.length))&&(savedJobListingUrl(application.jobUrl)||application.source==="Manual")){if(applications.length===1){try{localStorage.setItem("carvio.second-save-nudge.v1","1");}catch{/* nudge may repeat */}}setSaveInviteCount(applications.length+1);setFirstSaveInviteId(application.id);}
     setApplicationDraft(application);
     // The saved listing lives in applicationDraft; clear the quick-entry field
     // so the next job can be pasted without accidentally reusing the old URL.
@@ -3170,7 +3172,7 @@ function WorkspaceHome() {
       recordActionEvent("application_created", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
       setNotice(language === "he" ? "המועמדות נוספה — צעד אחד ברור קדימה." : "Application added — one clear step forward.");
     }
-    if(!editingApplicationId&&!demoMode&&!cloudAccountStatus.email&&applications.length===0&&savedJobListingUrl(savedApplication.jobUrl))setFirstSaveInviteId(savedApplication.id);
+    if(!editingApplicationId&&!demoMode&&!cloudAccountStatus.email&&(applications.length===0||secondSaveNudgeDue(applications.length))&&savedJobListingUrl(savedApplication.jobUrl)){if(applications.length===1){try{localStorage.setItem("carvio.second-save-nudge.v1","1");}catch{/* nudge may repeat */}}setSaveInviteCount(applications.length+1);setFirstSaveInviteId(savedApplication.id);}
     setShowApplicationModal(false);
     if (!editingApplicationId && savedApplication.capturedAt) finishCapturedSave(savedApplication);
     if ((editingApplicationId || !savedApplication.capturedAt) && savedApplication.status === "Rejected" && !recoveryEntries.some((entry) => entry.applicationId === savedApplication.id)) {
@@ -4098,7 +4100,7 @@ function WorkspaceHome() {
   );
 
   const firstSaveInvite=firstSaveInviteId&&!cloudAccountStatus.email?<section className="my-4 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]" aria-label={language==="he"?"שמירה וחזרה מכל מכשיר":"Save and return from any device"}>
-    <h3 className="font-bold">{language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?"}</h3>
+    <h3 className="font-bold">{saveInviteCount>=2?(language==="he"?"2 מועמדויות שמורות רק בטלפון הזה. לשמור אותן בחשבון?":"2 applications are saved only on this device. Save them to an account?"):(language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?")}</h3>
     <p>{language==="he"?"אפשר להתחבר עם Google או קישור במייל כדי לסנכרן. החיפוש והמשרה יישארו שמורים כאן.":"Sign in with Google or an email link to sync. Your search and job remain saved here."}</p>
     <WelcomeAccountAccess language={language} onContinueLocal={()=>setFirstSaveInviteId(null)} onBeforeSignIn={()=>{
       try{workspaceStorage().setItem(APPLICATIONS_KEY,JSON.stringify(applications));workspaceStorage().setItem(SEARCH_PROFILE_KEY,JSON.stringify(searchProfile));if(workspaceStorage().getItem(APPLICATIONS_KEY)!==JSON.stringify(applications))return false;localStorage.setItem(AUTH_RETURN_KEY,JSON.stringify({applicationId:firstSaveInviteId,language,expiresAt:Date.now()+86400000}));return true;}catch{return false;}
