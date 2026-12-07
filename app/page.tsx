@@ -1603,7 +1603,7 @@ function WorkspaceHome() {
       setTheme("light");
       workspaceStorage().setItem(THEME_KEY, JSON.stringify("light"));
       workspaceStorage().setItem(THEME_EXPLICIT_KEY, JSON.stringify(false));
-      setLanguage(handoff?.language || readStored<Language>(LANGUAGE_KEY, /^(he|iw)\b/i.test(navigator.language || "") ? "he" : "en"));
+      setLanguage(handoff?.language || (() => { const q = new URLSearchParams(window.location.search).get("lang"); if (q === "he" || q === "en") return q as Language; let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* keep empty */ } return readStored<Language>(LANGUAGE_KEY, /^(he|iw)\b/i.test(navigator.language || "") || /(^|-)IL$/i.test(navigator.language || "") || tz === "Asia/Jerusalem" || tz === "Asia/Tel_Aviv" ? "he" : "en"); })());
       const savedProfile = { ...emptyUserProfile, ...readStored<Partial<UserProfile>>(PROFILE_KEY, new URLSearchParams(window.location.search).get("demo") === "1" ? { ...emptyUserProfile, ...demoProfile } : emptyUserProfile) };
       setUserProfile({ ...savedProfile, usageIntent: normalizeUsageIntent(savedProfile.usageIntent) });
       const checkIn = readStored<{ date: string; mood: DailyMood }>(CHECKIN_KEY, { date: "", mood: "" });
@@ -4213,7 +4213,7 @@ function WorkspaceHome() {
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</button>
             </div>
             <SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
-            <details className="welcome-signin-details"><summary>{language === "he" ? "כניסה / הרשמה" : "Sign in / Sign up"}</summary>
+            <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
             <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
