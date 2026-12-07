@@ -27,3 +27,5 @@ Note: the bearer token waits in `net.http_request_queue` while a request is pend
 
 ## Production plan (not done, needs approval)
 pg_cron at winter/summer UTC pairs (`0,15,30,45 6,7 * * *`) calls a live route in the window; the unique dispatch row (user, day, mode) keeps retries safe; a ~10:40 job records a missed-trigger row when users were due and no live dispatch exists.
+
+Test note (Dec 7): preview env RADAR_CRON_SECRET and an automation bypass secret are set for branch matanbahat-byte-patch-18 only. Values are not stored in the repo.
