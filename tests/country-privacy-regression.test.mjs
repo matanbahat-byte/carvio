@@ -29,10 +29,18 @@ test("country event projection drops sensitive and untrusted properties", () => 
 });
 
 test("rejects malformed country codes and event IDs", () => {
-  for (const code of ["XX", "ZZ", "il", "ISR", "1L", ""]) {
+  for (const code of ["XX", "ZZ", "AA", "QQ", "EU", "UK", "XK", "il", "ISR", "1L", ""]) {
     assert.equal(countryFromEdge(new Headers({"x-vercel-ip-country": code}), "preview"), null);
   }
   for (const id of ["", "not-a-uuid", 123, null]) {
     assert.equal(countryEvent({id, event_name: "session_started"}), null);
+  }
+});
+
+test("accepts assigned country codes in both Vercel environments", () => {
+  for (const code of ["IL", "NL", "US", "GB", "AX", "BQ", "PS", "TW"]) {
+    for (const env of ["production", "preview"]) {
+      assert.equal(countryFromEdge(new Headers({"x-vercel-ip-country": code}), env), code);
+    }
   }
 });
