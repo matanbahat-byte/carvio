@@ -4,12 +4,25 @@
 .jr-sweep i:nth-child(1){top:14px;left:38px;animation-delay:.5s}.jr-sweep i:nth-child(2){top:40px;left:16px;animation-delay:1.7s}.jr-sweep i:nth-child(3){top:44px;left:44px;animation-delay:2.6s}
 @keyframes jr-spin{to{transform:rotate(360deg)}}
 @keyframes jr-blip{0%,10%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1.2)}60%{opacity:.5}100%{opacity:0}}
-/* Climber: a little figure climbs a staircase of "text lines" and plants a flag on the top step. Decorative, loops. */
-.jr-climb{position:relative;width:132px;height:84px;flex:none;direction:ltr;scale:1.45;margin:0 26px}
-.jr-climb .step{position:absolute;height:7px;border-radius:4px;background:#99f6e4}
-.jr-climb .step:nth-child(1){left:0;bottom:0;width:132px}.jr-climb .step:nth-child(2){left:12px;bottom:14px;width:104px}.jr-climb .step:nth-child(3){left:24px;bottom:28px;width:78px}.jr-climb .step:nth-child(4){left:36px;bottom:42px;width:54px}.jr-climb .step:nth-child(5){left:48px;bottom:56px;width:30px;background:#5eead4}
-.jr-climb .man{position:absolute;left:4px;bottom:7px;width:16px;height:24px;animation:jr-climb 7s ease-in-out infinite}
-.jr-climb .flag{position:absolute;left:60px;bottom:63px;width:16px;height:22px;transform-origin:0 100%;animation:jr-plant 7s ease-out infinite}
-@keyframes jr-climb{0%{transform:translate(0,0)}14%{transform:translate(10px,-14px)}28%{transform:translate(22px,-28px)}42%{transform:translate(34px,-42px)}56%,100%{transform:translate(52px,-56px)}}
-@keyframes jr-plant{0%,58%{transform:scaleY(0);opacity:0}66%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){.jr-sweep::before,.jr-sweep i,.jr-climb .man,.jr-climb .flag{animation:none}.jr-climb .man{transform:translate(52px,-56px)}.jr-climb .flag{transform:none;opacity:1}.jr-sweep i{opacity:1}}
+/* Climber scene: a little hiker hops up a staircase of text-line bars, plants a flag, cheers with confetti. Decorative, 8s loop. */
+.jr-radar-scene{display:block;width:300px;max-width:100%;height:auto;flex:none;direction:ltr}
+.jr-radar-scene *{transform-box:view-box}
+.jr-man{animation:jr-man 8s ease-in-out infinite}
+.jr-legA{transform-origin:0 -9px;animation:jr-legA 8s ease-in-out infinite}
+.jr-legB{transform-origin:0 -9px;animation:jr-legB 8s ease-in-out infinite}
+.jr-armA{transform-origin:0 -16px;animation:jr-armA 8s ease-in-out infinite}
+.jr-armB{transform-origin:0 -16px;animation:jr-armB 8s ease-in-out infinite}
+.jr-pole{transform-origin:0 0;animation:jr-pole 8s infinite}
+.jr-cloth-in{transform-origin:0 0;animation:jr-clothin 8s infinite}
+.jr-cloth-wave{transform-origin:0 0;animation:jr-wave .5s ease-in-out infinite alternate}
+.jr-conf circle{opacity:0;animation:jr-conf 8s ease-out infinite}
+@keyframes jr-man{0.00%{opacity:0;transform:translate(10px,92px)}3.00%{opacity:1;transform:translate(10px,92px)}5.00%{transform:translate(10px,92px)}9.50%{transform:translate(17.0px,75.0px)}13.50%{transform:translate(24px,76px)}15.00%{transform:translate(24px,76px)}19.50%{transform:translate(31.0px,59.0px)}23.50%{transform:translate(38px,60px)}25.00%{transform:translate(38px,60px)}29.50%{transform:translate(45.0px,43.0px)}33.50%{transform:translate(52px,44px)}35.00%{transform:translate(52px,44px)}39.50%{transform:translate(58.0px,27.0px)}43.50%{transform:translate(64px,28px)}60.00%{transform:translate(64px,28px)}64.00%{transform:translate(64px,20px)}68.00%{transform:translate(64px,28px)}72.00%{transform:translate(64px,20px)}76.00%{transform:translate(64px,28px)}94.00%{opacity:1;transform:translate(64px,28px)}98.00%{opacity:0;transform:translate(64px,28px)}100.00%{opacity:0;transform:translate(10px,92px)}}
+@keyframes jr-legA{0.00%{transform:rotate(0)}5.00%{transform:rotate(0)}9.50%{transform:rotate(55deg)}13.50%{transform:rotate(0)}15.00%{transform:rotate(0)}19.50%{transform:rotate(55deg)}23.50%{transform:rotate(0)}25.00%{transform:rotate(0)}29.50%{transform:rotate(55deg)}33.50%{transform:rotate(0)}35.00%{transform:rotate(0)}39.50%{transform:rotate(55deg)}43.50%{transform:rotate(0)}100.00%{transform:rotate(0)}}
+@keyframes jr-legB{0.00%{transform:rotate(0)}5.00%{transform:rotate(0)}9.50%{transform:rotate(-30deg)}13.50%{transform:rotate(0)}15.00%{transform:rotate(0)}19.50%{transform:rotate(-30deg)}23.50%{transform:rotate(0)}25.00%{transform:rotate(0)}29.50%{transform:rotate(-30deg)}33.50%{transform:rotate(0)}35.00%{transform:rotate(0)}39.50%{transform:rotate(-30deg)}43.50%{transform:rotate(0)}100.00%{transform:rotate(0)}}
+@keyframes jr-armA{0.00%{transform:rotate(0)}5.00%{transform:rotate(0)}9.50%{transform:rotate(-70deg)}13.50%{transform:rotate(0)}15.00%{transform:rotate(0)}19.50%{transform:rotate(-70deg)}23.50%{transform:rotate(0)}25.00%{transform:rotate(0)}29.50%{transform:rotate(-70deg)}33.50%{transform:rotate(0)}35.00%{transform:rotate(0)}39.50%{transform:rotate(-70deg)}43.50%{transform:rotate(0)}58.00%{transform:rotate(0)}62.00%{transform:rotate(-140deg)}80.00%{transform:rotate(-140deg)}86.00%{transform:rotate(0)}100.00%{transform:rotate(0)}}
+@keyframes jr-armB{0.00%{transform:rotate(0)}5.00%{transform:rotate(0)}9.50%{transform:rotate(70deg)}13.50%{transform:rotate(0)}15.00%{transform:rotate(0)}19.50%{transform:rotate(70deg)}23.50%{transform:rotate(0)}25.00%{transform:rotate(0)}29.50%{transform:rotate(70deg)}33.50%{transform:rotate(0)}35.00%{transform:rotate(0)}39.50%{transform:rotate(70deg)}43.50%{transform:rotate(0)}58.00%{transform:rotate(0)}62.00%{transform:rotate(140deg)}80.00%{transform:rotate(140deg)}86.00%{transform:rotate(0)}100.00%{transform:rotate(0)}}
+@keyframes jr-pole{0.00%{transform:scaleY(0)}55.00%{transform:scaleY(0)}59.00%{transform:scaleY(1.12)}61.00%{transform:scaleY(1)}94.00%{opacity:1;transform:scaleY(1)}98.00%{opacity:0;transform:scaleY(1)}100.00%{opacity:0;transform:scaleY(0)}}
+@keyframes jr-clothin{0.00%{transform:scaleX(0);opacity:0}60.00%{transform:scaleX(0);opacity:0}64.00%{transform:scaleX(1.1);opacity:1}66.00%{transform:scaleX(1);opacity:1}94.00%{opacity:1;transform:scaleX(1)}98.00%{opacity:0;transform:scaleX(1)}100.00%{opacity:0;transform:scaleX(0)}}
+@keyframes jr-wave{from{transform:skewY(-7deg)}to{transform:skewY(7deg)}}
+@keyframes jr-conf{0%,63%{opacity:0;transform:translate(0,0) scale(.4)}65%{opacity:1}84%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.jr-man,.jr-legA,.jr-legB,.jr-pole,.jr-cloth-in,.jr-cloth-wave,.jr-conf circle{animation:none}.jr-armA,.jr-armB{animation:none}.jr-man{transform:translate(64px,28px)}.jr-armA{transform:rotate(-140deg)}.jr-armB{transform:rotate(140deg)}.jr-conf circle{opacity:0}}
