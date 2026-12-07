@@ -11547,3 +11547,7 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .outreach-ai-suggestion strong { color: #087e73; }
 .outreach-ai-subject { font-weight: 800; }
 .outreach-ai-suggestion pre { white-space: pre-wrap; font: inherit; line-height: 1.6; margin: 0; }
+
+/* Visible create-account entry on the landing page (audit 2026-12-07). Same pill size as the other actions. */
+.welcome-signin-details > summary.welcome-signin-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: .6rem 1rem; border: 2px solid #0f766e; border-radius: 999px; background: #fff; color: #0f766e; font-size: 1rem; font-weight: 800; text-decoration: none; text-align: center; }
+.welcome-signin-details[open] > summary.welcome-signin-cta { background: #ecfdf5; }

@@ -146,7 +146,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       }} type="button"><Mail />{language === "he" ? "או קישור כניסה במייל" : "Or use a secure email link"}</button>
       {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
-      {compact && <NextStepOptIn language={language} />}
+      {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
