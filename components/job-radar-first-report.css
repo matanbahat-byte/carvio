@@ -1,0 +1,15 @@
+.jr-sweep{position:relative;width:64px;height:64px;border-radius:9999px;border:2px solid #0f766e;background:radial-gradient(circle,#f0fdfa 0 18%,transparent 19%),repeating-radial-gradient(circle,rgba(15,118,110,.25) 0 1px,transparent 1px 15px),#ecfeff;overflow:hidden;flex:none}
+.jr-sweep::before{content:"";position:absolute;inset:0;border-radius:9999px;background:conic-gradient(from 0deg,rgba(13,148,136,0) 0deg,rgba(13,148,136,.55) 70deg,rgba(13,148,136,0) 71deg);animation:jr-spin 3.2s linear infinite}
+.jr-sweep i{position:absolute;width:6px;height:6px;border-radius:9999px;background:#0d9488;opacity:0;animation:jr-blip 3.2s ease-out infinite}
+.jr-sweep i:nth-child(1){top:14px;left:38px;animation-delay:.5s}.jr-sweep i:nth-child(2){top:40px;left:16px;animation-delay:1.7s}.jr-sweep i:nth-child(3){top:44px;left:44px;animation-delay:2.6s}
+@keyframes jr-spin{to{transform:rotate(360deg)}}
+@keyframes jr-blip{0%,10%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1.2)}60%{opacity:.5}100%{opacity:0}}
+/* Climber: a little figure climbs a staircase of "text lines" and plants a flag on the top step. Decorative, loops. */
+.jr-climb{position:relative;width:132px;height:84px;flex:none;direction:ltr;scale:1.45;margin:0 26px}
+.jr-climb .step{position:absolute;height:7px;border-radius:4px;background:#99f6e4}
+.jr-climb .step:nth-child(1){left:0;bottom:0;width:132px}.jr-climb .step:nth-child(2){left:12px;bottom:14px;width:104px}.jr-climb .step:nth-child(3){left:24px;bottom:28px;width:78px}.jr-climb .step:nth-child(4){left:36px;bottom:42px;width:54px}.jr-climb .step:nth-child(5){left:48px;bottom:56px;width:30px;background:#5eead4}
+.jr-climb .man{position:absolute;left:4px;bottom:7px;width:16px;height:24px;animation:jr-climb 7s ease-in-out infinite}
+.jr-climb .flag{position:absolute;left:60px;bottom:63px;width:16px;height:22px;transform-origin:0 100%;animation:jr-plant 7s ease-out infinite}
+@keyframes jr-climb{0%{transform:translate(0,0)}14%{transform:translate(10px,-14px)}28%{transform:translate(22px,-28px)}42%{transform:translate(34px,-42px)}56%,100%{transform:translate(52px,-56px)}}
+@keyframes jr-plant{0%,58%{transform:scaleY(0);opacity:0}66%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.jr-sweep::before,.jr-sweep i,.jr-climb .man,.jr-climb .flag{animation:none}.jr-climb .man{transform:translate(52px,-56px)}.jr-climb .flag{transform:none;opacity:1}.jr-sweep i{opacity:1}}
