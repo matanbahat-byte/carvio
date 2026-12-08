@@ -8,3 +8,4 @@
 @media (max-width: 1099px) {
   .hero-climb { left: 30%; top: -5.8rem; width: min(130vw, 46rem); opacity: 0.42; }
 }
+.carvio-welcome .welcome-hero .welcome-copy h1 span { color: #065f56; }
