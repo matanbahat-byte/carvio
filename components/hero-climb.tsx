@@ -13,8 +13,10 @@ import "./hero-climb.css";
 // The planted flag cloth ends at this fraction of the frame height. The picture is placed so that line sits
 // just above the headline block (above the small kicker pill when it is shown), so the CARVIO lettering on the
 // flag is not hidden behind the headline text.
-const FLAG_BOTTOM = 0.26;
-const FLAG_GAP_PX = 10;
+// The frame is anchored with its bottom edge just above the headline block (above the small kicker pill
+// when it is shown), so the climb never overlaps the headline text in either language.
+const FRAME_BOTTOM = 1;
+const FLAG_GAP_PX = 12;
 const HOLD_MS = 1300;
 const FADE_MS = 650;
 
@@ -43,7 +45,7 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
       const copyRect = copy.getBoundingClientRect();
       const anchorRect = anchor.getBoundingClientRect();
       if (!anchorRect.height) return;
-      const top = anchorRect.top - copyRect.top - FLAG_GAP_PX - box.offsetHeight * FLAG_BOTTOM;
+      const top = anchorRect.top - copyRect.top - FLAG_GAP_PX - box.offsetHeight * FRAME_BOTTOM;
       box.style.setProperty("--hero-top", `${Math.round(top)}px`);
     };
     align();
@@ -108,5 +110,4 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     </div>
   );
 }
-
 
