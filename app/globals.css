@@ -11368,7 +11368,7 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 .welcome-mini-benefits > div{display:flex;flex-direction:column;align-items:center;gap:.35rem;font-size:.72rem;padding:0 .3rem;line-height:1.35;}
 .welcome-mini-benefits > div + div{border-inline-start:1px solid #b7d6d0;}
 .welcome-mini-benefits svg{width:2rem;height:2rem;padding:.35rem;border-radius:.5rem;background:#dff3ec;color:#087e73;}
-.carvio-welcome .welcome-free-note{display:inline-block;background:#dff3ec;color:#176b60;border-radius:999px;padding:.35rem .85rem;margin:.5rem 0;font-size:.75rem;font-weight:500;}
+.carvio-welcome .welcome-free-note{display:inline-block;background:#dff3ec;color:#176b60;border-radius:999px;padding:.35rem .85rem;margin:.6rem 0 0;font-size:.78rem;font-weight:600;}
 .welcome-landscape{width:100%;max-width:50rem;margin-top:.4rem;overflow:hidden;border-radius:0 0 1rem 1rem;}
 .welcome-landscape svg{display:block;width:100%;height:clamp(3.5rem,12vw,6rem);}
 .carvio-welcome .welcome-hero > .welcome-career-tools{width:100%;margin-top:1.5rem;order:4;}
@@ -11400,10 +11400,9 @@ html[data-lang="he"] .access-shell .shell-en { display: none; }
 .welcome-value-line { max-width: 34rem; font-weight: 650; color: #1d4d47 !important; }
 .welcome-primary-actions { display: grid; gap: .65rem; width: 100%; max-width: 22rem; margin-top: 1.1rem; }
 .carvio-welcome .welcome-primary-actions .welcome-search-primary { max-width: none; width: 100%; min-height: 52px; font-size: 1rem; font-weight: 750; cursor: pointer; border: 2px solid #087e73; }
-.welcome-primary-actions .welcome-action-add { background: #fff; color: #066b62; }
-.welcome-primary-actions .welcome-action-add:hover { background: #e8f8f4; }
-.welcome-primary-actions.welcome-intent-track .welcome-action-add { background: #087e73; color: #fff; order: -1; }
-.welcome-primary-actions.welcome-intent-track .welcome-action-search { background: #fff; color: #066b62; }
+.welcome-primary-actions .welcome-action-add { background: #e8f8f4; border: 1px solid #99d9cf; color: #0b5d55; font-weight: 750; }
+.welcome-primary-actions .welcome-action-add:hover { background: #d9f3ed; }
+.welcome-primary-actions.welcome-intent-track .welcome-action-add { order: -1; }
 .welcome-signin-details { width: 100%; max-width: 22rem; margin-top: .6rem; }
 .welcome-signin-details > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 44px; padding: .4rem .2rem; color: #3f6b64; font-size: .9rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .welcome-signin-details > summary::-webkit-details-marker { display: none; }
@@ -11494,7 +11493,7 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .sample-board-fade { position: absolute; inset-inline: 0; bottom: 0; height: 2.6rem; pointer-events: none; background: linear-gradient(to bottom, rgba(255,255,255,0), #fff); }
 .sample-board-hint { margin: .5rem 0 0; font-size: .85rem; font-weight: 700; color: #0b5d55; text-align: center; }
 .sample-board-actions { display: grid; gap: .6rem; margin-top: .9rem; }
-.sample-board-cta { min-height: 52px; padding: .7rem 1.2rem; border: 0; border-radius: 999px; background: #087e73; color: #fff; font-size: 1rem; font-weight: 800; cursor: pointer; }
+.sample-board-cta { min-height: 52px; padding: .7rem 1.2rem; border: 2px solid #087e73; border-radius: 999px; background: #fff; color: #066b62; font-size: 1rem; font-weight: 800; cursor: pointer; }
 .sample-board-mine { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: .5rem 1.1rem; border: 1px solid #99d9cf; border-radius: 999px; background: #e8f8f4; color: #0b5d55; font-weight: 750; cursor: pointer; }
 .sample-board-mine strong { min-width: 1.7rem; padding: .1rem .5rem; border-radius: 999px; background: #087e73; color: #fff; text-align: center; font-size: .85rem; }
 @media (min-width: 768px) { .sample-board-scroll { --row: 5.4rem; max-height: calc(var(--row) * 4.55); } }
@@ -11549,8 +11548,8 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .outreach-ai-suggestion pre { white-space: pre-wrap; font: inherit; line-height: 1.6; margin: 0; }
 
 /* Visible create-account entry on the landing page (audit 2026-12-07). Same pill size as the other actions. */
-.welcome-signin-details > summary.welcome-signin-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: .6rem 1rem; border: 2px solid #0f766e; border-radius: 999px; background: #fff; color: #0f766e; font-size: 1rem; font-weight: 800; text-decoration: none; text-align: center; }
-.welcome-signin-details[open] > summary.welcome-signin-cta { background: #ecfdf5; }
+.welcome-signin-details > summary.welcome-signin-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.25rem; padding: .6rem 1rem; border: 2px solid #087e73; border-radius: 999px; background: #087e73; color: #fff; font-size: 1rem; font-weight: 800; text-decoration: none; text-align: center; }
+.welcome-signin-details[open] > summary.welcome-signin-cta { background: #066b62; }
 
 /* Why-a-free-account benefits above the sign-in buttons (second audit pass, 2026-12-07). */
 .welcome-benefits-list { list-style: none; margin: .1rem 0 .7rem; padding: 0; display: grid; gap: .45rem; text-align: start; }
