@@ -3,7 +3,7 @@ import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { homeNextSteps } from "@/lib/home-next-steps";
-import { SampleApplicationsBoard } from "@/components/sample-applications-board";
+import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
@@ -4214,13 +4214,13 @@ function WorkspaceHome() {
               <button type="button" className="welcome-alerts-link" data-landing-action="job-alerts" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "job_alerts_link" }); document.getElementById("job-alerts")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Mail className="h-4 w-4" aria-hidden="true" />{language === "he" ? "קבלו משרות חדשות למייל" : "Get new jobs by email"}</button>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</button>
             </div>
-            <SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
+            <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
             <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
             <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
           </div>
-          <div className="welcome-landscape" aria-hidden="true"><svg viewBox="0 0 800 110" preserveAspectRatio="none"><defs><radialGradient id="welcome-sun"><stop stopColor="#fff4c9"/><stop offset="1" stopColor="#fff4c9" stopOpacity="0"/></radialGradient></defs><circle cx="660" cy="53" r="58" fill="url(#welcome-sun)"/><path d="M0 40 Q100 0 250 55 T520 58 T800 28 V110 H0Z" fill="#cce8e8"/><path d="M0 75 Q170 30 340 85 T800 50 V110 H0Z" fill="#a3d8d1"/><path d="M0 95 Q160 60 360 98 T800 77 V110 H0Z" fill="#72bfb4"/></svg></div>
+
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
