@@ -5,7 +5,7 @@
 .carvio-welcome .welcome-copy h1, .carvio-welcome .welcome-copy .welcome-value-line { text-shadow: 0 0 0.5rem rgba(250, 253, 252, 1), 0 0 1.2rem rgba(250, 253, 252, 0.95), 0 0 2rem rgba(250, 253, 252, 0.8); }
 .carvio-welcome .welcome-hero .welcome-copy h1 span { color: #065f56; }
 @media (max-width: 767px) {
-  .hero-climb { top: var(--hero-top, 0.5rem); width: 11rem; opacity: 0.55; transform: translateX(-50%); }
+  .hero-climb { top: calc(var(--hero-top, 0.5rem) + 8px); width: 10rem; opacity: 0.55; transform: translateX(-50%); }
 }
 
 
