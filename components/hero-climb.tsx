@@ -10,9 +10,13 @@ import "./hero-climb.css";
  * positioned, so nothing shifts while it loads. Its height is aligned to the green headline line, so the
  * climber and flag sit at the same place relative to the text in English and Hebrew, on desktop and mobile.
  */
-// Where the climber and flag sit in the final frame, as a fraction of the frame height.
-const FLAG_CENTER = 0.27;
-const FADE_SECONDS = 0.6;
+// The planted flag cloth ends at this fraction of the frame height. The picture is placed so that line sits
+// just above the headline block (above the small kicker pill when it is shown), so the CARVIO lettering on the
+// flag is not hidden behind the headline text.
+const FLAG_BOTTOM = 0.26;
+const FLAG_GAP_PX = 10;
+const HOLD_MS = 1300;
+const FADE_MS = 650;
 
 export function HeroClimb({ language }: { language: "he" | "en" }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -32,13 +36,15 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     const copy = box?.closest(".welcome-copy") as HTMLElement | null;
     if (!box || !copy) return;
     const align = () => {
-      const line = copy.querySelector("h1 span") as HTMLElement | null;
-      if (!line) return;
+      const heading = copy.querySelector("h1") as HTMLElement | null;
+      if (!heading) return;
+      const kicker = heading.previousElementSibling as HTMLElement | null;
+      const anchor = kicker && kicker !== box && kicker.getBoundingClientRect().height > 0 ? kicker : heading;
       const copyRect = copy.getBoundingClientRect();
-      const lineRect = line.getBoundingClientRect();
-      if (!lineRect.height) return;
-      const center = lineRect.top - copyRect.top + lineRect.height / 2;
-      box.style.setProperty("--hero-top", `${Math.round(center - box.offsetHeight * FLAG_CENTER)}px`);
+      const anchorRect = anchor.getBoundingClientRect();
+      if (!anchorRect.height) return;
+      const top = anchorRect.top - copyRect.top - FLAG_GAP_PX - box.offsetHeight * FLAG_BOTTOM;
+      box.style.setProperty("--hero-top", `${Math.round(top)}px`);
     };
     align();
     window.addEventListener("resize", align);
@@ -56,18 +62,22 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     const box = boxRef.current;
     if (reduced || !video || !box) return;
     let visible = false;
-    const fadeStart = () => {
-      if (video.duration && video.duration - video.currentTime < FADE_SECONDS) box.dataset.fade = "1";
-    };
+    const timers: number[] = [];
     const restart = () => {
       video.currentTime = 0;
-      void video.play().catch(() => undefined);
-      window.setTimeout(() => {
+      if (visible) void video.play().catch(() => undefined);
+      timers.push(window.setTimeout(() => {
         delete box.dataset.fade;
-      }, 120);
+      }, 120));
     };
-    video.addEventListener("timeupdate", fadeStart);
-    video.addEventListener("ended", restart);
+    // Hold on the planted flag, fade out, then restart the climb from the bottom.
+    const ended = () => {
+      timers.push(window.setTimeout(() => {
+        box.dataset.fade = "1";
+        timers.push(window.setTimeout(restart, FADE_MS));
+      }, HOLD_MS));
+    };
+    video.addEventListener("ended", ended);
     const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
       visible = Boolean(entry?.isIntersecting);
       if (visible) void video.play().catch(() => undefined);
@@ -76,8 +86,8 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     observer?.observe(video);
     if (!observer) void video.play().catch(() => undefined);
     return () => {
-      video.removeEventListener("timeupdate", fadeStart);
-      video.removeEventListener("ended", restart);
+      video.removeEventListener("ended", ended);
+      timers.forEach((t) => window.clearTimeout(t));
       observer?.disconnect();
       void visible;
     };
@@ -98,4 +108,5 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     </div>
   );
 }
+
 
