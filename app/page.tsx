@@ -4208,17 +4208,17 @@ function WorkspaceHome() {
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
             <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
             <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
+            <span className="welcome-free-note">{language === "he" ? "חינם. בלי כרטיס אשראי." : "Free. No credit card."}</span>
             {renderNextStepArea("landing")}
             <div className={`welcome-primary-actions welcome-intent-${landingIntent}`} data-landing-intent={landingIntent}>
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
               <button type="button" className="welcome-alerts-link" data-landing-action="job-alerts" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "job_alerts_link" }); document.getElementById("job-alerts")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Mail className="h-4 w-4" aria-hidden="true" />{language === "he" ? "קבלו משרות חדשות למייל" : "Get new jobs by email"}</button>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</button>
             </div>
-            <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
             <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
-            <span className="welcome-free-note">{language === "he" ? "בחינם, ללא התחייבות" : "Free, no commitment"}</span>
+            <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
 
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
