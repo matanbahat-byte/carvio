@@ -38,11 +38,11 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     <div className="hero-climb" role="img" aria-label={label}>
       {reduced ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/7-carvio-hero-climb-poster.jpg" alt="" width={1600} height={900} decoding="async" />
+        <img src="/carvio-hero-climb-poster.jpg" alt="" width={1600} height={900} decoding="async" />
       ) : (
-        <video ref={videoRef} muted playsInline preload="none" poster="/7-carvio-hero-climb-poster.jpg" width={1600} height={900} aria-hidden="true" tabIndex={-1}>
-          <source src="/8-carvio-hero-climb.webm" type="video/webm" />
-          <source src="/9-carvio-hero-climb.mp4" type="video/mp4" />
+        <video ref={videoRef} muted playsInline preload="none" poster="/carvio-hero-climb-poster.jpg" width={1600} height={900} aria-hidden="true" tabIndex={-1}>
+          <source src="/carvio-hero-climb.webm" type="video/webm" />
+          <source src="/carvio-hero-climb.mp4" type="video/mp4" />
         </video>
       )}
     </div>
