@@ -25,6 +25,7 @@ export default async function IsraelJobs({ searchParams }: { searchParams: Promi
         <h1 className="text-3xl font-black">{t('משרות פתוחות בחברות בישראל', 'Open jobs at companies in Israel')}</h1>
         <p className="mt-2 text-[#526b63]">{t(`${israelJobsIndex.jobs.length.toLocaleString('he-IL')} משרות מ־${israelJobsIndex.companyCount} חברות, ישירות מאתרי הקריירה שלהן. עודכן ${updated}.`, `${israelJobsIndex.jobs.length.toLocaleString('en-GB')} jobs from ${israelJobsIndex.companyCount} companies, straight from their career sites. Updated ${updated}.`)}</p>
       </header>
+      <Link href={`/israel-jobs/insights?lang=${language}`} className="inline-flex min-h-11 items-center rounded-xl border border-[#99f6e4] bg-white px-4 text-sm font-bold text-[#0f766e]">{t('תמונת שוק העבודה: תחומים, חברות וערים', 'Market snapshot: fields, companies, cities')}</Link>
       <form action="/israel-jobs" method="GET" className="grid gap-3 rounded-2xl border border-white/90 bg-white p-4 sm:grid-cols-[1.5fr_1fr_auto]">
         <input type="hidden" name="lang" value={language} />
         <label className="grid gap-1 text-sm font-bold"><span>{t('תפקיד', 'Role')}</span><input name="q" defaultValue={q} maxLength={80} required placeholder={t('למשל: מנהל מוצר', 'e.g. Product Manager')} className="rounded-xl border-2 border-[#e6e8f3] bg-[#f0fdfa] px-3 py-3 font-normal" /></label>
