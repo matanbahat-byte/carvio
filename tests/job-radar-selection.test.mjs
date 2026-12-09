@@ -15,9 +15,41 @@ test('Hebrew preferences match English equivalent titles and locations; capped a
  assert.equal(result.jobs.length,5);
  assert.equal(run([job(1)],{subscription:{...base.subscription,preferences:{role:'Recruitment Manager',country:'Israel',city:'Tel Aviv',seniority:''}}}).jobs.length,1);
 });
-test('excludes wrong country, city, role, seniority, expired dates, unknown dates and future dates',()=>{
- const invalid=[job(1,{location:{name:'Tel Aviv, Germany'}}),job(2,{location:{name:'Haifa, Israel'}}),job(3,{title:'Product Manager'}),job(4,{title:'Senior Recruitment Manager'}),job(5,{first_published:'2026-10-01'}),job(6,{first_published:null}),job(7,{first_published:'2026-12-01'}),job(8,{location:{name:'Tel Aviv'}})];
+test('wrong country, city, role, unknown dates and future dates stay excluded at every tier',()=>{
+ const invalid=[job(1,{location:{name:'Tel Aviv, Germany'}}),job(2,{location:{name:'Haifa, Israel'}}),job(3,{title:'Product Manager'}),job(4,{first_published:null}),job(5,{first_published:'2026-12-01'}),job(7,{title:'Product Manager',first_published:'2026-08-01'})];
  assert.equal(run(invalid).jobs.length,0);
+});
+test('allowlisted Israel-only city names count as Israel evidence unless a foreign country is named',()=>{
+ const anywhere={subscription:{...base.subscription,preferences:{...base.subscription.preferences,city:''}}};
+ assert.equal(run([job(1,{location:{name:'Herzliya'}})],anywhere).jobs.length,1);
+ assert.equal(run([job(1,{location:{name:'Tel Aviv'}})],anywhere).jobs.length,1);
+ assert.equal(run([job(1,{location:{name:'Ramat Gan'}})],anywhere).jobs.length,1);
+ assert.equal(run([job(1,{location:{name:'Herzliya, Germany'}})],anywhere).jobs.length,0);
+});
+test('deep fill admits titles carrying every significant token of one role term, in any wording',()=>{
+ const sales={subscription:{...base.subscription,preferences:{role:'Sales Manager',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Sales Enablement Manager',first_published:'2026-09-01T00:00:00Z'})],sales).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+ assert.equal(run([job(1,{title:'Enablement Manager',first_published:'2026-09-01T00:00:00Z'})],sales).jobs.length,0);
+ const recruit={subscription:{...base.subscription,preferences:{role:'מנהלת גיוס',country:'ישראל',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Talent Acquisition Partner',first_published:'2026-11-08T00:00:00Z'})],recruit).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+});
+test('postings older than the deep-fill window stay excluded at every tier',()=>{
+ assert.equal(run([job(1,{first_published:'2026-07-01'})]).jobs.length,0);
+});
+test('scarce direct matches fill up to three with the closest jobs: seniority relaxed, newest fill first',()=>{
+ const direct=job(1);
+ const recentSenior=job(2,{title:'Senior Recruitment Manager',first_published:'2026-11-20T00:00:00Z'});
+ const oldPlain=job(3,{title:'Talent Acquisition Manager',first_published:'2026-10-20T00:00:00Z'});
+ const deepSenior=job(4,{title:'Senior Recruiting Manager',first_published:'2026-08-20T00:00:00Z'});
+ const result=run([deepSenior,oldPlain,recentSenior,direct]);
+ assert.deepEqual(result.jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:3']);
+});
+test('fill only tops up to three and never displaces or pads direct matches',()=>{
+ const directs=[job(1),job(2),job(3),job(4)];
+ const fill=[job(5,{title:'Senior Recruitment Manager'}),job(6,{first_published:'2026-09-15T00:00:00Z'})];
+ assert.deepEqual(run([...fill,...directs]).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:3','greenhouse:fixture:4']);
+ const two=[job(1),job(2)];
+ assert.deepEqual(run([...fill,...two]).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:5']);
 });
 test('uses latest active board snapshot and rejects stale, malformed or failed sources',()=>{
  assert.equal(run([job(1)],{snapshots:[{board,fetchedAt:'2026-11-27T08:00:00Z',payload:{jobs:[job(1)]}}]}).jobs.length,0);
