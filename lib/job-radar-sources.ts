@@ -5,6 +5,10 @@ import { APPROVED_RADAR_BOARDS, type ApprovedRadarBoard, type RadarSnapshot } fr
 export function createRadarSourceCollector(request: typeof fetch = fetch, approved: readonly ApprovedRadarBoard[] = APPROVED_RADAR_BOARDS) {
   const cache = new Map<string, { snapshot?: RadarSnapshot; retryAt: number }>();
   const pending = new Map<string, Promise<RadarSnapshot | null>>();
+  // Large approved boards need headroom: Welo Global's Lever feed is ~7.3MB (2026-12-09)
+  // and a fast runner still needs more than 5s to stream it. Fail closed above 12MB.
+  const MAX_SOURCE_BYTES = 12_000_000;
+  const SOURCE_TIMEOUT_MS = 20_000;
   return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
     const snapshots: RadarSnapshot[] = [];
     const blockers: string[] = [];
@@ -26,11 +30,11 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
       if (!task) {
         task = (async () => {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 5000);
+          const timer = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
           try {
             const response = await request(endpoint, { signal: controller.signal, redirect: 'error', headers: { Accept: 'application/json' }, cache: 'no-store' });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Source unavailable');
-            if (Number(response.headers.get('content-length')) > 2_000_000 || !response.body) throw new Error('Oversized source');
+            if (Number(response.headers.get('content-length')) > MAX_SOURCE_BYTES || !response.body) throw new Error('Oversized source');
             const reader = response.body.getReader();
             const chunks: Uint8Array[] = [];
             let size = 0;
@@ -38,7 +42,7 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
               const chunk = await reader.read();
               if (chunk.done) break;
               size += chunk.value.byteLength;
-              if (size > 2_000_000) { await reader.cancel(); throw new Error('Oversized source'); }
+              if (size > MAX_SOURCE_BYTES) { await reader.cancel(); throw new Error('Oversized source'); }
               chunks.push(chunk.value);
             }
             const bytes = new Uint8Array(size);
