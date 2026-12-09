@@ -144,6 +144,9 @@ export function linkedInRoleTerms(role: string) {
     "אנליסט נתונים": "Data Analyst", "אנליסטית נתונים": "Data Analyst",
     "מנהל מוצר": "Product Manager", "מנהלת מוצר": "Product Manager",
     "מנהל משאבי אנוש": "HR Manager", "מנהלת משאבי אנוש": "HR Manager",
+    "יועץ משפטי": "Legal Counsel", "יועצת משפטית": "Legal Counsel",
+    "עורך דין": "Attorney", "עורכת דין": "Attorney",
+    "חוקר": "Researcher", "חוקרת": "Researcher",
   };
   const terms = [cleanRole, translations[cleanRole] || ""];
 
@@ -169,7 +172,9 @@ export function suggestedRoleAlternatives(role: string): string[] {
     ["Talent Acquisition Manager", "Recruitment Manager", "Recruiting Manager", "מנהל גיוס", "מנהלת גיוס"],
     ["Software Engineer", "Software Developer", "מפתח תוכנה", "מפתחת תוכנה"],
     ["Data Analyst", "אנליסט נתונים", "אנליסטית נתונים"],
-    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים"],
+    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer", "ML Engineer"],
+    ["Legal Counsel", "יועץ משפטי", "יועצת משפטית", "Counsel", "General Counsel", "Corporate Counsel", "Attorney", "עורך דין", "עורכת דין", "Legal Advisor"],
+    ["Researcher", "חוקר", "חוקרת", "חוקר ראייה וקוגניציה", "חוקרת ראייה וקוגניציה", "חוקר ראייה", "Research Scientist", "Computer Vision Researcher", "Vision Researcher", "Applied Researcher"],
   ];
   const normalized = normalizeSearchText(role).toLocaleLowerCase();
   return (families.find(terms => terms.some(term => term.toLocaleLowerCase() === normalized)) || [])
