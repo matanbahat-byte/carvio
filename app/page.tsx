@@ -2654,6 +2654,7 @@ function WorkspaceHome() {
         quickParams.delete("captureReview");
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?${quickParams}`);
         if (pending.commit) saveQuickAdd(quick);
+        if (pending.openCv) { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ role: quick.role, company: quick.company })); setActiveView("tools"); setExpandedTools((current) => ({ ...current, cv: true })); }
         return;
       }
       captureJobLink(pending.url);
