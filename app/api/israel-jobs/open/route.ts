@@ -1,5 +1,7 @@
 import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
 import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
+import { ISRAEL_ASHBY_BOARDS } from '@/lib/israel-ashby-registry';
+import { ashbyEndpoint, parseAshbyJobs } from '@/lib/ashby-jobs';
 import { comeetCareersUrl, parseComeetJobs } from '@/lib/comeet-jobs';
 import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '@/lib/free-job-sources';
@@ -21,6 +23,16 @@ export async function POST(request: Request) {
       const res = await fetch(comeetCareersUrl(comeet), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
       if (!res.ok) throw new Error('unavailable');
       const live = parseComeetJobs(comeet, await res.text()).jobs.find(j => j.id === id);
+      if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+      return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
+    } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
+  }
+  const ashby = known && id.startsWith('ashby:') ? ISRAEL_ASHBY_BOARDS.find(b => id.startsWith(`ashby:${b.token}:`)) : undefined;
+  if (ashby) {
+    try {
+      const res = await fetch(ashbyEndpoint(ashby), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('unavailable');
+      const live = parseAshbyJobs(ashby, await res.json()).find(j => j.id === id);
       if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
       return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
     } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
