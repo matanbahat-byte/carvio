@@ -47,4 +47,7 @@ export const ISRAEL_COMEET_BOARDS: readonly (ComeetBoard & { company: string })[
   { slug: "weski", uid: "F8.00C", company: "WeSki" },
   { slug: "zyg", uid: "DA.006", company: "ZyG" },
   { slug: "vastdata", uid: "43.001", company: "VAST Data" },
+  { slug: "aitan", uid: "FA.006", company: "AITAN" },
+  { slug: "SolarEdge", uid: "71.00A", company: "SolarEdge" },
+  { slug: "mentee_robotics", uid: "6A.002", company: "Mentee Robotics" },
 ];
