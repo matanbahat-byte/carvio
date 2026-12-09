@@ -31,3 +31,21 @@ test('empty role returns nothing and limit is respected', () => {
   assert.equal(searchIsraelJobs(index, { role: ' ' }).total, 0);
   assert.equal(searchIsraelJobs(index, { role: 'Product Manager', limit: 1 }).jobs.length, 1);
 });
+
+import { parseComeetJobs, comeetCareersUrl } from '../lib/comeet-jobs.ts';
+test('Comeet page parser keeps only the company own posting pages and Israel country', () => {
+  const board = { slug: 'acme', uid: '12.345' };
+  const data = [
+    { uid: '1.1', name: 'Backend Dev', company_name: 'Acme', url_comeet_hosted_page: 'https://www.comeet.com/jobs/acme/12.345/backend-dev/1.1', location: { name: 'Tel Aviv', country: 'IL' } },
+    { uid: '2.2', name: 'Other', company_name: 'Acme', url_comeet_hosted_page: 'https://evil.example/jobs/acme/12.345/x/2.2', location: { name: 'Tel Aviv', country: 'IL' } },
+    { uid: '3.3', name: 'Internal', is_internal: true, company_name: 'Acme', url_comeet_hosted_page: 'https://www.comeet.com/jobs/acme/12.345/internal/3.3', location: { name: 'Haifa', country: 'IL' } },
+  ];
+  const html = `<script>var COMPANY_POSITIONS_DATA = ${JSON.stringify(data)};\nvar x=1;</script>`;
+  const { jobs } = parseComeetJobs(board, html);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].id, 'comeet:acme:1.1');
+  assert.equal(jobs[0].location, 'Tel Aviv, Israel');
+  assert.equal(comeetCareersUrl(board), 'https://www.comeet.com/jobs/acme/12.345');
+  assert.throws(() => comeetCareersUrl({ slug: '../x', uid: '1' }));
+  assert.deepEqual(parseComeetJobs(board, '<html></html>').jobs, []);
+});
