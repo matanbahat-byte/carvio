@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isIsraelLocation, searchIsraelJobs } from '../lib/israel-jobs-index.ts';
+import { isIsraelLocation, searchIsraelJobs, jobsForCompanies } from '../lib/israel-jobs-index.ts';
 
 const job = (id, title, location, postedAt = '2026-12-01T00:00:00.000Z') => ({ id, title, company: 'Co' + id, location, url: `https://example.com/${id}`, provider: 'greenhouse', postedAt });
 const index = { generatedAt: '2026-12-09T00:00:00.000Z', boardCount: 1, companyCount: 4, jobs: [
@@ -48,4 +48,32 @@ test('Comeet page parser keeps only the company own posting pages and Israel cou
   assert.equal(comeetCareersUrl(board), 'https://www.comeet.com/jobs/acme/12.345');
   assert.throws(() => comeetCareersUrl({ slug: '../x', uid: '1' }));
   assert.deepEqual(parseComeetJobs(board, '<html></html>').jobs, []);
+});
+
+test('freshness filter uses the posting date, then first-seen, and never invents newness', () => {
+  const now = Date.parse('2026-12-10T08:00:00Z');
+  const mk = (id, extra) => ({ id, title: 'Product Manager', company: 'A', location: 'Tel Aviv, Israel', url: 'https://x.test/' + id, provider: 'greenhouse', postedAt: null, ...extra });
+  const index = { generatedAt: '2026-12-10T08:00:00Z', boardCount: 1, companyCount: 1, jobs: [
+    mk('old', { postedAt: '2026-11-01T00:00:00Z' }),
+    mk('today', { postedAt: '2026-12-10T01:00:00Z' }),
+    mk('week', { postedAt: '2026-12-05T00:00:00Z' }),
+    mk('seen', { firstSeenAt: '2026-12-10T02:00:00Z' }),
+    mk('unknown', {}),
+  ] };
+  const ids = (since) => searchIsraelJobs(index, { role: 'Product Manager', since, now }).jobs.map(j => j.id);
+  assert.deepEqual(ids('24h').sort(), ['seen', 'today']);
+  assert.deepEqual(ids('7d').sort(), ['seen', 'today', 'week']);
+  assert.equal(ids(undefined).length, 5);
+  assert.equal(searchIsraelJobs(index, { role: '', since: '24h', now }).total, 2);
+  assert.equal(searchIsraelJobs(index, { role: '' }).total, 0);
+});
+
+test('followed companies list their jobs and flag the ones newer than the last visit', () => {
+  const mk = (id, company, postedAt) => ({ id, title: 'Engineer', company, location: 'Tel Aviv, Israel', url: 'https://x.test/' + id, provider: 'lever', postedAt });
+  const idx = { generatedAt: '2026-12-10T00:00:00Z', boardCount: 1, companyCount: 2, jobs: [mk('1', 'Wolt', '2026-12-09T10:00:00Z'), mk('2', 'Wolt', '2026-11-01T00:00:00Z'), mk('3', 'Other', '2026-12-09T10:00:00Z')] };
+  const r = jobsForCompanies(idx, ['wolt'], '2026-12-05T00:00:00Z');
+  assert.deepEqual(r.jobs.map(j => [j.id, j.isNew]), [['1', true], ['2', false]]);
+  assert.equal(r.byCompany.Wolt, 2);
+  assert.equal(jobsForCompanies(idx, ['wolt']).jobs.some(j => j.isNew), false);
+  assert.equal(jobsForCompanies(idx, []).jobs.length, 0);
 });
