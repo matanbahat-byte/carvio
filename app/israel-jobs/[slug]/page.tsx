@@ -17,7 +17,7 @@ const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const { slug } = await params; const p = professionBySlug(slug); if (!p) return {};
   const he = langOf((await searchParams).lang) === 'he';
-  const n = searchIsraelJobs(israelJobsIndex, { role: p.role, limit: 1 }).total;
+  const n = searchIsraelJobs(israelJobsIndex, { role: p.role, limit: 1, exact: true }).total;
   const title = he ? `משרות ${p.he} בישראל | CARVIO` : `${p.en} jobs in Israel | CARVIO`;
   const description = he ? `${n} משרות ${p.he} פתוחות, ישירות מאתרי הקריירה של החברות בישראל. חינם, בלי הרשמה.` : `${n} open ${p.en} jobs straight from Israeli company career pages. Free, no sign-up.`;
   const url = `${BASE}/israel-jobs/${slug}`;
@@ -28,7 +28,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const { slug } = await params; const p = professionBySlug(slug); if (!p) notFound();
   const language = langOf((await searchParams).lang); const he = language === 'he';
   const t = (a: string, b: string) => (he ? a : b);
-  const result = searchIsraelJobs(israelJobsIndex, { role: p.role, limit: 50 });
+  const result = searchIsraelJobs(israelJobsIndex, { role: p.role, limit: 50, exact: true });
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
   const date = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
   const shareUrl = `${BASE}/israel-jobs/${slug}${he ? '' : '?lang=en'}`;
