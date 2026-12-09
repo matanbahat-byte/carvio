@@ -80,3 +80,11 @@ test('owner-requested role families: legal counsel, researcher, ML engineer matc
  const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Machine Learning Engineer'}),job(2,{title:'Legal Counsel'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
 });
+test('widened families: HRBP reaches Talent Acquisition and HR Operations; SCM reaches Procurement; DS reaches Data Engineer',()=>{
+ const hrbp={subscription:{...base.subscription,preferences:{role:'Hrbp',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Talent Acquisition Coordinator'}),job(2,{title:'HR Operations'}),job(3,{title:'Backend Engineer'})],hrbp).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2']);
+ const scm={subscription:{...base.subscription,preferences:{role:'Supply Chain Manager',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Global Procurement Manager'}),job(2,{title:'Backend Engineer'})],scm).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+ const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Data Engineer'}),job(2,{title:'Backend Engineer'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+});
