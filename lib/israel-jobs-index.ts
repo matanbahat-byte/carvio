@@ -24,7 +24,7 @@ const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'תל אב�
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
 export type IndexSince = '24h' | '7d';
-export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number };
+export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean };
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
@@ -69,7 +69,7 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
     if (!cityOk(job.location, criteria.city || '')) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
     const tier = role ? roleTier(job.title, role) : 1;
-    if (tier) found.push({ ...job, tier });
+    if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
   }
   found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
   return { total: found.length, companies: new Set(found.map(j => j.company)).size, jobs: found.slice(0, Math.min(50, Math.max(1, criteria.limit ?? 12))) };
