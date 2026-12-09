@@ -6,6 +6,9 @@
 // v2: DELETE is not granted to service_role on this table by design (dispatch rows are
 // immutable via the API), so release the (user_id, slot_date, mode) claim with a guarded
 // UPDATE instead: slot_date moves to a sentinel and the original slot is kept in `reason`.
+// v4: the 'skipped' rows already sit at the 1970-01-01 sentinel (v2 run), and
+// unique(user_id, slot_date, mode) forbids a second row there per user, so the
+// 'failed' rows move to a distinct 1970-01-02 sentinel.
 // Prints COUNTS ONLY - no user identifiers in logs (public repo).
 import { createClient } from '@supabase/supabase-js';
 
@@ -20,6 +23,7 @@ const istNow = new Date(now.getTime() + 2 * 3_600_000);
 const istMidnightUtcMs = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) - 2 * 3_600_000;
 const since = new Date(istMidnightUtcMs).toISOString();
 const SENTINEL = '1970-01-01';
+const FAILED_SENTINEL = '1970-01-02'; // distinct from SENTINEL: v2 already parked the skipped rows there
 
 const PROTECTED = ['matanbahat@gmail.com', 'carvio.team@gmail.com'];
 
@@ -70,7 +74,7 @@ for (const row of releasable) {
   const { error: e2 } = await db
     .from('job_radar_dispatches')
     .update({
-      slot_date: SENTINEL,
+      slot_date: FAILED_SENTINEL,
       reason: `${row.reason || 'failed'} | live-slot ${todaySlot} released 2026-12-09 (owner-approved late dispatch)`,
     })
     .eq('id', row.id)
@@ -91,10 +95,10 @@ const { data: moved, error: e4 } = await db
   .in('id', releasable.map(r => r.id));
 if (e4) throw new Error('postcheck_read_failed');
 
-console.log(JSON.stringify({ updated: releasable.length, liveRowsOnTodaySlot: after.length, thoseAreProtected: after.every(r => keep.includes(r.user_id)), movedToSentinel: moved.filter(r => r.slot_date === SENTINEL).length }));
+console.log(JSON.stringify({ updated: releasable.length, liveRowsOnTodaySlot: after.length, thoseAreProtected: after.every(r => keep.includes(r.user_id)), movedToSentinel: moved.filter(r => r.slot_date === FAILED_SENTINEL).length }));
 
-if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || moved.filter(r => r.slot_date === SENTINEL).length !== 2) {
+if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || moved.filter(r => r.slot_date === FAILED_SENTINEL).length !== 2) {
   console.error('POST-CHECK FAILED');
   process.exit(1);
 }
-console.log('OK: released exactly 2 skipped live dispatches; owner row intact');
+console.log('OK: released exactly 2 failed live dispatches; owner row intact');
