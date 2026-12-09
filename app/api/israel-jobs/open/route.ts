@@ -1,0 +1,29 @@
+import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
+import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { normalizePublicBoardJobs, publicBoardEndpoint } from '@/lib/free-job-sources';
+export const maxDuration = 15;
+// Opens an indexed job only after the employer board still lists it. The destination always comes
+// from the live board response, never from browser input or the stored snapshot.
+export async function POST(request: Request) {
+  const headers = { 'Cache-Control': 'no-store' };
+  const text = await request.text();
+  if (text.length > 1000) return new Response('Invalid input', { status: 400, headers });
+  const data = new URLSearchParams(text);
+  const id = (data.get('id') || '').trim().slice(0, 200);
+  const he = data.get('lang') !== 'en';
+  const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
+  const known = israelJobsIndex.jobs.find(j => j.id === id);
+  const board = known && ISRAEL_JOB_BOARDS.find(b => id.startsWith(`${b.provider}:${b.token}:`));
+  if (!known || !board) return new Response('Invalid input', { status: 400, headers });
+  try {
+    const res = await fetch(publicBoardEndpoint(board), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error('unavailable');
+    const live = normalizePublicBoardJobs(board, await res.json()).find(j => j.id === id);
+    if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+    return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
+  } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
+}
+const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+function html(he: boolean, back: string, status: number, title: string, note: string, headers: Record<string, string>) {
+  return new Response(`<!doctype html><html lang="${he ? 'he' : 'en'}" dir="${he ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CARVIO</title><main style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>${esc(title)}</h1><p>${esc(note)}</p><a href="${esc(back)}">${he ? 'חזרה לתוצאות' : 'Back to results'}</a></main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+}
