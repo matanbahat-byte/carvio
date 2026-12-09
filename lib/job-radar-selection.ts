@@ -15,18 +15,43 @@ export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'lever', token: 'Zadara', company: 'Zadara' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/Zadara; links point to the employer posting' },
   { board: { provider: 'lever', token: 'weloglobal', company: 'Welo Global' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/weloglobal; links point to the employer posting' },
   { board: { provider: 'lever', token: 'airslate', company: 'airSlate' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/airslate; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'appsflyer', company: 'AppsFlyer' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/appsflyer; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'riskified', company: 'Riskified' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/riskified; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'similarweb', company: 'Similarweb' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/similarweb; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'taboola', company: 'Taboola' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/taboola; links point to the employer posting' },
 ];
+
+// Owner-approved 2026-12-09 (Matan): "each new user gets as similar jobs as possible, 3 jobs".
+// Direct matches stay strict: fresh postings, role terms and seniority. When a subscriber has
+// fewer than FILL_TARGET direct matches, fill with the closest jobs instead of skipping them:
+// same role terms on the same approved boards, seniority ignored, older postings allowed.
+// Fill never displaces a direct match and never exceeds the direct cap.
+export const RADAR_DIRECT_WINDOW_DAYS = 14;
+export const RADAR_FILL_WINDOW_DAYS = 45;
+export const RADAR_DEEP_FILL_WINDOW_DAYS = 120;
+export const RADAR_FILL_TARGET = 3;
+export const RADAR_MAX_JOBS = 5;
 
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
 const boardKey = (b: PublicBoard) => `${b.provider}:${b.token.toLowerCase()}:${b.region || 'global'}`;
 const urlKey = (s: string) => { const u = new URL(s); u.search = ''; u.hash = ''; return u.href.replace(/\/$/, ''); };
 const cities = [['תל אביב', 'tel aviv', 'tel aviv yafo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
+// Owner-approved 2026-12-09 (Matan, PR: 3 similar jobs per user): employer boards list most Israeli
+// openings as a bare city ("Tel Aviv", "Herzliya") with no country string. This fixed allowlist of
+// city names that exist only in Israel counts as Israel evidence, so those postings are not dropped.
+// A foreign country marker anywhere in the location voids the city evidence ("Tel Aviv, Germany").
+const ISRAEL_CITY_EVIDENCE = ['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'herzliya', 'hertzelia', 'ramat gan', 'petah tikva', 'petach tikva', 'raanana', 'ra anana', 'netanya', 'kfar saba', 'hod hasharon', 'rehovot', 'yokneam', 'beer sheva', 'be er sheva', 'haifa', 'jerusalem', 'modiin', 'rosh haayin', 'givatayim', 'holon', 'bat yam', 'ramat hasharon', 'caesarea', 'kiryat ono', 'or yehuda', 'nes ziona', 'rishon lezion', 'rishon leziyon', 'ashdod', 'beersheba', 'karmiel', 'nazareth', 'eilat', 'tiberias'];
+const FOREIGN_COUNTRY_MARKERS = ['germany', 'united states', 'usa', 'u.s', 'uk', 'united kingdom', 'england', 'france', 'spain', 'portugal', 'netherlands', 'poland', 'ukraine', 'india', 'china', 'japan', 'brazil', 'australia', 'canada', 'singapore', 'korea', 'italy', 'austria', 'switzerland', 'ireland', 'lithuania', 'estonia', 'czech', 'romania', 'bulgaria', 'greece', 'turkey', 'cyprus', 'united arab emirates', 'dubai', 'hong kong', 'japan', 'mexico', 'argentina', 'chile', 'colombia'];
 function locationMatches(job: PublicJob, p: RadarPreferences) {
-  // Require explicit country evidence; never infer country from a city or remote label.
+  // Require explicit country evidence, or an allowlisted Israel-only city when the country is Israel.
   const country = providerCountry(p.country);
   const countryAliases = [country, p.country, ...(country === 'Israel' ? ['ישראל'] : country === 'Germany' ? ['גרמניה'] : country === 'Netherlands' ? ['הולנד'] : [])];
-  if (!countryAliases.some(c => contains(job.location, c))) return false;
+  const hasCountry = countryAliases.some(c => contains(job.location, c));
+  const israelCity = country === 'Israel'
+    && !FOREIGN_COUNTRY_MARKERS.some(m => contains(job.location, m))
+    && ISRAEL_CITY_EVIDENCE.some(c => contains(job.location, c));
+  if (!hasCountry && !israelCity) return false;
   if (!p.city.trim()) return true;
   const aliases = cities.find(group => group.some(c => normalized(c) === normalized(p.city))) || [p.city];
   return aliases.some(c => contains(job.location, c));
@@ -39,14 +64,33 @@ function level(s: string): string | null {
   if (/\bmanager\b|מנהל|מנהלת/.test(normalized(s))) return 'manager';
   return null;
 }
-function roleMatches(title: string, p: RadarPreferences) {
+// Generic words that do not decide whether a job is similar to the requested role.
+const ROLE_TOKEN_STOPWORDS = new Set(['manager', 'senior', 'junior', 'lead', 'leader', 'head', 'chief', 'principal', 'staff', 'director', 'associate', 'vp', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'group', 'מנהל', 'מנהלת']);
+// One significant-token set per role term; a title is similar when every significant token of
+// ANY single term appears in it. Per-term sets keep Hebrew and English alternatives independent.
+function significantRoleTokenSets(p: RadarPreferences): string[][] {
   const terms = [...linkedInRoleTerms(p.role), ...suggestedRoleAlternatives(p.role)];
-  if (!terms.some(term => contains(title, term))) return false;
-  const expected = level(p.seniority) || level(p.role);
-  const actual = level(title);
+  return terms.map(term => normalized(term).split(' ').filter(token => token.length > 2 && !ROLE_TOKEN_STOPWORDS.has(token))).filter(tokens => tokens.length > 0);
+}
+// Tier 1: fresh and fully matching (role terms + seniority, up to RADAR_DIRECT_WINDOW_DAYS old).
+// Tier 2: same role terms, seniority ignored, up to RADAR_FILL_WINDOW_DAYS old.
+// Tier 3: every significant role token appears in the title (any order), seniority ignored,
+//         up to RADAR_DEEP_FILL_WINDOW_DAYS old - the "as similar as possible" last resort.
+function matchTier(title: string, days: number, p: RadarPreferences): 1 | 2 | 3 | null {
   // Unknown requested levels fail closed; unrequested seniority must still match the role.
-  if (p.seniority.trim() && !level(p.seniority)) return false;
-  return expected ? actual === expected : !actual;
+  if (p.seniority.trim() && !level(p.seniority)) return null;
+  const terms = [...linkedInRoleTerms(p.role), ...suggestedRoleAlternatives(p.role)];
+  if (terms.some(term => contains(title, term))) {
+    const expected = level(p.seniority) || level(p.role);
+    const actual = level(title);
+    const direct = expected ? actual === expected : !actual;
+    if (direct && days <= RADAR_DIRECT_WINDOW_DAYS) return 1;
+    if (days <= RADAR_FILL_WINDOW_DAYS) return 2;
+    return 3;
+  }
+  // No exact role phrase: admit only via the significant-token similarity rule, always tier 3.
+  const tokenSets = significantRoleTokenSets(p);
+  return tokenSets.some(tokens => tokens.every(token => contains(title, token))) ? 3 : null;
 }
 
 export function selectRadarJobs(input: {
@@ -67,7 +111,7 @@ export function selectRadarJobs(input: {
   if (!p.role.trim() || !p.country.trim()) return { jobs: [], blockers: ['incomplete_preferences'] };
   const ids = new Set(input.sent.map(x => x.id));
   const urls = new Set(input.sent.map(x => urlKey(x.url)));
-  const candidates: PublicJob[] = [];
+  const candidates: { job: PublicJob; tier: 1 | 2 | 3 }[] = [];
   for (const source of approved) {
     const snapshot = input.snapshots.filter(s => boardKey(s.board) === boardKey(source.board))
       .sort((a,b) => Date.parse(b.fetchedAt) - Date.parse(a.fetchedAt))[0];
@@ -79,20 +123,22 @@ export function selectRadarJobs(input: {
     for (const job of normalizePublicBoardJobs(source.board, snapshot.payload)) {
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
       const days = (now.getTime() - posted) / 86_400_000;
-      if (!Number.isFinite(days) || days < 0 || days > 14) continue;
+      if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
       if (ids.has(job.id) || urls.has(urlKey(job.url))) continue;
-      if (locationMatches(job, p) && roleMatches(job.title, p)) candidates.push(job);
+      if (!locationMatches(job, p)) continue;
+      const tier = matchTier(job.title, days, p);
+      if (tier !== null) candidates.push({ job, tier });
     }
   }
-  // Newest first, stable tie-breaker, deduplicate across all boards and sent history.
-  candidates.sort((a,b) => Date.parse(b.postedAt!) - Date.parse(a.postedAt!) || a.id.localeCompare(b.id));
+  // Direct matches first, then closest fill; newest first inside each tier, stable tie-breaker.
+  candidates.sort((a,b) => a.tier - b.tier || Date.parse(b.job.postedAt!) - Date.parse(a.job.postedAt!) || a.job.id.localeCompare(b.job.id));
   const jobs: PublicJob[] = [];
-  for (const job of candidates) {
+  for (const { job, tier } of candidates) {
     const key = urlKey(job.url);
     if (ids.has(job.id) || urls.has(key)) continue;
+    // Direct matches are capped at RADAR_MAX_JOBS; fill tiers only top up to RADAR_FILL_TARGET.
+    if (jobs.length >= (tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
     ids.add(job.id); urls.add(key); jobs.push(job);
-    if (jobs.length === 5) break;
   }
   return { jobs, blockers: [...new Set(blockers)] };
 }
-
