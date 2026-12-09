@@ -75,7 +75,9 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     return {status:'sent',jobs:picked.jobs.length};
   } catch(error) {
     const allowedErrors=new Set(['wrong_sender','gmail_oauth_missing','gmail_oauth_failed','gmail_identity_unavailable','empty_message','dispatch_database_unavailable','preferences_unavailable','account_unavailable']);
-    const code=sendStarted?'delivery_requires_reconciliation':error instanceof Error&&allowedErrors.has(error.message)?error.message:'preparation_failed';
+    const rawDetail=error instanceof Error?(error as {detail?:unknown}).detail:undefined;
+    const detail=typeof rawDetail==='string'?rawDetail.replace(/[^a-z0-9_:-]/g,'').slice(0,30):'';
+    const code=sendStarted?`delivery_requires_reconciliation${detail?':'+detail:''}`:error instanceof Error&&allowedErrors.has(error.message)?error.message:'preparation_failed';
     // Provider acceptance followed by DB failure is also uncertain. Never resend.
     if(dispatchId){try{await deps.store.finish(dispatchId,sendStarted?'unknown':'failed',code,providerId);}catch{/* Existing claim/reservations remain; future runs cannot resend it. */}}
     return {status:sendStarted?'unknown':'failed',code};
