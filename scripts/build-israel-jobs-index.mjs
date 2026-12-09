@@ -9,6 +9,8 @@ import { ISRAEL_ASHBY_BOARDS } from '../lib/israel-ashby-registry.ts';
 import { ashbyEndpoint, parseAshbyJobs } from '../lib/ashby-jobs.ts';
 import { comeetCareersUrl, parseComeetJobs } from '../lib/comeet-jobs.ts';
 
+let previous = null;
+try { previous = JSON.parse(fs.readFileSync('data/israel-jobs-index.json', 'utf8')); } catch {}
 const jobs = []; const failed = []; const companies = new Set();
 let next = 0;
 async function worker() {
@@ -59,8 +61,20 @@ async function ashbyWorker() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, ashbyWorker));
+// New / closed detection against the previous snapshot. A job keeps its first-seen time; jobs absent from this run count as closed.
+const prevById = new Map((previous?.jobs || []).map(j => [j.id, j]));
+const nowIso = new Date().toISOString();
+const prevCompanies = new Set((previous?.jobs || []).map(j => j.company));
+let newCount = 0;
+for (const job of jobs) {
+  const old = prevById.get(job.id);
+  if (old) { if (old.firstSeenAt) job.firstSeenAt = old.firstSeenAt; }
+  else if (previous && prevCompanies.has(job.company)) { job.firstSeenAt = nowIso; newCount++; }
+}
+const currentIds = new Set(jobs.map(j => j.id));
+const closedCount = previous ? [...prevById.keys()].filter(id => !currentIds.has(id)).length : 0;
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length - failed.length, companyCount: companies.size, jobs };
+const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
 console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);
