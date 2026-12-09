@@ -1,5 +1,9 @@
 // One-off ops step (owner-approved 2026-12-09): release TODAY's live Job Radar dispatch
 // rows for the two new subscribers only, so one late live run can reach them.
+// v5: after the 16:47 late run (sent:0) each new user holds one more row on today's slot
+// ('skipped' on fresh_snapshot_required, 'unknown' on delivery_requires_reconciliation;
+// Gmail Sent verified empty for both, so no delivery happened). Release those two rows
+// to a distinct 1970-01-03 sentinel so one more owner-approved late run can reach them.
 // v3: after the first late dispatch attempt the two new users also hold 'failed' rows on
 // today's slot (gmail identity fix landed after); release those 'failed' rows the same way.
 // Matan's and the internal test account's rows are protected by email lookup and never touched.
@@ -24,6 +28,7 @@ const istMidnightUtcMs = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(),
 const since = new Date(istMidnightUtcMs).toISOString();
 const SENTINEL = '1970-01-01';
 const FAILED_SENTINEL = '1970-01-02'; // distinct from SENTINEL: v2 already parked the skipped rows there
+const LATE_SENTINEL = '1970-01-03'; // distinct from both: v2 parked skipped at -01, v4 parked failed at -02
 
 const PROTECTED = ['matanbahat@gmail.com', 'carvio.team@gmail.com'];
 
@@ -47,7 +52,7 @@ const { data: todays, error: e1 } = await db
   .from('job_radar_dispatches')
   .select('id,user_id,slot_date,state,reason')
   .eq('mode', 'live')
-  .in('state', ['skipped', 'failed'])
+  .in('state', ['skipped', 'failed', 'unknown'])
   .gte('created_at', since);
 if (e1) throw new Error('read_failed');
 
@@ -57,14 +62,15 @@ const distinctSlots = [...new Set(todays.map(r => r.slot_date))];
 
 console.log(JSON.stringify({ since, liveRowsToday: beforeTotal, protectedRows: beforeTotal - targets.length, targets: targets.length, distinctSlots: distinctSlots.length, states: [...new Set(todays.map(r => r.state))] }));
 
-// Hard guards: today must hold exactly 5 rows (owner 'skipped' + each new user's 'skipped' and
-// 'failed'), exactly 4 are targets, and the only slots are today's live slot and the sentinel.
-if (beforeTotal !== 5 || targets.length !== 4 || distinctSlots.length !== 2 || !distinctSlots.includes(SENTINEL)) {
+// Hard guards: today must hold exactly 7 rows (owner 'skipped' + each new user's 'skipped',
+// 'failed' and today's retry-blocker row), exactly 6 are targets, and the only slots are
+// today's live slot and the two earlier sentinels.
+if (beforeTotal !== 7 || targets.length !== 6 || distinctSlots.length !== 3 || !distinctSlots.includes(SENTINEL) || !distinctSlots.includes(FAILED_SENTINEL)) {
   console.error('GUARD FAILED - unexpected row shape; nothing updated');
   process.exit(1);
 }
-const todaySlot = distinctSlots.find(s => s !== SENTINEL);
-const releasable = targets.filter(r => r.state === 'failed' && r.slot_date === todaySlot);
+const todaySlot = distinctSlots.find(s => s !== SENTINEL && s !== FAILED_SENTINEL);
+const releasable = targets.filter(r => (r.state === 'skipped' || r.state === 'unknown') && r.slot_date === todaySlot);
 if (releasable.length !== 2 || targets.filter(r => r.slot_date === todaySlot).length !== 2) {
   console.error('GUARD FAILED - releasable row shape; nothing updated');
   process.exit(1);
@@ -74,11 +80,11 @@ for (const row of releasable) {
   const { error: e2 } = await db
     .from('job_radar_dispatches')
     .update({
-      slot_date: FAILED_SENTINEL,
-      reason: `${row.reason || 'failed'} | live-slot ${todaySlot} released 2026-12-09 (owner-approved late dispatch)`,
+      slot_date: LATE_SENTINEL,
+      reason: `${row.reason || row.state} | live-slot ${todaySlot} released 2026-12-09 (owner-approved late dispatch retry; Sent verified empty)`,
     })
     .eq('id', row.id)
-    .eq('state', 'failed')
+    .eq('slot_date', todaySlot)
     .eq('mode', 'live');
   if (e2) throw new Error('update_failed');
 }
@@ -95,10 +101,10 @@ const { data: moved, error: e4 } = await db
   .in('id', releasable.map(r => r.id));
 if (e4) throw new Error('postcheck_read_failed');
 
-console.log(JSON.stringify({ updated: releasable.length, liveRowsOnTodaySlot: after.length, thoseAreProtected: after.every(r => keep.includes(r.user_id)), movedToSentinel: moved.filter(r => r.slot_date === FAILED_SENTINEL).length }));
+console.log(JSON.stringify({ updated: releasable.length, liveRowsOnTodaySlot: after.length, thoseAreProtected: after.every(r => keep.includes(r.user_id)), movedToSentinel: moved.filter(r => r.slot_date === LATE_SENTINEL).length }));
 
-if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || moved.filter(r => r.slot_date === FAILED_SENTINEL).length !== 2) {
+if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || moved.filter(r => r.slot_date === LATE_SENTINEL).length !== 2) {
   console.error('POST-CHECK FAILED');
   process.exit(1);
 }
-console.log('OK: released exactly 2 failed live dispatches; owner row intact');
+console.log('OK: released exactly 2 retry-blocked live dispatches; owner row intact');
