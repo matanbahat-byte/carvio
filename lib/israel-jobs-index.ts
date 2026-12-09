@@ -2,8 +2,8 @@
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
 
-export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby'; postedAt: string | null };
-export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[] };
+export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby'; postedAt: string | null; firstSeenAt?: string | null };
+export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const has = (text: string, term: string) => !!norm(term) && (` ${norm(text)} `).includes(` ${norm(term)} `);
@@ -23,7 +23,11 @@ export function isIsraelLocation(location: string): boolean {
 const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'תל אביב', 'תל אביב יפו'], ['jerusalem', 'ירושלים'], ['haifa', 'חיפה'], ['herzliya', 'hertzliya', 'hertzelia', 'הרצליה'], ['ramat gan', 'רמת גן'], ['petah tikva', 'petach tikva', 'פתח תקווה'], ['netanya', 'נתניה'], ['beer sheva', 'beersheba', 'be er sheva', 'באר שבע'], ['raanana', 'ra anana', 'רעננה'], ['rishon lezion', 'rishon leziyon', 'ראשון לציון'], ['rehovot', 'רחובות'], ['kfar saba', 'כפר סבא']];
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
-export type IndexCriteria = { role: string; city?: string; limit?: number };
+export type IndexSince = '24h' | '7d';
+export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number };
+const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
+// Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
+export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
 export type IndexMatch = IndexedJob & { tier: 1 | 2 };
 
 // Hebrew and English legal-family role names, local to this index (Job Radar's own search is untouched).
@@ -58,13 +62,30 @@ function cityOk(location: string, city: string) {
 
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
-  if (!role) return { total: 0, companies: 0, jobs: [] };
+  if (!role && !criteria.since) return { total: 0, companies: 0, jobs: [] };
+  const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
     if (!cityOk(job.location, criteria.city || '')) continue;
-    const tier = roleTier(job.title, role);
+    if (cutoff && jobFreshAt(job) < cutoff) continue;
+    const tier = role ? roleTier(job.title, role) : 1;
     if (tier) found.push({ ...job, tier });
   }
-  found.sort((a, b) => a.tier - b.tier || (Date.parse(b.postedAt || '') || 0) - (Date.parse(a.postedAt || '') || 0) || a.id.localeCompare(b.id));
+  found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
   return { total: found.length, companies: new Set(found.map(j => j.company)).size, jobs: found.slice(0, Math.min(50, Math.max(1, criteria.limit ?? 12))) };
+}
+
+// Jobs at followed companies. `lastVisit` marks jobs that appeared after the user last looked (posting date, else first-seen).
+export function jobsForCompanies(index: IsraelJobsIndex, companies: string[], lastVisit?: string | null, limit = 60): { jobs: (IndexedJob & { isNew: boolean })[]; byCompany: Record<string, number> } {
+  const wanted = new Set(companies.map(c => norm(c)).filter(Boolean));
+  const since = Date.parse(lastVisit || '') || 0;
+  const byCompany: Record<string, number> = {};
+  const jobs: (IndexedJob & { isNew: boolean })[] = [];
+  for (const job of index.jobs) {
+    if (!wanted.has(norm(job.company))) continue;
+    byCompany[job.company] = (byCompany[job.company] || 0) + 1;
+    jobs.push({ ...job, isNew: since > 0 && jobFreshAt(job) > since });
+  }
+  jobs.sort((a, b) => Number(b.isNew) - Number(a.isNew) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
+  return { jobs: jobs.slice(0, limit), byCompany };
 }
