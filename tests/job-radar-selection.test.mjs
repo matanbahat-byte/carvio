@@ -33,6 +33,12 @@ test('deep fill admits titles carrying every significant token of one role term,
  const recruit={subscription:{...base.subscription,preferences:{role:'מנהלת גיוס',country:'ישראל',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Talent Acquisition Partner',first_published:'2026-11-08T00:00:00Z'})],recruit).jobs.map(j=>j.id),['greenhouse:fixture:1']);
 });
+test('employer-hosted postings that differ only in the job-id query param are not false duplicates',()=>{
+ const j1=job(111,{title:'Data Scientist',absolute_url:'https://www.riskified.com/careers/job-description/?gh_jid=111',first_published:'2026-11-20T00:00:00Z'});
+ const j2=job(222,{title:'Senior Data Scientist',absolute_url:'https://www.riskified.com/careers/job-description/?gh_jid=222',first_published:'2026-11-19T00:00:00Z'});
+ const p={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([j1,j2],p).jobs.map(j=>j.id),['greenhouse:fixture:111','greenhouse:fixture:222']);
+});
 test('postings older than the deep-fill window stay excluded at every tier',()=>{
  assert.equal(run([job(1,{first_published:'2026-07-01'})]).jobs.length,0);
 });

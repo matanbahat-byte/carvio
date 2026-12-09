@@ -35,7 +35,14 @@ export const RADAR_MAX_JOBS = 5;
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
 const boardKey = (b: PublicBoard) => `${b.provider}:${b.token.toLowerCase()}:${b.region || 'global'}`;
-const urlKey = (s: string) => { const u = new URL(s); u.search = ''; u.hash = ''; return u.href.replace(/\/$/, ''); };
+// Strip tracking params only: employer-hosted boards carry the posting id in the query
+// (e.g. ?gh_jid=...), so removing the whole query would collapse distinct postings into one.
+const urlKey = (s: string) => {
+  const u = new URL(s);
+  for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|_hs|ref$|source$|src$)/i.test(key)) u.searchParams.delete(key);
+  u.hash = '';
+  return u.href.replace(/\/$/, '');
+};
 const cities = [['תל אביב', 'tel aviv', 'tel aviv yafo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
 // Owner-approved 2026-12-09 (Matan, PR: 3 similar jobs per user): employer boards list most Israeli
 // openings as a bare city ("Tel Aviv", "Herzliya") with no country string. This fixed allowlist of

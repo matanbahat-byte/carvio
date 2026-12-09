@@ -169,6 +169,7 @@ export function suggestedRoleAlternatives(role: string): string[] {
     ["Talent Acquisition Manager", "Recruitment Manager", "Recruiting Manager", "מנהל גיוס", "מנהלת גיוס"],
     ["Software Engineer", "Software Developer", "מפתח תוכנה", "מפתחת תוכנה"],
     ["Data Analyst", "אנליסט נתונים", "אנליסטית נתונים"],
+    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים"],
   ];
   const normalized = normalizeSearchText(role).toLocaleLowerCase();
   return (families.find(terms => terms.some(term => term.toLocaleLowerCase() === normalized)) || [])
