@@ -10,6 +10,11 @@ on:
           - live
           - watchdog
         default: dry-run
+      force_slot_date:
+        description: 'One-off owner-approved late run: force this slot date (YYYY-MM-DD) for users due today. Manual dispatch only; empty keeps the normal 09:00-10:29 window.'
+        type: string
+        required: false
+        default: ''
   schedule:
     # Send window: 09:00-10:29 Asia/Jerusalem (bounded catch-up for GitHub's delayed cron, never later in the day).
     # GitHub cron is UTC only: 06:xx UTC covers summer (IDT, UTC+3), 07:xx UTC covers winter (IST, UTC+2).
@@ -61,6 +66,7 @@ jobs:
         run: node scripts/job-radar-live-prod.mjs --live
         env:
           RADAR_LIVE_ENABLED: 'yes-send-real-email'
+          RADAR_FORCE_SLOT_DATE: ${{ inputs.force_slot_date || '' }}
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
           RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
