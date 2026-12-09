@@ -57,6 +57,16 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
   const [pendingAction, setPendingAction] = useState<RewriteAction | null>(null);
   const [scopeSection, setScopeSection] = useState("");
   const [presetJob, setPresetJob] = useState("");
+  useEffect(() => {
+    // Job page handoff: pick the job whose role and company were just saved, once it shows up in the list.
+    try {
+      const raw = sessionStorage.getItem("carvio.cv-job-hint.v1"); if (!raw) return;
+      const hint = JSON.parse(raw) as { role?: string; company?: string };
+      const match = jobs.find(j => j.role === hint.role && j.company === hint.company); if (!match) return;
+      sessionStorage.removeItem("carvio.cv-job-hint.v1");
+      setPresetJob(match.id); setTab("job"); setMobile("tips");
+    } catch { /* A missing or invalid hint never changes the CV. */ }
+  }, [jobs]);
 
   // Persist: debounced into the profile (the existing workspace save and cloud sync), plus a synchronous local backup.
   const latest = useRef(studio); latest.current = studio;
@@ -121,7 +131,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
 
   const switchDoc = (id: string) => { setStudio(s => ({ ...s, activeId: id })); setSectionId(""); setUndo([]); };
 
-  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile }} onMatch={(id) => { setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
+  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile, presetJob }} onMatch={(id) => { setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
 
   // ---- Document editing ----
   const setDoc = (patch: Partial<CvDocument>) => commit({ ...doc, ...patch });
