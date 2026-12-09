@@ -165,16 +165,16 @@ export function linkedInRoleTerms(role: string) {
 export function suggestedRoleAlternatives(role: string): string[] {
   const families = [
     ["Supply Chain Director", "Director of Supply Chain", "Head of Supply Chain"],
-    ["Supply Chain Manager", "מנהל שרשרת אספקה", "מנהלת שרשרת אספקה"],
+    ["Supply Chain Manager", "מנהל שרשרת אספקה", "מנהלת שרשרת אספקה", "Supply Chain Planner", "Procurement Manager", "Procurement", "Logistics Manager"],
     ["Global Planning Director", "Director of Planning", "Head of Planning", "S&OP Director"],
-    ["HR Business Partner", "HRBP", "Human Resources Business Partner", "People Business Partner", "People Partner"],
+    ["HR Business Partner", "HRBP", "Human Resources Business Partner", "People Business Partner", "People Partner", "Talent Acquisition", "HR Operations", "Recruiter"],
     ["Senior HR Business Partner", "Senior HRBP", "Senior Human Resources Business Partner", "Senior People Business Partner"],
     ["Talent Acquisition Manager", "Recruitment Manager", "Recruiting Manager", "מנהל גיוס", "מנהלת גיוס"],
     ["Software Engineer", "Software Developer", "מפתח תוכנה", "מפתחת תוכנה"],
     ["Data Analyst", "אנליסט נתונים", "אנליסטית נתונים"],
-    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer"],
+    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer", "Data Engineer"],
     ["Legal Counsel", "יועץ משפטי", "יועצת משפטית", "Counsel", "General Counsel", "Corporate Counsel", "Attorney", "עורך דין", "עורכת דין", "Legal Advisor"],
-    ["Researcher", "חוקר", "חוקרת", "חוקר ראייה וקוגניציה", "חוקרת ראייה וקוגניציה", "חוקר ראייה", "Research Scientist", "Computer Vision Researcher", "Vision Researcher", "Applied Researcher"],
+    ["Researcher", "חוקר", "חוקרת", "חוקר ראייה וקוגניציה", "חוקרת ראייה וקוגניציה", "חוקר ראייה", "Research Scientist", "Research Engineer", "Computer Vision Researcher", "Vision Researcher", "Applied Researcher"],
   ];
   const normalized = normalizeSearchText(role).toLocaleLowerCase();
   return (families.find(terms => terms.some(term => term.toLocaleLowerCase() === normalized)) || [])
