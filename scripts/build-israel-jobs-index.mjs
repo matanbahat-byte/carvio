@@ -5,6 +5,8 @@ import { ISRAEL_JOB_BOARDS } from '../lib/israel-job-registry.ts';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '../lib/free-job-sources.ts';
 import { isIsraelLocation } from '../lib/israel-jobs-index.ts';
 import { ISRAEL_COMEET_BOARDS } from '../lib/israel-comeet-registry.ts';
+import { ISRAEL_ASHBY_BOARDS } from '../lib/israel-ashby-registry.ts';
+import { ashbyEndpoint, parseAshbyJobs } from '../lib/ashby-jobs.ts';
 import { comeetCareersUrl, parseComeetJobs } from '../lib/comeet-jobs.ts';
 
 const jobs = []; const failed = []; const companies = new Set();
@@ -42,8 +44,23 @@ async function comeetWorker() {
   }
 }
 await Promise.all(Array.from({ length: 6 }, comeetWorker));
+let nextAshby = 0;
+async function ashbyWorker() {
+  while (nextAshby < ISRAEL_ASHBY_BOARDS.length) {
+    const board = ISRAEL_ASHBY_BOARDS[nextAshby++];
+    try {
+      const res = await fetch(ashbyEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('http ' + res.status);
+      for (const job of parseAshbyJobs(board, await res.json())) {
+        if (!isIsraelLocation(job.location)) continue;
+        jobs.push(job); companies.add(job.company);
+      }
+    } catch (e) { failed.push('ashby:' + board.token); }
+  }
+}
+await Promise.all(Array.from({ length: 4 }, ashbyWorker));
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length - failed.length, companyCount: companies.size, jobs };
+const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length - failed.length, companyCount: companies.size, jobs };
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
 console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);
