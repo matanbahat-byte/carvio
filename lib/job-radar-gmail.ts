@@ -15,7 +15,7 @@ export function gmailRawMessage(to: string, message: RadarMessage, dispatchId: s
   const raw=[`Date: ${new Date().toUTCString()}`,`From: CARVIO <${RADAR_SENDER}>`,`To: ${to}`,`Subject: ${subject}`,...(message.unsubscribeUrl?[`List-Unsubscribe: <${message.unsubscribeUrl}>`,'List-Unsubscribe-Post: List-Unsubscribe=One-Click']:[]),`Message-ID: <carvio.radar.${tag}@gmail.com>`,'MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.text),`--${boundary}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(message.html),`--${boundary}--`,''].join('\r\n');
   return Buffer.from(raw).toString('base64url');
 }
-export class RadarSendUncertain extends Error {constructor(){super('gmail_delivery_uncertain');}}
+export class RadarSendUncertain extends Error {detail:string;constructor(detail:string='unclassified'){super('gmail_delivery_uncertain');this.detail=detail;}}
 // Called only by an explicitly enabled live worker, never by the dry-run path.
 export function createRadarGmailTransport(credentials: GmailCredentials, request: typeof fetch = fetch) {
   let token='';let expires=0;let verified=false;
@@ -40,14 +40,18 @@ export function createRadarGmailTransport(credentials: GmailCredentials, request
     // a hidden refresh after that gate: fail before issuing the send request instead.
     if(!verified||!token||Date.now()>=expires)throw new Error('gmail_identity_not_verified');
     const raw=gmailRawMessage(to,message,dispatchId);
+    let response:Response;
     try {
-      const response=await request('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({raw})});
+      response=await request('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({raw})});
+    } catch(error) {
       // Never retry a Gmail POST. Timeouts, rejected/invalid responses require reconciliation.
-      if(!response.ok)throw new RadarSendUncertain();
-      const result=await response.json();
-      if(typeof result.id!=='string'||!result.id)throw new RadarSendUncertain();
-      return result.id;
-    } catch {throw new RadarSendUncertain();}
+      // The detail only classifies the failure for the dispatch log; it carries no message content.
+      throw new RadarSendUncertain(error instanceof Error&&error.name==='TimeoutError'?'timeout':'network_error');
+    }
+    if(!response.ok)throw new RadarSendUncertain(`http_${response.status}`);
+    const result=await response.json().catch(()=>null);
+    if(!result||typeof result.id!=='string'||!result.id)throw new RadarSendUncertain('bad_response');
+    return result.id;
   }
   return {verifySender,send};
 }
