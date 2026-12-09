@@ -172,7 +172,7 @@ export function suggestedRoleAlternatives(role: string): string[] {
     ["Talent Acquisition Manager", "Recruitment Manager", "Recruiting Manager", "מנהל גיוס", "מנהלת גיוס"],
     ["Software Engineer", "Software Developer", "מפתח תוכנה", "מפתחת תוכנה"],
     ["Data Analyst", "אנליסט נתונים", "אנליסטית נתונים"],
-    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer", "ML Engineer"],
+    ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer"],
     ["Legal Counsel", "יועץ משפטי", "יועצת משפטית", "Counsel", "General Counsel", "Corporate Counsel", "Attorney", "עורך דין", "עורכת דין", "Legal Advisor"],
     ["Researcher", "חוקר", "חוקרת", "חוקר ראייה וקוגניציה", "חוקרת ראייה וקוגניציה", "חוקר ראייה", "Research Scientist", "Computer Vision Researcher", "Vision Researcher", "Applied Researcher"],
   ];
