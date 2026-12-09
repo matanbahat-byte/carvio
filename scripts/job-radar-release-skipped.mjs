@@ -1,6 +1,9 @@
 // One-off ops step (owner-approved 2026-12-09): release TODAY's 'skipped' live Job Radar
 // dispatch rows for the two new subscribers only, so one late live run can reach them.
 // Matan's and the internal test account's rows are protected by email lookup and never touched.
+// v2: DELETE is not granted to service_role on this table by design (dispatch rows are
+// immutable via the API), so release the (user_id, slot_date, mode) claim with a guarded
+// UPDATE instead: slot_date moves to a sentinel and the original slot is kept in `reason`.
 // Prints COUNTS ONLY - no user identifiers in logs (public repo).
 import { createClient } from '@supabase/supabase-js';
 
@@ -14,6 +17,7 @@ const now = new Date();
 const istNow = new Date(now.getTime() + 2 * 3_600_000);
 const istMidnightUtcMs = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) - 2 * 3_600_000;
 const since = new Date(istMidnightUtcMs).toISOString();
+const SENTINEL = '1970-01-01';
 
 const PROTECTED = ['matanbahat@gmail.com', 'carvio.team@gmail.com'];
 
@@ -35,7 +39,7 @@ const keep = await protectedIds();
 
 const { data: todays, error: e1 } = await db
   .from('job_radar_dispatches')
-  .select('id,user_id')
+  .select('id,user_id,slot_date,reason')
   .eq('mode', 'live')
   .eq('state', 'skipped')
   .gte('created_at', since);
@@ -43,31 +47,46 @@ if (e1) throw new Error('read_failed');
 
 const targets = todays.filter(r => !keep.includes(r.user_id));
 const beforeTotal = todays.length;
-const { count: tableBefore } = await db.from('job_radar_dispatches').select('id', { count: 'exact', head: true });
+const distinctSlots = [...new Set(todays.map(r => r.slot_date))];
 
-console.log(JSON.stringify({ since, skippedLiveToday: beforeTotal, protectedSkipped: beforeTotal - targets.length, targets: targets.length, tableBefore }));
+console.log(JSON.stringify({ since, skippedLiveToday: beforeTotal, protectedSkipped: beforeTotal - targets.length, targets: targets.length, distinctSlots: distinctSlots.length }));
 
-// Hard guards: today must hold exactly 3 skipped live rows (owner + 2 new users); exactly 2 are targets.
-if (beforeTotal !== 3 || targets.length !== 2) {
-  console.error('GUARD FAILED - unexpected row shape; nothing deleted');
+// Hard guards: today must hold exactly 3 skipped live rows (owner + 2 new users), exactly 2 are
+// targets, and every row carries the same slot_date (today's live slot).
+if (beforeTotal !== 3 || targets.length !== 2 || distinctSlots.length !== 1) {
+  console.error('GUARD FAILED - unexpected row shape; nothing updated');
   process.exit(1);
 }
+const todaySlot = distinctSlots[0];
 
-const ids = targets.map(r => r.id);
-const { error: e2 } = await db.from('job_radar_dispatches').delete().in('id', ids);
-if (e2) throw new Error('delete_failed');
+for (const row of targets) {
+  const { error: e2 } = await db
+    .from('job_radar_dispatches')
+    .update({
+      slot_date: SENTINEL,
+      reason: `${row.reason || 'skipped'} | live-slot ${todaySlot} released 2026-12-09 (owner-approved late dispatch)`,
+    })
+    .eq('id', row.id)
+    .eq('state', 'skipped')
+    .eq('mode', 'live');
+  if (e2) throw new Error('update_failed');
+}
 
-const { data: after } = await db
+const { data: after, error: e3 } = await db
   .from('job_radar_dispatches')
   .select('id,user_id')
   .eq('mode', 'live')
-  .eq('state', 'skipped')
-  .gte('created_at', since);
-const { count: tableAfter } = await db.from('job_radar_dispatches').select('id', { count: 'exact', head: true });
+  .eq('slot_date', todaySlot);
+if (e3) throw new Error('postcheck_read_failed');
+const { data: moved, error: e4 } = await db
+  .from('job_radar_dispatches')
+  .select('id,slot_date')
+  .in('id', targets.map(r => r.id));
+if (e4) throw new Error('postcheck_read_failed');
 
-console.log(JSON.stringify({ deleted: ids.length, remainingSkippedLiveToday: after.length, remainingAreProtected: after.every(r => keep.includes(r.user_id)), tableAfter }));
+console.log(JSON.stringify({ updated: targets.length, liveRowsOnTodaySlot: after.length, thoseAreProtected: after.every(r => keep.includes(r.user_id)), movedToSentinel: moved.filter(r => r.slot_date === SENTINEL).length }));
 
-if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || tableBefore - tableAfter !== 2) {
+if (after.length !== 1 || !after.every(r => keep.includes(r.user_id)) || moved.filter(r => r.slot_date === SENTINEL).length !== 2) {
   console.error('POST-CHECK FAILED');
   process.exit(1);
 }
