@@ -46,11 +46,12 @@ export function Preview({ html, pages, title }: { html: string; pages: number; t
   return <div className="cvs-sheet" ref={wrap} style={{ height: 1123 * pages * scale }}><iframe title={title} sandbox="" srcDoc={html} style={{ width: 794, height: 1123 * pages, transform: `scale(${scale})` }} /></div>;
 }
 
-export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, profile }: {
+export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, profile, presetJob }: {
   ui: UI; lang: CvLang; resumes: { id: string; name: string; extractedText?: string }[]; jobs: JobInput[]; studio: CvStudioState; busy: boolean; error: string; setError: (s: string) => void;
-  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; profile: StudioProfile;
+  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; profile: StudioProfile; presetJob?: string;
 }) {
-  const [paste, setPaste] = useState(""); const [saved, setSaved] = useState(""); const [jobId, setJobId] = useState("");
+  const [paste, setPaste] = useState(""); const [saved, setSaved] = useState(""); const [jobId, setJobId] = useState(presetJob || "");
+  useEffect(() => { if (presetJob) setJobId(presetJob); }, [presetJob]);
   const [f, setF] = useState({ name: profile.name || "", email: "", phone: "", role: profile.targetRole || "", title: "", company: "", years: "", l1: "", l2: "", l3: "", edu: "", skills: "" });
   const upd = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(v => ({ ...v, [k]: e.target.value }));
   const usable = resumes.filter(r => (r.extractedText || "").trim());
