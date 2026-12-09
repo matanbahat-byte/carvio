@@ -93,4 +93,5 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { provider: "greenhouse", token: "ebury", company: "Ebury" },
   { provider: "greenhouse", token: "obligo", company: "Obligo" },
   { provider: "greenhouse", token: "speechify", company: "Speechify" },
+  { provider: "greenhouse", token: "stripe", company: "Stripe" },
 ];
