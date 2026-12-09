@@ -4208,7 +4208,7 @@ function WorkspaceHome() {
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
             <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
             <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
-            <span className="welcome-free-note">{language === "he" ? "חינם. בלי כרטיס אשראי." : "Free. No credit card."}</span>
+            <span className="welcome-free-note">{language === "he" ? "חינם לגמרי" : "Completely free"}</span>
             {renderNextStepArea("landing")}
             <div className={`welcome-primary-actions welcome-intent-${landingIntent}`} data-landing-intent={landingIntent}>
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות" : "Search jobs"}</a>
