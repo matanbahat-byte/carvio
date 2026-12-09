@@ -1442,7 +1442,7 @@ function WorkspaceHome() {
   const [language, setLanguage] = useState<Language>("en");
   const [resumeProcessing, setResumeProcessing] = useState(false);
   const [contactNameError, setContactNameError] = useState("");
-  const [expandedTools, setExpandedTools] = useState({ studio: false, social: false, cv: false, interview: false, offer: false, search: true, analytics: false });
+  const [expandedTools, setExpandedTools] = useState({ studio: false, social: false, cv: false, interview: false, offer: false, search: true, analytics: true });
   const [userProfile, setUserProfile] = useState<UserProfile>(emptyUserProfile);
   const [showTrustCenter, setShowTrustCenter] = useState(false);
   const [showDeleteLocalConfirm, setShowDeleteLocalConfirm] = useState(false);
