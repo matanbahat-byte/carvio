@@ -3,6 +3,7 @@ import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
 import { InsightsTeaser } from "@/components/insights-teaser";
+import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
 import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
@@ -1155,10 +1156,6 @@ function parseSalaryExpectation(value: string) {
   return normalized.reduce((sum, number) => sum + number, 0) / normalized.length;
 }
 
-function compactMoney(value: number, currency: string) {
-  const amount = value >= 1000 ? `${Math.round(value / 100) / 10}k` : `${Math.round(value)}`;
-  return `${currency} ${amount}`;
-}
 
 async function extractResumeText(file: File) {
   const fileName = file.name.toLowerCase();
@@ -1234,7 +1231,6 @@ function generateSocialPost(profile: PostProfile, language: Language) {
   return `${platformOpening}${hook}\n\n${body}${extra}\n\n${cta}\n\n${hashtagSource} ${platformTag}`.trim();
 }
 
-const HE_CHART_LABELS: Record<string, string> = { "Progressing": "מתקדם", "Waiting": "ממתין", "Blocked / closed": "חסום / סגור", "No signal": "ללא סימון", "Not specified": "לא צוין", "Remote": "מרחוק", "Hybrid": "היברידי", "On-site": "במשרד", "Low": "נמוכה", "Medium": "בינונית", "High": "גבוהה", "Overdue": "באיחור", "Upcoming": "קרובים", "No date": "ללא תאריך", "Active next step": "צעד הבא פעיל", "Needs a plan": "דורש תוכנית" };
 const trafficLightMeta: Record<TrafficLight, { label: string; dot: string; card: string }> = {
   none: { label: "No signal", dot: "bg-white", card: "border-white/10" },
   green: { label: "Progressing", dot: "bg-emerald-400", card: "border-emerald-400/25" },
@@ -5070,27 +5066,7 @@ function WorkspaceHome() {
             >
               <BarRows data={analytics.pipeline.map((item) => ({ ...item, label: statusLabel(item.label as ApplicationStatus) }))} colors={["#22d3ee", "#38bdf8", "#0f766e", "#34d399", "#14b8a6", "#fbbf24", "#fb7185", "#94a3b8"]} />
             </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "מצב הרמזור" : "Traffic-light health"} subtitle={language === "he" ? "ברירות מחדל לבנות לא נספרות, כדי לשקף תמונה אמינה יותר" : "White defaults are excluded for a more honest signal"} icon={<Target className="h-5 w-5" />} insight={analytics.signals.reduce((sum, item) => sum + item.value, 0) ? (language === "he" ? `${hl(analytics.signals).find((item) => item.value === Math.max(...analytics.signals.map((signal) => signal.value)))?.label} הוא הסימון הדומיננטי בקשרים ובהזדמנויות שבמעקב.` : `${analytics.signals.find((item) => item.value === Math.max(...analytics.signals.map((signal) => signal.value)))?.label} is the dominant signal across tracked relationships and opportunities.`) : (language === "he" ? "עדיין אין סימונים צבעוניים. ברירות מחדל לבנות לא נספרות." : "No colored signals yet—white entries are intentionally excluded.")} recommendation={analytics.signals.find((item) => item.label === "Blocked / closed")?.value ? (language === "he" ? "עברו על הפריטים האדומים: העבירו לארכיון את הסגורים והגדירו צעד לשחרור לשאר." : "Review red items: archive closed ones and define an unblock action for the rest.") : (language === "he" ? "סמנו כל פריט ברגע שברור אם הוא מתקדם, ממתין או חסום." : "Assign signals as soon as you know whether an item is progressing, waiting, or blocked.")}>
-              <DonutChart he={language === "he"} data={hl(analytics.signals)} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "מקורות מועמדות" : "Application sources"} subtitle={language === "he" ? "מהיכן הגיעו ההזדמנויות הנוכחיות" : "Where your current opportunities came from"} icon={<Compass className="h-5 w-5" />} insight={analytics.sources.length ? (language === "he" ? `${hl(analytics.sources)[0].label} הוא המקור הגדול ביותר במועמדויות שבמעקב.` : `${analytics.sources[0].label} generated the largest share of your tracked applications.`) : (language === "he" ? "נתוני המקור יראו אילו ערוצים מזינים את התהליך." : "Source data will show which channels feed your pipeline.")} recommendation={analytics.sources.some((item) => item.label === "Not specified") ? (language === "he" ? "השלימו את שדה המקור כדי שהחלטות על ערוצים יתבססו על נתונים." : "Complete the source field so future channel decisions are evidence-based.") : (language === "he" ? "השוו בין נפח כל מקור לתוצאות בשלב הראיון לפני שמשקיעים עוד זמן." : "Compare source volume with interview-stage outcomes before investing more time.")}>
-              <BarRows he={language === "he"} data={hl(analytics.sources)} colors={["#22d3ee", "#0f766e", "#0f766e", "#34d399", "#fbbf24"]} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "מוכנות למעקב" : "Follow-up readiness"} subtitle={language === "he" ? "מועדים במועמדויות ובנטוורקינג" : "Deadlines across applications and networking"} icon={<Clock3 className="h-5 w-5" />} insight={language === "he" ? `${analytics.followUps[0].value} באיחור · ${analytics.followUps[1].value} קרובים · ${analytics.followUps[2].value} ללא תאריך.` : `${analytics.followUps[0].value} overdue · ${analytics.followUps[1].value} upcoming · ${analytics.followUps[2].value} without a date.`} recommendation={analytics.followUps[0].value ? (language === "he" ? "נקו קודם את הפעולות באיחור; מעקב קצר ומחושב שומר על הזדמנויות חמות." : "Clear overdue actions first; short, thoughtful follow-ups protect warm opportunities.") : analytics.followUps[2].value ? (language === "he" ? "הוסיפו תאריך לכל צעד פעיל כדי ש־Carvio יוכל לתעדף אותו." : "Add a due date to every active next action so Carvio can prioritize it.") : (language === "he" ? "תאריכי הפעולה שלכם במצב טוב. שמרו על הקצב עם סקירה יומית קצרה." : "Your action dates are healthy—protect that rhythm with a short daily review.")}>
-              <BarRows he={language === "he"} data={hl(analytics.followUps)} colors={["#fb7185", "#34d399", "#64748b"]} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "איזון עדיפויות" : "Priority balance"} subtitle={language === "he" ? "עד כמה המאמץ מחולק בכוונה" : "How intentionally your effort is distributed"} icon={<Zap className="h-5 w-5" />} insight={language === "he" ? `מועמדויות בעדיפות ${hl(analytics.priorities).find((item) => item.value === Math.max(...analytics.priorities.map((priority) => priority.value)))?.label || "ללא"} מובילות כרגע את התהליך.` : `${analytics.priorities.find((item) => item.value === Math.max(...analytics.priorities.map((priority) => priority.value)))?.label || "No"} priority applications currently lead your pipeline.`} recommendation={analytics.priorities.find((item) => item.label === "High")?.value ? (language === "he" ? "שמרו זמן הכנה ומעקב למשרות בעדיפות גבוהה לפני שמוסיפים הגשות בהתאמה נמוכה." : "Protect preparation and follow-up time for high-priority roles before adding low-fit volume.") : (language === "he" ? "סמנו את ההזדמנויות החזקות כעדיפות גבוהה כדי שהפעולות היומיות ישקפו ערך אמיתי." : "Mark your strongest opportunities as high priority so daily actions reflect real value.")}>
-              <BarRows he={language === "he"} data={hl(analytics.priorities)} colors={["#94a3b8", "#38bdf8", "#fb7185"]} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "התאמת מודל עבודה" : "Work-model fit"} subtitle={language === "he" ? "תמהיל מרחוק, היברידי ובמשרד" : "Remote, hybrid, and on-site mix"} icon={<MapPin className="h-5 w-5" />} insight={applications.length ? (language === "he" ? `${hl(analytics.workModels).reduce((best, item) => item.value > best.value ? item : best, hl(analytics.workModels)[0]).label} הוא מודל העבודה הנפוץ בחיפוש שלכם.` : `${analytics.workModels.reduce((best, item) => item.value > best.value ? item : best, analytics.workModels[0]).label} is the most common work model in your search.`) : (language === "he" ? "העדפות מודל העבודה יופיעו אחרי שתוסיפו מועמדויות." : "Work-model preferences will appear after you add applications.")} recommendation={analytics.workModels.find((item) => item.label === "Not specified")?.value ? (language === "he" ? "השלימו שדות מודל עבודה חסרים כדי לראות אם התהליך מתאים לאורח החיים שלכם." : "Complete missing work-model fields to see whether your pipeline matches your lifestyle goals.") : (language === "he" ? "בדקו שהתמהיל משקף מה שאתם באמת רוצים, ולא רק מה שהכי קל למצוא." : "Check that this mix reflects what you genuinely want—not only what is easiest to find.")}>
-              <BarRows he={language === "he"} data={hl(analytics.workModels)} colors={["#22d3ee", "#0f766e", "#fbbf24", "#64748b"]} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "ציפיות שכר" : "Salary expectations"} subtitle={language === "he" ? "ממוצע הציפיות, בנפרד לכל מטבע" : "Average expectation, kept separate by currency"} icon={<span className="text-lg">💰</span>} insight={analytics.salaryGroups.length ? analytics.salaryGroups.map((item) => language === "he" ? `${compactMoney(item.value, item.label)} ב־${item.count} ${item.count === 1 ? "משרה" : "משרות"}` : `${compactMoney(item.value, item.label)} across ${item.count} ${item.count === 1 ? "role" : "roles"}`).join(" · ") : (language === "he" ? "הוסיפו ציפיות שכר למועמדויות כדי לבנות תמונת תגמול." : "Add salary expectations to applications to build your compensation picture.")} recommendation={analytics.salaryGroups.length ? (language === "he" ? "השוו ציפיות רק באותו מטבע ובאותו שוק תעסוקה; בדקו כל טווח מול היקף התפקיד, הבכירות והתגמול הכולל." : "Compare expectations only within the same currency and employment market; validate each range against role scope, seniority, and total compensation.") : (language === "he" ? "הוסיפו טווח ריאלי, לא מספר אחד בלבד, למועמדויות החזקות כדי שהמשא ומתן יתחיל מעמדה ברורה." : "Add a realistic range—not only one number—to your strongest applications so negotiations start with a clear position.")}>
-              <SalaryBars he={language === "he"} data={analytics.salaryGroups} />
-            </AnalyticsCard>
-            <AnalyticsCard he={language === "he"} title={language === "he" ? "בריאות הנטוורקינג" : "Networking health"} subtitle={language === "he" ? "האם לקשרים חמים יש צעד הבא ברור" : "Whether warm relationships have a clear next move"} icon={<Users2 className="h-5 w-5" />} insight={language === "he" ? `${analytics.networkingHealth[0].value} פעילים · ${analytics.networkingHealth[1].value} באיחור · ${analytics.networkingHealth[2].value} דורשים תוכנית.` : `${analytics.networkingHealth[0].value} active · ${analytics.networkingHealth[1].value} overdue · ${analytics.networkingHealth[2].value} needing a plan.`} recommendation={analytics.networkingHealth[1].value ? (language === "he" ? "חדשו קשר עם אנשים באיחור מסיבה ספציפית ולא לוחצת." : "Reconnect with overdue contacts using a specific, low-pressure reason to speak.") : analytics.networkingHealth[2].value ? (language === "he" ? "תנו לכל קשר חשוב צעד הבא מכבד ותאריך." : "Give every important relationship a respectful next action and date.") : (language === "he" ? "קצב הנטוורקינג חזק. שמרו על שיחות מועילות ואנושיות." : "Your networking rhythm is strong—keep conversations useful and human.")}>
-              <BarRows he={language === "he"} data={hl(analytics.networkingHealth)} colors={["#34d399", "#fb7185", "#64748b"]} />
-            </AnalyticsCard>
+            <InsightsProfileCards analytics={analytics} applicationCount={applications.length} language={language} />
             <AnalyticsCard
               he={language === "he"}
               title={language === "he" ? "בריאות שלבי התהליך" : "Process-stage health"}
@@ -5612,29 +5588,6 @@ function TrafficLightPicker({ label, value, language, onChange }: { label: strin
   );
 }
 
-function AnalyticsCard({ title, subtitle, icon, insight, recommendation, children, onAction, actionLabel, he }: { he?: boolean; title: string; subtitle: string; icon: ReactNode; insight: string; recommendation: string; children: ReactNode; onAction?: () => void; actionLabel?: string }) {
-  return (
-    <article className="analytics-card">
-      <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-100">{title}</h3><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700">{icon}</div></div>
-      <div className="mt-5 min-h-48">{children}</div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="insight-box"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300"><Lightbulb className="h-4 w-4" /> {he ? "תובנה" : "Insight"}</p><p className="mt-2 text-sm leading-6 text-slate-300">{insight}</p></div><div className="recommendation-box"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300"><Target className="h-4 w-4" /> {he ? "המלצה" : "Recommendation"}</p><p className="mt-2 text-sm leading-6 text-slate-300">{recommendation}</p></div></div>
-      {onAction && <button className="secondary-button mt-4" onClick={onAction} type="button">{actionLabel}<ArrowUpRight className="h-4 w-4" /></button>}
-    </article>
-  );
-}
-
-function BarRows({ data, colors, he }: { he?: boolean; data: { label: string; value: number }[]; colors: string[] }) {
-  const max = Math.max(1, ...data.map((item) => item.value));
-  if (!data.length) return <div className="flex h-44 items-center justify-center rounded-2xl border border-dashed border-white/10 text-sm text-slate-500">{he ? "יותר נתונים יופיעו כאן ככל שתשתמשו ב־Carvio." : "More data will appear here as you use Carvio."}</div>;
-  return <div className="space-y-3">{data.map((item, index) => <div key={item.label}><div className="mb-1.5 flex items-center justify-between gap-3 text-sm"><span className="truncate text-slate-400">{item.label}</span><strong className="text-slate-200">{item.value}</strong></div><div className="h-2.5 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full transition-all duration-500" style={{ backgroundColor: colors[index % colors.length], width: `${item.value ? Math.max(8, item.value / max * 100) : 0}%` }} /></div></div>)}</div>;
-}
-
-function SalaryBars({ data, he }: { he?: boolean; data: { label: string; value: number; count: number }[] }) {
-  const max = Math.max(1, ...data.map((item) => item.value));
-  if (!data.length) return <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 text-center"><span className="text-4xl">💸</span><p className="mt-3 text-sm text-slate-500">{he ? "תובנות שכר יופיעו לאחר הוספת ציפיות." : "Salary insights will appear after expectations are added."}</p></div>;
-  return <div className="space-y-4">{data.map((item, index) => <div key={item.label}><div className="mb-2 flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{item.label} · {item.count} {he ? (item.count === 1 ? "משרה" : "משרות") : (item.count === 1 ? "role" : "roles")}</span><strong className="text-sm text-emerald-300">{compactMoney(item.value, item.label)}</strong></div><div className="h-3 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-700" style={{ opacity: 1 - index * 0.12, width: `${Math.max(10, item.value / max * 100)}%` }} /></div></div>)}</div>;
-}
-
 function RadarChart({ data }: { data: { label: string; value: number }[] }) {
   const size = 240;
   const center = size / 2;
@@ -5744,9 +5697,3 @@ function FunnelChart({ data }: { data: { label: string; value: number }[] }) {
   </div>;
 }
 
-function DonutChart({ data, he }: { he?: boolean; data: { label: string; value: number; color: string }[] }) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  let cursor = 0;
-  const gradient = total ? data.map((item) => { const start = cursor; cursor += item.value / total * 100; return `${item.color} ${start}% ${cursor}%`; }).join(", ") : "#1e293b 0 100%";
-  return <div className="flex min-h-48 flex-col items-center justify-center gap-5 sm:flex-row"><div className="relative h-36 w-36 shrink-0 rounded-full" style={{ background: `conic-gradient(${gradient})` }}><div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-slate-950"><strong className="text-3xl text-white">{total}</strong><span className="text-xs text-slate-500">{he ? "סימונים צבעוניים" : "colored signals"}</span></div></div><div className="w-full space-y-3">{data.map((item) => <div className="flex items-center justify-between gap-4" key={item.label}><span className="flex items-center gap-2 text-sm text-slate-400"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span><strong className="text-sm text-slate-200">{item.value}</strong></div>)}</div></div>;
-}
