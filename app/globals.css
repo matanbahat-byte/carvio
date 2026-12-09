@@ -11577,3 +11577,13 @@ html[data-lang="he"] .access-shell .access-shell-action .shell-he { display: inl
 .insights-teaser-strip span { display:grid; flex:1; }
 .insights-teaser-strip strong { font-size:.95rem; font-weight:800; }
 .insights-teaser-strip small { font-size:.78rem; color:#526b63; }
+
+.insight-donut-core { background: #020618; }
+html[data-carvio-theme="light"] .insight-donut-core,
+.carvio-light .insight-donut-core { background: #ffffff; }
+@media (max-width: 767px) {
+  html[data-carvio-theme="light"] .mobile-insight-tabs button,
+  .carvio-light .mobile-insight-tabs button { color: #334155; }
+  html[data-carvio-theme="light"] .mobile-insight-tabs button[aria-selected="true"],
+  .carvio-light .mobile-insight-tabs button[aria-selected="true"] { color: #0f4c5c; background: rgba(34, 211, 238, 0.22); }
+}
