@@ -23,6 +23,9 @@ test('HTTP errors, malformed JSON payloads and oversized bodies fail closed and 
 test('missing permissions are skipped and per-run request budget is bounded',async()=>{
  let calls=0;
  const collect=createRadarSourceCollector(async()=>{calls++;return response();},Array.from({length:9},(_,i)=>({...source,board:{...source.board,token:`fixture${i}`}})));
- assert.equal((await collect()).snapshots.length,5);assert.equal(calls,5);
+ assert.equal((await collect()).snapshots.length,9);assert.equal(calls,9);
+ let wideCalls=0;
+ const wide=createRadarSourceCollector(async()=>{wideCalls++;return response();},Array.from({length:25},(_,i)=>({...source,board:{...source.board,token:`wide${i}`}})));
+ assert.equal((await wide()).snapshots.length,20);assert.equal(wideCalls,20);
  assert.equal((await createRadarSourceCollector(async()=>{throw Error('must not fetch');},[{...source,permissionReference:''}])()).snapshots.length,0);
 });
