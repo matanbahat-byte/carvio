@@ -72,3 +72,11 @@ test('missing consent or history fails closed, histories are per user',()=>{
  assert.equal(run([job(1)],{sent:[{id:'greenhouse:fixture:1',url:'https://boards.greenhouse.io/fixture/jobs/1'}]}).jobs.length,0);
  assert.equal(run([job(1)]).jobs.length,1);
 });
+test('owner-requested role families: legal counsel, researcher, ML engineer match English titles',()=>{
+ const legal={subscription:{...base.subscription,preferences:{role:'יועץ משפטי',country:'ישראל',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Legal Counsel'}),job(2,{title:'Legal & Compliance Counsel'}),job(3,{title:'Product Manager'})],legal).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2']);
+ const researcher={subscription:{...base.subscription,preferences:{role:'חוקר ראייה וקוגניציה',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Threat Researcher',first_published:'2026-09-15T00:00:00Z'}),job(2,{title:'Product Manager'})],researcher).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+ const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
+ assert.deepEqual(run([job(1,{title:'Machine Learning Engineer'}),job(2,{title:'Legal Counsel'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+});
