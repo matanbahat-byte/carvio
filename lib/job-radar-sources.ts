@@ -9,8 +9,9 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
     const snapshots: RadarSnapshot[] = [];
     const blockers: string[] = [];
     if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
-    // Hard per-run budget; repeated users reuse snapshots and in-flight requests.
-    for (const source of approved.slice(0, 5)) {
+    // Hard per-run budget, sized above the approved board list (12 today) so every approved
+    // board is fetched; repeated users reuse snapshots and in-flight requests.
+    for (const source of approved.slice(0, 20)) {
       if (!source.permissionReference.trim()) { blockers.push('permission_reference_required'); continue; }
       let endpoint: string;
       try { endpoint = publicBoardEndpoint(source.board); } catch { blockers.push('invalid_board'); continue; }
