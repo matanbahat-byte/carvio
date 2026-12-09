@@ -2,7 +2,7 @@
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
 
-export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet'; postedAt: string | null };
+export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby'; postedAt: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[] };
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
