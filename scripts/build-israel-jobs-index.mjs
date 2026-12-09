@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { ISRAEL_JOB_BOARDS } from '../lib/israel-job-registry.ts';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '../lib/free-job-sources.ts';
 import { isIsraelLocation } from '../lib/israel-jobs-index.ts';
+import { ISRAEL_COMEET_BOARDS } from '../lib/israel-comeet-registry.ts';
+import { comeetCareersUrl, parseComeetJobs } from '../lib/comeet-jobs.ts';
 
 const jobs = []; const failed = []; const companies = new Set();
 let next = 0;
@@ -23,8 +25,25 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 8 }, worker));
+let nextComeet = 0;
+async function comeetWorker() {
+  while (nextComeet < ISRAEL_COMEET_BOARDS.length) {
+    const board = ISRAEL_COMEET_BOARDS[nextComeet++];
+    try {
+      const res = await fetch(comeetCareersUrl(board), { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
+      if (!res.ok) throw new Error('http ' + res.status);
+      const parsed = parseComeetJobs(board, await res.text());
+      for (const job of parsed.jobs) {
+        if (!isIsraelLocation(job.location)) continue;
+        jobs.push({ ...job, company: board.company });
+        companies.add(board.company);
+      }
+    } catch (e) { failed.push('comeet:' + board.slug); }
+  }
+}
+await Promise.all(Array.from({ length: 6 }, comeetWorker));
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length - failed.length, companyCount: companies.size, jobs };
+const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length - failed.length, companyCount: companies.size, jobs };
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
 console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);
