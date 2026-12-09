@@ -21,6 +21,7 @@ export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'greenhouse', token: 'taboola', company: 'Taboola' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/taboola; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'pagayais', company: 'Pagaya' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the HRBP boards PR (owner request 2026-12-09: find Israel HRBP openings): employer-published public Greenhouse board https://job-boards.greenhouse.io/pagayais; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'jfrog', company: 'JFrog' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the HRBP boards PR (owner request 2026-12-09: find Israel HRBP openings): employer-published public Greenhouse board https://boards.greenhouse.io/jfrog; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'venncity', company: 'Venn' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the People Partner PR (owner instruction 2026-12-09: widen HRBP search with People Partner): employer-published public Greenhouse board https://job-boards.greenhouse.io/venncity; links point to the employer posting' },
 ];
 
 // Owner-approved 2026-12-09 (Matan): "each new user gets as similar jobs as possible, 3 jobs".
@@ -150,4 +151,4 @@ export function selectRadarJobs(input: {
     ids.add(job.id); urls.add(key); jobs.push(job);
   }
   return { jobs, blockers: [...new Set(blockers)] };
-}
+                                 }

@@ -164,7 +164,7 @@ export function suggestedRoleAlternatives(role: string): string[] {
     ["Supply Chain Director", "Director of Supply Chain", "Head of Supply Chain"],
     ["Supply Chain Manager", "מנהל שרשרת אספקה", "מנהלת שרשרת אספקה"],
     ["Global Planning Director", "Director of Planning", "Head of Planning", "S&OP Director"],
-    ["HR Business Partner", "HRBP", "Human Resources Business Partner", "People Business Partner"],
+    ["HR Business Partner", "HRBP", "Human Resources Business Partner", "People Business Partner", "People Partner"],
     ["Senior HR Business Partner", "Senior HRBP", "Senior Human Resources Business Partner", "Senior People Business Partner"],
     ["Talent Acquisition Manager", "Recruitment Manager", "Recruiting Manager", "מנהל גיוס", "מנהלת גיוס"],
     ["Software Engineer", "Software Developer", "מפתח תוכנה", "מפתחת תוכנה"],
