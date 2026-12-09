@@ -24,13 +24,15 @@ export async function runRadarBatch(options: RunnerOptions) {
     summary.results[outcome.status] = (summary.results[outcome.status] || 0) + 1;
     if (outcome.code) summary.codes[outcome.code] = (summary.codes[outcome.code] || 0) + 1;
     if (outcome.status === 'sent') { summary.sent++; failures = 0; }
-    // An unknown outcome means Gmail may have accepted a message. Stop for human reconciliation.
-    if (outcome.status === 'unknown') { summary.stopped = 'unknown_outcome'; break; }
-    if (outcome.status === 'failed' || outcome.status === 'blocked') {
+    // An unknown outcome means Gmail may have accepted a message for THAT user. The dispatch row
+    // stays 'unknown' so the user is never resent (claim logic); the batch continues with the
+    // remaining users instead of starving them. Unknowns still count toward the consecutive
+    // failure cap, so a systemic Gmail outage stops the run after maxConsecutiveFailures.
+    if (outcome.status === 'unknown' || outcome.status === 'failed' || outcome.status === 'blocked') {
       failures++;
       if ((outcome.code && FATAL.has(outcome.code)) || failures >= maxFailures) { summary.stopped = outcome.code && FATAL.has(outcome.code) ? 'fatal_' + outcome.code : 'consecutive_failures'; break; }
     } else if (outcome.status !== 'sent') failures = 0;
-    if (outcome.status === 'sent' || outcome.status === 'failed') await sleep(throttleMs);
+    if (outcome.status === 'sent' || outcome.status === 'failed' || outcome.status === 'unknown') await sleep(throttleMs);
   }
   return summary;
 }
