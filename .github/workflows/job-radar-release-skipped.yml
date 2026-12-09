@@ -1,0 +1,20 @@
+name: CARVIO Job Radar release skipped dispatches (one-off)
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Release today's skipped live dispatch rows for the two new subscribers only
+        env:
+          RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+          RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/job-radar-release-skipped.mjs
