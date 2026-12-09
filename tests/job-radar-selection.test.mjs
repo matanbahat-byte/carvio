@@ -88,3 +88,11 @@ test('widened families: HRBP reaches Talent Acquisition and HR Operations; SCM r
  const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Data Engineer'}),job(2,{title:'Backend Engineer'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
 });
+test('metro areas: a Tel Aviv subscriber also sees nearby Gush Dan towns, distant cities stay excluded',()=>{
+ const rg=run([job(11,{location:{name:'Ramat Gan'}})],{}).jobs.length;
+ const gv=run([job(12,{location:{name:'Givatayim, Israel'}})],{}).jobs.length;
+ const hf=run([job(13,{location:{name:'Haifa, Israel'}})],{}).jobs.length;
+ assert.equal(rg,1);assert.equal(gv,1);assert.equal(hf,0);
+ const hg=run([job(14,{location:{name:'Tel Aviv'}})],{subscription:{...base.subscription,preferences:{...base.subscription.preferences,city:'חיפה'}}}).jobs.length;
+ assert.equal(hg,0);
+});
