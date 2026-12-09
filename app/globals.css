@@ -5187,6 +5187,8 @@ html[data-carvio-theme="light"] {
   .analytics-grid.mobile-insights-pipeline > .analytics-card:nth-child(11),
   .analytics-grid.mobile-insights-activity > .analytics-card:nth-child(3),
   .analytics-grid.mobile-insights-activity > .analytics-card:nth-child(4),
+  .analytics-grid.mobile-insights-activity > .analytics-card:nth-child(5),
+  .analytics-grid.mobile-insights-activity > .analytics-card:nth-child(6),
   .analytics-grid.mobile-insights-activity > .analytics-card:nth-child(7),
   .analytics-grid.mobile-insights-networking > .analytics-card:nth-child(2),
   .analytics-grid.mobile-insights-networking > .analytics-card:nth-child(8),
