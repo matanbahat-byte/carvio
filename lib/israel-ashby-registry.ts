@@ -10,4 +10,9 @@ export const ISRAEL_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "zafran-security", company: "Zafran" },
   { token: "optery", company: "Optery" },
   { token: "finagra", company: "Finagra" },
+  { token: "moonactive", company: "Moon Active" },
+  { token: "monday.com", company: "monday.com" },
+  { token: "chainalysis-careers", company: "Chainalysis" },
+  { token: "empathy", company: "Empathy" },
+  { token: "chamelio", company: "Chamelio" },
 ];
