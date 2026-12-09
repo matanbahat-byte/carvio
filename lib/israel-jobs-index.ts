@@ -26,8 +26,22 @@ const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director',
 export type IndexCriteria = { role: string; city?: string; limit?: number };
 export type IndexMatch = IndexedJob & { tier: 1 | 2 };
 
+// Hebrew and English legal-family role names, local to this index (Job Radar's own search is untouched).
+const LEGAL_FAMILIES: { match: string[]; terms: string[] }[] = [
+  { match: ['יועץ משפטי', 'יועצת משפטית', 'יועמש', 'עורך דין', 'עורכת דין', 'עו ד', 'legal counsel', 'in house counsel', 'general counsel', 'corporate counsel', 'attorney', 'lawyer', 'legal advisor', 'legal adviser'], terms: ['legal counsel', 'counsel', 'attorney', 'lawyer', 'legal', 'general counsel', 'paralegal'] },
+  { match: ['ציות', 'אכיפה פנימית', 'compliance', 'regulatory', 'רגולציה', 'רגולטורי'], terms: ['compliance', 'regulatory', 'regulation', 'aml', 'kyc'] },
+  { match: ['פרטיות', 'privacy', 'data protection', 'dpo', 'הגנת הפרטיות'], terms: ['privacy', 'data protection', 'dpo'] },
+  { match: ['חוזים', 'contracts', 'contract manager', 'contract specialist', 'contracts manager'], terms: ['contracts', 'contract manager', 'commercial counsel', 'legal'] },
+];
+function familyTerms(role: string): string[] {
+  const out: string[] = [];
+  for (const f of LEGAL_FAMILIES) if (f.match.some(m => has(role, m) || norm(role) === norm(m))) out.push(...f.terms);
+  return out;
+}
 function roleTier(title: string, role: string): 1 | 2 | null {
   const terms = [...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role];
+  const family = familyTerms(role);
+  if (family.some(t => has(title, t))) return 1;
   if (terms.some(t => has(title, t))) return 1;
   // Similar: every significant word of some term appears in the title, in any order.
   const sets = terms.map(t => norm(t).split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
