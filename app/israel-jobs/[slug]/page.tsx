@@ -41,7 +41,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       </header>
       {result.jobs.length === 0 ? <p role="status" className="rounded-2xl bg-white p-4 text-sm">{t('אין כרגע משרות פתוחות במאגר לתחום הזה. נסו חיפוש חופשי.', 'No open jobs in the database for this field right now. Try a free search.')} <Link className="font-bold text-[#0f766e]" href={`/israel-jobs?lang=${language}`}>{t('לחיפוש', 'Search')}</Link></p> : null}
       <ul className="grid gap-3">{result.jobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><bdi>{job.title}</bdi></h2>
+        <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link></h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
         <p className="mt-1 text-xs text-[#526b63]">{job.postedAt ? t(`פורסמה ${date(job.postedAt)}`, `Posted ${date(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${date(job.firstSeenAt)}`, `First seen ${date(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`אומתה ${updated}`, `Verified ${updated}`)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
