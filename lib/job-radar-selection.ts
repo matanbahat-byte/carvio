@@ -54,6 +54,11 @@ const urlKey = (s: string) => {
   return u.href.replace(/\/$/, '');
 };
 const cities = [['תל אביב', 'tel aviv', 'tel aviv yafo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
+// Owner instruction 2026-12-09 (Matan): "Tel Aviv should not block Ramat Gan; allow relatively
+// nearby towns." A subscriber's city admits the neighboring cities of the same metro area.
+const METRO_AREAS: string[][] = [
+  ['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'תל אביב', 'ramat gan', 'רמת גן', 'givatayim', 'גבעתיים', 'bnei brak', 'בני ברק', 'givat shmuel', 'גבעת שמואל', 'kiryat ono', 'קריית אונו', 'or yehuda', 'אור יהודה', 'holon', 'חולון', 'bat yam', 'בת ים', 'azor', 'אזור', 'herzliya', 'hertzelia', 'הרצליה', 'ramat hasharon', 'רמת השרון', 'hod hasharon', 'הוד השרון', 'petah tikva', 'petach tikva', 'פתח תקווה'],
+];
 // Owner-approved 2026-12-09 (Matan, PR: 3 similar jobs per user): employer boards list most Israeli
 // openings as a bare city ("Tel Aviv", "Herzliya") with no country string. This fixed allowlist of
 // city names that exist only in Israel counts as Israel evidence, so those postings are not dropped.
@@ -71,7 +76,9 @@ function locationMatches(job: PublicJob, p: RadarPreferences) {
   if (!hasCountry && !israelCity) return false;
   if (!p.city.trim()) return true;
   const aliases = cities.find(group => group.some(c => normalized(c) === normalized(p.city))) || [p.city];
-  return aliases.some(c => contains(job.location, c));
+  if (aliases.some(c => contains(job.location, c))) return true;
+  const metro = METRO_AREAS.find(area => area.some(c => normalized(c) === normalized(p.city)));
+  return metro ? metro.some(c => contains(job.location, c)) : false;
 }
 function level(s: string): string | null {
   if (/\b(executive|chief|vp|vice president)\b|סמנכל|סמנכ״ל/.test(normalized(s))) return 'executive';
