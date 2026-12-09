@@ -19,6 +19,8 @@ export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'greenhouse', token: 'riskified', company: 'Riskified' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/riskified; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'similarweb', company: 'Similarweb' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/similarweb; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'taboola', company: 'Taboola' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the Job Radar widening PR (owner instruction 2026-12-09: "each new user gets as similar jobs as possible. 3 jobs"): employer-published public Greenhouse board https://boards.greenhouse.io/taboola; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'pagayais', company: 'Pagaya' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the HRBP boards PR (owner request 2026-12-09: find Israel HRBP openings): employer-published public Greenhouse board https://job-boards.greenhouse.io/pagayais; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'jfrog', company: 'JFrog' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the HRBP boards PR (owner request 2026-12-09: find Israel HRBP openings): employer-published public Greenhouse board https://boards.greenhouse.io/jfrog; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'venncity', company: 'Venn' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the People Partner PR (owner instruction 2026-12-09: widen HRBP search with People Partner): employer-published public Greenhouse board https://job-boards.greenhouse.io/venncity; links point to the employer posting' },
 ];
 
@@ -36,7 +38,14 @@ export const RADAR_MAX_JOBS = 5;
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
 const boardKey = (b: PublicBoard) => `${b.provider}:${b.token.toLowerCase()}:${b.region || 'global'}`;
-const urlKey = (s: string) => { const u = new URL(s); u.search = ''; u.hash = ''; return u.href.replace(/\/$/, ''); };
+// Strip tracking params only: employer-hosted boards carry the posting id in the query
+// (e.g. ?gh_jid=...), so removing the whole query would collapse distinct postings into one.
+const urlKey = (s: string) => {
+  const u = new URL(s);
+  for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|_hs|ref$|source$|src$)/i.test(key)) u.searchParams.delete(key);
+  u.hash = '';
+  return u.href.replace(/\/$/, '');
+};
 const cities = [['תל אביב', 'tel aviv', 'tel aviv yafo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
 // Owner-approved 2026-12-09 (Matan, PR: 3 similar jobs per user): employer boards list most Israeli
 // openings as a bare city ("Tel Aviv", "Herzliya") with no country string. This fixed allowlist of
@@ -142,4 +151,4 @@ export function selectRadarJobs(input: {
     ids.add(job.id); urls.add(key); jobs.push(job);
   }
   return { jobs, blockers: [...new Set(blockers)] };
-}
+                                 }
