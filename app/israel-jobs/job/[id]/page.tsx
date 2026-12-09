@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { Building2, MapPin, Bookmark, FileText, ExternalLink, ListChecks } from 'lucide-react';
+import { Building2, MapPin, Bookmark, FileText, ExternalLink } from 'lucide-react';
 import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
+import { MarkJobApplied } from '@/components/mark-job-applied';
 import { FollowCompany } from '@/components/follow-company';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
@@ -33,7 +34,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <li className={step}><span className={num}>1</span><div className="grid gap-2"><h2 className="font-black">{t('שמירה למעקב', 'Save to tracking')}</h2><p className="text-sm text-[#526b63]">{t('המשרה נקראת מאתר החברה ונשמרת ברשימת המעקב שלכם.', 'The job is read from the employer page and saved to your tracker.')}</p><div><Bookmark className="hidden" /><SaveIndexedJob url={job.url} language={language} /></div></div></li>
         <li className={step}><span className={num}>2</span><div className="grid gap-2"><h2 className="font-black">{t('התאמת קורות חיים', 'Tailor your CV')}</h2><p className="text-sm text-[#526b63]">{t('אחרי השמירה, מעבדת קורות החיים מתאימה את הניסוח למשרה.', 'After saving, the CV lab tailors the wording to this job.')}</p><div><Link className={btn} href={`/?workspace=1&lang=${language}`}><FileText size={16} />{t('לפתיחת מעבדת קורות החיים', 'Open the CV lab')}</Link></div></div></li>
         <li className={step}><span className={num}>3</span><div className="grid gap-2"><h2 className="font-black">{t('הגשה באתר החברה', 'Apply at the employer')}</h2><p className="text-sm text-[#526b63]">{t('ההגשה נעשית ישירות באתר הקריירה של החברה. לפני הפתיחה אנחנו בודקים שהמשרה עדיין פתוחה.', 'You apply on the employer career page. We check the job is still open before opening it.')}</p><form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={job.title} /><input type="hidden" name="city" value="" /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white"><ExternalLink size={16} />{t('פתיחה באתר החברה', 'Open at the employer')}</button></form></div></li>
-        <li className={step}><span className={num}>4</span><div className="grid gap-2"><h2 className="font-black">{t('מעקב אחרי ההגשה', 'Track the application')}</h2><p className="text-sm text-[#526b63]">{t('סמנו "הוגשה" ותקבלו תזכורת למעקב ותובנות על המשפך שלכם.', 'Mark it applied to get follow-up reminders and funnel insights.')}</p><div><Link className={btn} href={`/?workspace=1&lang=${language}`}><ListChecks size={16} />{t('למעקב ההגשות', 'Open my applications')}</Link></div></div></li>
+        <li className={step}><span className={num}>4</span><div className="grid gap-2"><h2 className="font-black">{t('מעקב אחרי ההגשה', 'Track the application')}</h2><p className="text-sm text-[#526b63]">{t('אחרי ההגשה, המשרה נכנסת למעקב כ"הוגשה" עם תזכורת למעקב ותובנות על המשפך.', 'After you apply, the job is added to your tracker as Applied, with a follow-up reminder and funnel insights.')}</p><div><MarkJobApplied role={job.title} company={job.company} language={language} /></div></div></li>
       </ol>
     </div>
   </main>;
