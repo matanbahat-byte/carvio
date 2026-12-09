@@ -1,4 +1,6 @@
 import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
+import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
+import { comeetCareersUrl, parseComeetJobs } from '@/lib/comeet-jobs';
 import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '@/lib/free-job-sources';
 export const maxDuration = 15;
@@ -13,6 +15,16 @@ export async function POST(request: Request) {
   const he = data.get('lang') !== 'en';
   const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
   const known = israelJobsIndex.jobs.find(j => j.id === id);
+  const comeet = known && id.startsWith('comeet:') ? ISRAEL_COMEET_BOARDS.find(b => id.startsWith(`comeet:${b.slug}:`)) : undefined;
+  if (comeet) {
+    try {
+      const res = await fetch(comeetCareersUrl(comeet), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
+      if (!res.ok) throw new Error('unavailable');
+      const live = parseComeetJobs(comeet, await res.text()).jobs.find(j => j.id === id);
+      if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+      return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
+    } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
+  }
   const board = known && ISRAEL_JOB_BOARDS.find(b => id.startsWith(`${b.provider}:${b.token}:`));
   if (!known || !board) return new Response('Invalid input', { status: 400, headers });
   try {
