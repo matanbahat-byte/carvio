@@ -1,7 +1,7 @@
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs} from './job-radar-selection.ts';
-import {radarScheduleSlot,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
+import {radarScheduleSlot,radarDueToday,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
 export type DispatchMode='dry-run'|'live';
@@ -15,6 +15,13 @@ export type RadarDispatchStore={
  finish(id:string,state:DispatchOutcome,code:string,providerId?:string):Promise<void>;
 };
 type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string};
+function radarDispatchSlot(now:Date,frequency:number):string|null {
+  // One-off override for an owner-approved late manual run: RADAR_FORCE_SLOT_DATE (YYYY-MM-DD) replaces the
+  // windowed 09:00-10:29 slot for users due today. Only the manual workflow_dispatch path can set it.
+  const forced=process.env.RADAR_FORCE_SLOT_DATE;
+  if(forced&&/^\d{4}-\d{2}-\d{2}$/.test(forced))return radarDueToday(now,frequency)?forced:null;
+  return radarScheduleSlot(now,frequency);
+}
 export async function runRadarDispatch(userId:string,deps:Dependencies,mode:DispatchMode='dry-run') {
   if(!['dry-run','live'].includes(mode))return {status:'blocked',code:'invalid_mode'};
   if(mode==='live'&&!deps.liveEnabled)return {status:'blocked',code:'live_disabled'};
@@ -27,7 +34,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const s=initial.subscription;
     if(!s?.enabled||!radarConsentCovers(s.consentVersion,s.frequency)||!s.verified)return {status:'skipped',code:'consent_or_verified_account_required'};
     if(mode==='live'&&!s.unsubscribeToken)return {status:'blocked',code:'unsubscribe_required'};
-    const slot=radarScheduleSlot(now(),s.frequency);
+    const slot=radarDispatchSlot(now(),s.frequency);
     if(!slot)return {status:'skipped',code:'outside_schedule'};
     dispatchId=await deps.store.claim(userId,slot,mode,s.updatedAt);
     if(!dispatchId)return {status:'skipped',code:'duplicate_or_revoked'};
@@ -52,7 +59,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     // Re-read verified email, consent and history immediately before the durable send gate.
     const latest=await deps.store.read(userId,mode);
     const current=latest.subscription;
-    const same=current?.enabled&&current.verified&&current.consentVersion===s.consentVersion&&current.updatedAt===s.updatedAt&&current.email===s.email&&radarScheduleSlot(now(),current.frequency)===slot;
+    const same=current?.enabled&&current.verified&&current.consentVersion===s.consentVersion&&current.updatedAt===s.updatedAt&&current.email===s.email&&radarDispatchSlot(now(),current.frequency)===slot;
     // The store's history includes this dispatch's reservations: the atomic gate
     // checks real deliveries and consent under a database row lock.
     const freshEnough=fresh.snapshots.length>0&&fresh.snapshots.every(snapshot=>{const age=now().getTime()-Date.parse(snapshot.fetchedAt);return Number.isFinite(age)&&age>=0&&age<=60000;});
