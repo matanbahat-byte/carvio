@@ -50,4 +50,12 @@ export const ISRAEL_COMEET_BOARDS: readonly (ComeetBoard & { company: string })[
   { slug: "aitan", uid: "FA.006", company: "AITAN" },
   { slug: "SolarEdge", uid: "71.00A", company: "SolarEdge" },
   { slug: "mentee_robotics", uid: "6A.002", company: "Mentee Robotics" },
+  { slug: "cyera", uid: "17.008", company: "Cyera" },
+  { slug: "firebolt", uid: "26.004", company: "Firebolt" },
+  { slug: "explorium", uid: "B4.00E", company: "Explorium" },
+  { slug: "knostic", uid: "0A.007", company: "Knostic" },
+  { slug: "metalbear-co", uid: "8A.002", company: "MetalBear" },
+  { slug: "mitiga", uid: "26.00B", company: "Mitiga" },
+  { slug: "reco", uid: "3A.00D", company: "Reco" },
+  { slug: "zenity", uid: "19.000", company: "Zenity" },
 ];

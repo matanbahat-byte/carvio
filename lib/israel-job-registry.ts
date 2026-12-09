@@ -87,4 +87,10 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { provider: "greenhouse", token: "autods", company: "AutoDS" },
   { provider: "greenhouse", token: "surfai", company: "Surf AI" },
   { provider: "greenhouse", token: "pendo", company: "Pendo" },
+  { provider: "greenhouse", token: "saltsecurity", company: "Salt Security" },
+  { provider: "greenhouse", token: "tokensecurity", company: "Token Security" },
+  { provider: "greenhouse", token: "island", company: "Island" },
+  { provider: "greenhouse", token: "ebury", company: "Ebury" },
+  { provider: "greenhouse", token: "obligo", company: "Obligo" },
+  { provider: "greenhouse", token: "speechify", company: "Speechify" },
 ];
