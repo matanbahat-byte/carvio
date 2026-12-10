@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { searchIsraelJobs, jobFreshAt } from '@/lib/israel-jobs-index';
 import { ISRAEL_PROFESSIONS } from '@/lib/israel-job-professions';
 
-export const metadata: Metadata = { title: 'Israel job market snapshot | CARVIO', description: 'Open jobs by field, company and city, from employer career pages in Israel.' };
+// Hidden for now: the route returns 404 unless NEXT_PUBLIC_SHOW_MARKET_SNAPSHOT=1 is set at build time. Code kept so it can be turned on later.
+export const metadata: Metadata = { title: 'Israel job market snapshot | CARVIO', description: 'Open jobs by field, company and city, from employer career pages in Israel.', robots: { index: false, follow: false } };
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 const CITIES: { he: string; en: string; match: string }[] = [
   { he: 'תל אביב', en: 'Tel Aviv', match: 'tel aviv' }, { he: 'הרצליה', en: 'Herzliya', match: 'herzliya' }, { he: 'רעננה', en: 'Raanana', match: 'ra\'anana' },
@@ -22,6 +24,7 @@ function Shares({ rows, total, he }: { rows: { label: string; value: number; hre
 }
 
 export default async function IsraelJobsInsights({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  if (process.env.NEXT_PUBLIC_SHOW_MARKET_SNAPSHOT !== '1') notFound();
   const language = langOf((await searchParams).lang); const he = language === 'he';
   const t = (a: string, b: string) => (he ? a : b);
   const jobs = israelJobsIndex.jobs;
