@@ -15,4 +15,5 @@ export const ISRAEL_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "chainalysis-careers", company: "Chainalysis" },
   { token: "empathy", company: "Empathy" },
   { token: "chamelio", company: "Chamelio" },
+  { token: "como", company: "Como" },
 ];

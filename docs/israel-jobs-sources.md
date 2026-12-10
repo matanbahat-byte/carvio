@@ -1,6 +1,6 @@
 # Israel jobs index - source and access terms
 
-How the index is built and what each source permits. Last updated 2026-12-10.
+How the index is built and what each source permits. Last updated 2026-12-10 (probe of both directories completed).
 
 ## Job data (per company)
 Jobs come only from each employer's own published feed, fetched read-only at build time, at low request rates, with a descriptive `User-Agent (compatible; CARVIO job index)`. No logins, no paid APIs, no scraping around bot protection; a source that blocks or rate-limits is dropped, not worked around.
@@ -21,8 +21,11 @@ Company names and ATS board IDs (Greenhouse token, Comeet slug/uid, Lever slug) 
 | Directory | Licence / terms | Use |
 | --- | --- | --- |
 | Israeli Tech Map (github.com/mluggy/techmap) | Open Database License (ODbL) v1.0 - attribution + share-alike for derived databases | Finding company names and ATS board IDs. ODbL obligations noted: we credit the source here and on the site if derived company data is published; jobs themselves are fetched from each company's own feed, not from this dataset. |
-| Silicon Wadi (github.com/szabgab/silicon-wadi) | Apache 2.0 | Cross-check of company names (only names used). |
-| Israeli Open Source Companies (github.com/KaplanOpenSource/israeli-opensource-companies) | MIT-style | Name cross-check. |
+| Silicon Wadi (github.com/szabgab/silicon-wadi) | Apache 2.0 | Cross-check of company names (only names used). Full probe 2026-12-10: no usable net-new boards (same outcome as Kaplan list). |
+| Israeli Open Source Companies (github.com/KaplanOpenSource/israeli-opensource-companies) | CC BY-SA 4.0 - attribution + share-alike | Name cross-check. Full probe 2026-12-10: no usable net-new boards (hits were duplicates, wrong-company token collisions, or had no Israeli openings). |
+
+## Added 2026-12-10
+- Como (como.io, business recovery, Tel Aviv): Ashby board `como`, found by token probing. Verified: como.io/careers links directly to jobs.ashbyhq.com/como. NOTE: this is a different company from the Silicon Wadi entry "Como (was Keeprz by Zipory)"; no directory data was used for this board beyond inspiring the token probe.
 
 ## Not used
 - Workday boards: HTTP 429 from both local and CI runners (2026-12-10); left out, registry kept empty.
