@@ -2,15 +2,19 @@
 import {useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {createGuestDelivery} from "@/lib/guest-delivery";
-import {PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
+import {guestAttribution,PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
 export function GuestAnalytics(){
  useEffect(()=>{
-  if(process.env.NEXT_PUBLIC_GUEST_ANALYTICS_ENABLED!=="true"||new URLSearchParams(location.search).get("demo")==="1"||navigator.doNotTrack==="1")return;
+  if(process.env.NEXT_PUBLIC_GUEST_ANALYTICS_ENABLED!=="true"||new URLSearchParams(location.search).get("demo")==="1"||(navigator.doNotTrack==="1"||(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl===true))return;
   let disposed=false;let ready=false;let mode:"pending"|"guest"|"signed"="pending";let attempts=0;let timer:ReturnType<typeof setTimeout>|undefined;
   let supabase;try{supabase=createClient();}catch{return;}
   let storage:Storage;try{storage=window.sessionStorage;storage.getItem("carvio.guest-pending.v1");}catch{return;}
+  // Do not treat an internal page transition as an inbound referral.
+  let referrer=document.referrer;
+  try{if(new URL(referrer).origin===location.origin)referrer="";}catch{}
+  const channel=guestAttribution(location.search,referrer);
   const delivery=createGuestDelivery({storage,id:()=>crypto.randomUUID(),send:async(events)=>{
-   const response=await fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({events}),keepalive:true});
+   const response=await fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({events,channel}),keepalive:true});
    if(response.ok)return "accepted";
    return [400,403,404,415].includes(response.status)?"disabled":"retry";
   }});
