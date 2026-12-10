@@ -143,6 +143,8 @@ export function linkedInRoleTerms(role: string) {
     "מהנדס תוכנה": "Software Engineer", "מהנדסת תוכנה": "Software Engineer",
     "אנליסט נתונים": "Data Analyst", "אנליסטית נתונים": "Data Analyst",
     "מנהל מוצר": "Product Manager", "מנהלת מוצר": "Product Manager",
+    "מנהל פרויקט": "Project Manager", "מנהלת פרויקט": "Project Manager",
+    "מנהל פרויקטים": "Project Manager", "מנהלת פרויקטים": "Project Manager",
     "מנהל משאבי אנוש": "HR Manager", "מנהלת משאבי אנוש": "HR Manager",
     "יועץ משפטי": "Legal Counsel", "יועצת משפטית": "Legal Counsel",
     "עורך דין": "Attorney", "עורכת דין": "Attorney",
@@ -175,6 +177,10 @@ export function suggestedRoleAlternatives(role: string): string[] {
     ["Data Scientist", "Data Science", "מדען נתונים", "מדענית נתונים", "Machine Learning Engineer", "Data Engineer"],
     ["Legal Counsel", "יועץ משפטי", "יועצת משפטית", "Counsel", "General Counsel", "Corporate Counsel", "Attorney", "עורך דין", "עורכת דין", "Legal Advisor"],
     ["Researcher", "חוקר", "חוקרת", "חוקר ראייה וקוגניציה", "חוקרת ראייה וקוגניציה", "חוקר ראייה", "Research Scientist", "Research Engineer", "Computer Vision Researcher", "Vision Researcher", "Applied Researcher"],
+    // Owner request 2026-12-10 (Matan): expand the search for a project-manager subscriber
+    // ("הרחב את החיפוש עבורה"). Project and program management only; team-lead titles were
+    // reviewed and left out - on the approved boards they are engineering management, not PM.
+    ["Project Manager", "מנהל פרויקט", "מנהלת פרויקט", "מנהל פרויקטים", "מנהלת פרויקטים", "Program Manager", "PM", "Project Lead", "Program Lead"],
   ];
   const normalized = normalizeSearchText(role).toLocaleLowerCase();
   return (families.find(terms => terms.some(term => term.toLocaleLowerCase() === normalized)) || [])
