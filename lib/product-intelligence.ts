@@ -17,6 +17,7 @@ const meaningfulNames = new Set([
   "job_opened", "job_saved", "opportunity_saved", "application_created",
   "application_updated", "application_status_updated", "application_action_completed",
   "marked_applied", "interview_recorded", "recommendation_completed", "follow_up_completed",
+  "cv_analysis_completed", "cv_flow_completed", "cv_exported", "interview_answer_checked",
 ]);
 
 export function isMeaningfulJobSearchEvent(event: Pick<IntelligenceEvent, "name" | "properties">) {
@@ -62,7 +63,7 @@ export function productIntelligence(input: {
     }
     registrations.set(registration.userId, at);
   }
-  const retention = ([1, 3, 7] as const).map((day) => {
+  const retention = ([1, 3, 7, 30] as const).map((day) => {
     if (input.events === null || input.registrations === null) return { day, eligible: null, retained: null, rate: null };
     const eligible = [...registrations].filter(([, at]) => at + (day + 1) * dayMs <= asOf);
     const retained = eligible.filter(([userId, at]) => events.some((event) => event.userId === userId
