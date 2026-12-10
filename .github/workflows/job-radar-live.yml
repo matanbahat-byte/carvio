@@ -9,6 +9,8 @@ on:
           - dry-run
           - live
           - watchdog
+          - verify-gmail
+          - test-send
         default: dry-run
       force_slot_date:
         description: 'One-off owner-approved late run: force this slot date (YYYY-MM-DD) for users due today. Manual dispatch only; empty keeps the normal 09:00-10:29 window.'
@@ -52,7 +54,7 @@ jobs:
     # Intentionally unset: merging this file does not activate sending.
     # The repo owner sets the CARVIO_RADAR_LIVE_ENABLED variable to 'true' only after
     # the OAuth consent, production secrets and board permissions are in place.
-    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && inputs.mode != 'dry-run' && inputs.mode != 'watchdog' && github.event.schedule != '40 8 * * *'
+    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && inputs.mode != 'dry-run' && inputs.mode != 'watchdog' && inputs.mode != 'verify-gmail' && inputs.mode != 'test-send' && github.event.schedule != '40 8 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -92,3 +94,37 @@ jobs:
         env:
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
+  verify-gmail:
+    # Read-only Gmail OAuth diagnostic: refreshes the token, checks identity and granted scopes.
+    # Sends nothing, prints booleans only. Manual dispatch only.
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify-gmail'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Gmail OAuth grant (no email)
+        run: node scripts/job-radar-verify-gmail.mjs
+        env:
+          RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
+          RADAR_GMAIL_CLIENT_SECRET: ${{ secrets.RADAR_GMAIL_CLIENT_SECRET }}
+          RADAR_GMAIL_REFRESH_TOKEN: ${{ secrets.RADAR_GMAIL_REFRESH_TOKEN }}
+  test-send:
+    # One-off Gmail send-path test. Manual dispatch only. Sends ONE fixed test message to the owner's own address.
+    # No database access, no dispatch rows, no user data. Prints an outcome code only.
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'test-send'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gmail send-path test (one owner-only message)
+        run: node scripts/job-radar-test-send.mjs
+        env:
+          RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
+          RADAR_GMAIL_CLIENT_SECRET: ${{ secrets.RADAR_GMAIL_CLIENT_SECRET }}
+          RADAR_GMAIL_REFRESH_TOKEN: ${{ secrets.RADAR_GMAIL_REFRESH_TOKEN }}
