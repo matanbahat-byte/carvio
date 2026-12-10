@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeFresh, freshContextLine, moreLinkText } from '../lib/career-today-view.ts';
+import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit } from '../lib/career-today-view.ts';
 
 const jobs = (n, open) => [...Array(n).fill({ isNew: true }), ...Array(open).fill({ isNew: false })];
 
@@ -38,4 +38,11 @@ test('context line works without a recorded visit and ignores junk', () => {
 test('more-link wording, both languages', () => {
   assert.equal(moreLinkText(18, true), 'ועוד 18 חדשות בחברות שבמעקב');
   assert.equal(moreLinkText(2, false), '2 more new at followed companies');
+});
+
+test('a visit counts only when every new job was listed', () => {
+  assert.equal(shouldMarkVisit(summarizeFresh(jobs(8, 30))), false);
+  assert.equal(shouldMarkVisit(summarizeFresh(jobs(5, 30))), true);
+  assert.equal(shouldMarkVisit(summarizeFresh(jobs(0, 30))), true);
+  assert.equal(shouldMarkVisit(summarizeFresh([])), true);
 });
