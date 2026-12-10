@@ -40,3 +40,10 @@ test('posting identity deduplicates LinkedIn country hosts and slugs without mer
  assert.notEqual(jobLinkIdentity('https://linkedin.com.evil.example/jobs/view/123456'),jobLinkIdentity('https://linkedin.com/jobs/view/123456'));
  assert.equal(jobLinkIdentity('https://il.indeed.com/viewjob?jk=abc123&from=search'),jobLinkIdentity('https://www.indeed.com/viewjob?jk=abc123'));
 });
+
+
+test('project manager roles suggest project and program management alternatives',()=>{
+  assert.ok(suggestedRoleAlternatives('מנהל פרויקט').includes('Program Manager'));
+  assert.ok(suggestedRoleAlternatives('מנהל פרויקט').includes('Project Lead'));
+  assert.deepEqual(suggestedRoleAlternatives('מנהל מוצר'),[]);
+});
