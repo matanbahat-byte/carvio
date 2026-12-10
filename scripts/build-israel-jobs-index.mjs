@@ -8,6 +8,8 @@ import { ISRAEL_COMEET_BOARDS } from '../lib/israel-comeet-registry.ts';
 import { ISRAEL_ASHBY_BOARDS } from '../lib/israel-ashby-registry.ts';
 import { ashbyEndpoint, parseAshbyJobs } from '../lib/ashby-jobs.ts';
 import { comeetCareersUrl, parseComeetJobs } from '../lib/comeet-jobs.ts';
+import { ISRAEL_WORKDAY_BOARDS } from '../lib/israel-workday-registry.ts';
+import { workdayEndpoint, workdayRequestBody, parseWorkdayJobs } from '../lib/workday-jobs.ts';
 
 let previous = null;
 try { previous = JSON.parse(fs.readFileSync('data/israel-jobs-index.json', 'utf8')); } catch {}
@@ -61,6 +63,23 @@ async function ashbyWorker() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, ashbyWorker));
+// Workday career sites: one board at a time, 500 ms between requests, stop a board on throttling (429) so we never hammer an employer.
+for (const board of ISRAEL_WORKDAY_BOARDS) {
+  try {
+    let offset = 0, total = 1, pages = 0;
+    while (offset < total && pages < 60) {
+      const res = await fetch(workdayEndpoint(board), { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: workdayRequestBody(offset) });
+      if (!res.ok) throw new Error('http ' + res.status);
+      const payload = await res.json(); total = Number(payload.total) || 0;
+      for (const job of parseWorkdayJobs(board, payload)) {
+        if (!isIsraelLocation(job.location)) continue;
+        if (!jobs.some(j => j.id === job.id)) { jobs.push(job); companies.add(job.company); }
+      }
+      offset += 20; pages++;
+      await new Promise(r => setTimeout(r, 500));
+    }
+  } catch (e) { failed.push('workday:' + board.tenant); }
+}
 // New / closed detection against the previous snapshot. A job keeps its first-seen time; jobs absent from this run count as closed.
 const prevById = new Map((previous?.jobs || []).map(j => [j.id, j]));
 const nowIso = new Date().toISOString();
@@ -74,7 +93,7 @@ for (const job of jobs) {
 const currentIds = new Set(jobs.map(j => j.id));
 const closedCount = previous ? [...prevById.keys()].filter(id => !currentIds.has(id)).length : 0;
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
+const index = { generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length + ISRAEL_WORKDAY_BOARDS.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
 console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);
