@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { createAnalyticsDelivery, safeAnalyticsStorage } from "@/lib/analytics-delivery";
-import { countryEvent } from "@/lib/country-activity";
 import { createAccountSession } from "@/lib/analytics-account-session";
 import { createActiveTimeClock } from "@/lib/analytics-active-time";
 import {
@@ -30,7 +29,7 @@ export function ProductAnalytics() {
   useEffect(() => {
     try { supabaseRef.current = createClient(); } catch { return; }
     const supabase = supabaseRef.current;
-    if (!supabase || new URLSearchParams(window.location.search).get("demo") === "1") return;
+    if (!supabase || navigator.doNotTrack === "1" || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl === true || new URLSearchParams(window.location.search).get("demo") === "1") return;
 
     let clock = createActiveTimeClock(performance.now(), document.visibilityState === "visible" && document.hasFocus());
 
@@ -46,7 +45,7 @@ export function ProductAnalytics() {
       send: (rows) => supabase.from("product_events").upsert(rows, { onConflict: "id", ignoreDuplicates: true }),
       acknowledged: (rows) => {
         if (process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true" && navigator.doNotTrack !== "1") {
-          const ids = rows.filter(countryEvent).map(row => row.id);
+          const ids = rows.map(row => row.id);
           if (ids.length) {
             void fetch("/api/country-events", {
               method: "POST",
