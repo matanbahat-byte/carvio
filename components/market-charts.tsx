@@ -37,21 +37,21 @@ export function MarketCharts({ language }: { language: Lang }) {
   const [stats, setStats] = useState<MarketStats | null>(null);
   const [sectorPick, setSectorPick] = useState<string | null>(null);
   const [timePick, setTimePick] = useState<string>("il");
-  const [theme, setTheme] = useState<"a" | "b">("a");
-  useEffect(() => {
-    try { if (new URLSearchParams(window.location.search).get("mkt") === "b") setTheme("b"); } catch {}
-  }, []);
+  const [theme] = useState<"a" | "b">(() => {
+    try { return new URLSearchParams(window.location.search).get("mkt") === "b" ? "b" : "a"; } catch { return "a"; }
+  });
   useEffect(() => { fetch("/api/israel-jobs/market").then((r) => r.json()).then(setStats).catch(() => setStats(null)); }, []);
   const [r1, in1] = useInView<HTMLElement>(!!stats);
   const [r3, in3] = useInView<HTMLElement>();
   const maxMonths = Math.max(...SEARCH_TIME.map((x) => x.months));
   const pickedSector = stats?.sectors.find((s) => s.id === sectorPick) ?? stats?.sectors[0];
   const picked = SEARCH_TIME.find((x) => x.id === timePick) ?? SEARCH_TIME[0];
-  let acc = 0;
-  const segs = (stats?.sectors ?? []).map((s, i) => {
-    const start = acc; acc += s.pct;
-    return { ...s, start, color: PALETTE[i % PALETTE.length] };
-  });
+  const rawSectors = stats?.sectors ?? [];
+  const segs = rawSectors.map((s, i) => ({
+    ...s,
+    start: rawSectors.slice(0, i).reduce((a, x) => a + x.pct, 0),
+    color: PALETTE[i % PALETTE.length],
+  }));
   const pickedColor = segs.find((s) => s.id === pickedSector?.id)?.color ?? PALETTE[0];
   return (
     <section className="mkt" data-theme={theme} dir={he ? "rtl" : "ltr"} aria-label={he ? "משרות וחיפוש עבודה" : "Jobs and job search"}>
