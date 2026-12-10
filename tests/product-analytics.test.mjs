@@ -72,3 +72,14 @@ test("regular and lookalike addresses are not excluded", () => {
   assert.equal(isInternalAnalyticsUser(null), false);
   assert.equal(isInternalAnalyticsUser(undefined), false);
 });
+
+test("guest channel attribution never copies UTM values, URL paths or referrer query", async () => {
+  const { guestAttribution, guestChannel } = await import("../lib/product-analytics.ts");
+  assert.equal(guestAttribution("?utm_source=linkedin&utm_campaign=private"), "linkedin");
+  assert.equal(guestAttribution("?utm_source=private@example.com&utm_medium=email"), "email");
+  assert.equal(guestAttribution("", "https://example.com/linkedin.com?q=person"), "referral");
+  assert.equal(guestAttribution("", "https://www.google.co.il/search?q=private"), "search");
+  assert.equal(guestAttribution(), "direct");
+  assert.equal(guestChannel("person@example.com"), null);
+  assert.equal(guestChannel("toString"), null);
+});
