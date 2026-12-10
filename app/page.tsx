@@ -2,6 +2,8 @@
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import { JobRadar } from "@/components/job-radar";
+import { InsightsTeaser } from "@/components/insights-teaser";
+import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
 import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
@@ -1154,10 +1156,6 @@ function parseSalaryExpectation(value: string) {
   return normalized.reduce((sum, number) => sum + number, 0) / normalized.length;
 }
 
-function compactMoney(value: number, currency: string) {
-  const amount = value >= 1000 ? `${Math.round(value / 100) / 10}k` : `${Math.round(value)}`;
-  return `${currency} ${amount}`;
-}
 
 async function extractResumeText(file: File) {
   const fileName = file.name.toLowerCase();
@@ -1440,7 +1438,7 @@ function WorkspaceHome() {
   const [language, setLanguage] = useState<Language>("en");
   const [resumeProcessing, setResumeProcessing] = useState(false);
   const [contactNameError, setContactNameError] = useState("");
-  const [expandedTools, setExpandedTools] = useState({ studio: false, social: false, cv: false, interview: false, offer: false, search: true, analytics: false });
+  const [expandedTools, setExpandedTools] = useState({ studio: false, social: false, cv: false, interview: false, offer: false, search: true, analytics: true });
   const [userProfile, setUserProfile] = useState<UserProfile>(emptyUserProfile);
   const [showTrustCenter, setShowTrustCenter] = useState(false);
   const [showDeleteLocalConfirm, setShowDeleteLocalConfirm] = useState(false);
@@ -1588,6 +1586,7 @@ function WorkspaceHome() {
       const handoff = readPublicSearchHandoff(incoming);
       publicHandoffRef.current = handoff;
       setSearchProfile(handoff?.profile || restoredSearch);
+      if (incoming.get("view") === "insights") { setActiveView("more"); setInsightPanel("analytics"); }
       if (handoff) {
         setActiveView("search");
         for (const key of ["findRole", "findCountry", "findCity", "findLang", "findSearchedAt"]) incoming.delete(key);
@@ -2655,6 +2654,7 @@ function WorkspaceHome() {
         quickParams.delete("captureReview");
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?${quickParams}`);
         if (pending.commit) saveQuickAdd(quick);
+        if (pending.openCv) { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ role: quick.role, company: quick.company })); setActiveView("tools"); setExpandedTools((current) => ({ ...current, cv: true })); }
         return;
       }
       captureJobLink(pending.url);
@@ -4183,7 +4183,8 @@ function WorkspaceHome() {
           ["applications", BriefcaseBusiness, copy.applications],
           ["networking", Users2, copy.networking],
                   ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-        <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || activeView === "more")) ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
+        <button aria-current={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "page" : undefined} className={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "calm-mobile-tab-active" : ""} data-insights-tab onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setActiveView("more"); setInsightPanel("analytics"); window.scrollTo({ top: 0 }); }} type="button"><BarChart3 className="h-5 w-5" /><span>{language === "he" ? "תובנות" : "Insights"}</span></button>
+        <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || (activeView === "more" && insightPanel !== "analytics"))) ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
         
       </nav>
       {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => openMobileView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => openMobileView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => { if (isLanding) enterWorkspace(); openCloudAccount("mobile_more"); }} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => { if (isLanding) enterWorkspace(); navigateToSection("preferences"); }} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
@@ -4238,18 +4239,22 @@ function WorkspaceHome() {
     );
   }
 
-  return (
-    <main className={`carvio-shell min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
-      <div className="carvio-language-bar carvio-workspace-language" dir="ltr">{languageSwitcher}</div>
-      <a href={`/find?lang=${language}`} className="carvio-public-search-shortcut mx-auto mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-700 bg-teal-700 px-5 py-2 text-sm font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-4 w-4" />{language === "he" ? "חיפוש המשרות החדש ✦" : "New job search ✦"}</a>
-      {!demoMode && <RadarAttribution workspace/>}
-      {!demoMode && <JobRadar language={language} profile={submittedSearchProfile || searchProfile} savedJob={(() => { const j = uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0]; return j ? { role: j.role, country: j.country, city: j.location, workModel: j.workModel } : null; })()} successfulSearch={showSearchResults && !!submittedSearchProfile} onSelectJob={job => {
+  const hl = <T extends { label: string }>(data: T[]): T[] => language === "he" ? data.map((item) => ({ ...item, label: HE_CHART_LABELS[item.label] ?? item.label })) : data;
+  const onInsights = activeView === "more" && insightPanel === "analytics";
+  const jobRadarEl = <JobRadar language={language} profile={submittedSearchProfile || searchProfile} savedJob={(() => { const j = uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0]; return j ? { role: j.role, country: j.country, city: j.location, workModel: j.workModel } : null; })()} successfulSearch={showSearchResults && !!submittedSearchProfile} onSelectJob={job => {
         const existing=applications.find(item=>jobLinkIdentity(item.jobUrl)===jobLinkIdentity(job.source_url));
         if(existing){switchView("applications");setWorkspaceApplicationId(existing.id);return;}
         if(!job.is_active||Date.parse(job.expires_at)<=Date.now()){setNotice(language==="he"?"אין מועמדות שמורה למשרה הזו, והיא כבר אינה זמינה לשמירה חדשה.":"No saved application exists for this job, and it is no longer available to save.");return;}
         setApplicationDraft({...emptyApplication,role:job.title,company:job.company,location:job.location,jobUrl:job.source_url,source:job.provider==='lever'?'Lever':'Greenhouse'});
         setSmartCaptureError("");setSmartCaptureSavedId(null);setSmartCaptureStep("review");setShowSmartCapture(true);
-      }} />}
+      }} />;
+
+  return (
+    <main className={`carvio-shell min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
+      <div className="carvio-language-bar carvio-workspace-language" dir="ltr">{languageSwitcher}</div>
+      <a href={`/find?lang=${language}`} className="carvio-public-search-shortcut mx-auto mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-700 bg-teal-700 px-5 py-2 text-sm font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-4 w-4" />{language === "he" ? "חיפוש המשרות החדש ✦" : "New job search ✦"}</a>
+      {!demoMode && <RadarAttribution workspace/>}
+      {!demoMode && !onInsights && jobRadarEl}
       {!showSmartCapture&&firstSaveInvite}
       <div className="calm-content mx-auto flex max-w-7xl flex-col gap-8">
         {demoMode && <aside className="demo-mode-banner" role="status"><strong>{language === "he" ? "מצב דמו · נתונים פיקטיביים בלבד" : "Demo mode · fictional data only"}</strong><p>{language === "he" ? "נתוני הדמו נשארים בסיור. סביבת העבודה האישית נשמרת במכשיר הזה, ואפשר להתחבר בה כדי לסנכרן." : "Demo changes stay in this session. Your personal workspace is saved on this device. Sign in there to sync across devices."}</p><button className="secondary-button" type="button" onClick={() => { window.localStorage.setItem(LANGUAGE_KEY, JSON.stringify(language)); window.location.assign("/?workspace=1"); }}>{language === "he" ? "פתיחת סביבת עבודה במכשיר הזה" : "Open workspace on this device"}</button></aside>}
@@ -4418,6 +4423,7 @@ function WorkspaceHome() {
             </div>
             <p className="dashboard-v2-weekly"><TrendingUp className="h-4 w-4" />{userProfile.usageIntent === "better_role" ? `${language === "he" ? "תפקיד יעד" : "Target role"}: ${userProfile.targetRole || "—"} · ${userProfile.nonNegotiables || (language === "he" ? "הגדירו מה חשוב לכם" : "Define your priorities")}` : userProfile.usageIntent === "networking_focus" ? `${contacts.length} ${language === "he" ? "אנשי קשר" : "contacts"} · ${searchProgress.conversations} ${language === "he" ? "שיחות שתועדו" : "recorded conversations"}` : userProfile.usageIntent === "market_exploration" ? `${goalStats.roles} ${language === "he" ? "תפקידים" : "roles"} · ${goalStats.locations} ${language === "he" ? "מיקומים" : "locations"} · ${goalStats.companyRanges} ${language === "he" ? "טווחי שכר חברה שתועדו, ללא אימות" : "recorded company ranges, unverified"}${goalStats.recurringSkills.length ? ` · ${goalStats.recurringSkills.map(item => `${item.skill} (${item.count})`).join(", ")}` : ""}` : userProfile.usageIntent === "active_search" ? `${goalStats.assessed} ${language === "he" ? "נבחנו" : "assessed"} · ${goalStats.submitted} ${language === "he" ? "הוגשו" : "submitted"} · ${searchProgress.conversations} ${language === "he" ? "שיחות" : "conversations"} · ${searchProgress.interviews} ${language === "he" ? "ראיונות" : "interviews"}` : searchProgress.statement}</p>
           </section>
+          <InsightsTeaser language={language} data={analytics.conversionFunnel} onOpen={() => switchView("more")} />
           </>}
         </header>
 
@@ -4453,6 +4459,7 @@ function WorkspaceHome() {
         </section>
 
         <section className={`calm-view applications-v2 ${activeView !== "applications" ? "calm-view-hidden" : ""}`}>
+          <InsightsTeaser compact language={language} data={analytics.conversionFunnel} onOpen={() => switchView("more")} />
           <div className="panel application-table-panel xl:col-span-2" id="applications">
             <div className="section-heading">
               <div><p className="eyebrow text-emerald-300">{copy.applicationsEyebrow}</p><h2 className="section-title">{copy.activeOpportunities}</h2><p className="applications-v2-section-copy">{language === "he" ? "סרקו את ההזדמנויות ובחרו את הצעד הבא בלי לנהל גיליון." : "Scan your opportunities and choose the next move without managing a spreadsheet."}</p></div>
@@ -5025,6 +5032,13 @@ function WorkspaceHome() {
               { label: language === "he" ? "קשרים מקצועיים" : "Network contacts", value: contacts.length, icon: "🤝" },
             ].map((item) => <div className="insights-kpi" key={item.label}><span>{item.icon}</span><strong>{item.value}</strong><small>{item.label}</small></div>)}
           </div>
+          {applications.length === 0 && <section className="insights-sample" aria-label={language === "he" ? "מצב דוגמה" : "Sample mode"}>
+            <p className="insights-sample-label">{language === "he" ? "מצב דוגמה · ככה זה נראה אחרי 5 הגשות" : "Sample mode · this is how it looks after 5 applications"}</p>
+            <BarRows data={[{ label: language === "he" ? "הוגשו" : "Applied", value: 3 }, { label: language === "he" ? "בראיון" : "Interview", value: 1 }, { label: language === "he" ? "הצעה" : "Offer", value: 1 }]} colors={["#38bdf8", "#0f766e", "#34d399"]} />
+            <p className="insights-sample-note">{language === "he" ? "הנתונים כאן הם דוגמה בלבד. התובנות האמיתיות שלכם יופיעו ברגע שתוסיפו הגשה." : "These numbers are a sample only. Your real insights appear as soon as you add an application."}</p>
+            <button className="primary-button" onClick={() => setShowQuickAdd(true)} type="button"><Plus className="h-4 w-4" />{language === "he" ? "הוסיפו את ההגשה הראשונה" : "Add your first application"}</button>
+          </section>}
+          {!demoMode && jobRadarEl}
           <div className="section-heading analytics-section-heading">
             <div><p className="eyebrow text-cyan-300">{language === "he" ? "ניתוח מעמיק" : "Deeper analysis"}</p><h3 className="section-title">{language === "he" ? "כל גרף מוביל לתובנה ולפעולה" : "Every chart leads to an insight and action"}</h3></div>
             <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-teal-700/20 bg-teal-700/10 px-3 py-1 text-xs text-teal-700">{language === "he" ? "חי · מבוסס על המכשיר הזה" : "Live · based on this device"}</span><button aria-expanded={expandedTools.analytics} className="secondary-button" onClick={() => setExpandedTools((current) => ({ ...current, analytics: !current.analytics }))} type="button">{expandedTools.analytics ? (language === "he" ? "הסתרת הגרפים" : "Hide charts") : (language === "he" ? "הצגת כל הניתוחים" : "Explore analytics")}<ChevronDown className={`h-4 w-4 transition ${expandedTools.analytics ? "rotate-180" : ""}`} /></button></div>
@@ -5034,31 +5048,29 @@ function WorkspaceHome() {
           </div>}
           {expandedTools.analytics && (
           <div className={`analytics-grid mobile-insights-${mobileInsightCategory} mt-6`}>
-            <AnalyticsCard title="Pipeline distribution" subtitle="Where every application currently sits" icon={<BarChart3 className="h-5 w-5" />} insight={applications.length ? `${analytics.pipeline.reduce((best, item) => item.value > best.value ? item : best, analytics.pipeline[0]).label} is currently your largest pipeline stage.` : "Add applications to reveal your pipeline shape."} recommendation={applications.some((item) => item.status === "Follow-up due") ? "Start with follow-ups before adding more applications." : "Focus on moving the strongest active applications one stage forward."}>
-              <BarRows data={analytics.pipeline} colors={["#22d3ee", "#38bdf8", "#0f766e", "#34d399", "#14b8a6", "#fbbf24", "#fb7185", "#94a3b8"]} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Traffic-light health" subtitle="White defaults are excluded for a more honest signal" icon={<Target className="h-5 w-5" />} insight={analytics.signals.reduce((sum, item) => sum + item.value, 0) ? `${analytics.signals.find((item) => item.value === Math.max(...analytics.signals.map((signal) => signal.value)))?.label} is the dominant signal across tracked relationships and opportunities.` : "No colored signals yet—white entries are intentionally excluded."} recommendation={analytics.signals.find((item) => item.label === "Blocked / closed")?.value ? "Review red items: archive closed ones and define an unblock action for the rest." : "Assign signals as soon as you know whether an item is progressing, waiting, or blocked."}>
-              <DonutChart data={analytics.signals} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Application sources" subtitle="Where your current opportunities came from" icon={<Compass className="h-5 w-5" />} insight={analytics.sources.length ? `${analytics.sources[0].label} generated the largest share of your tracked applications.` : "Source data will show which channels feed your pipeline."} recommendation={analytics.sources.some((item) => item.label === "Not specified") ? "Complete the source field so future channel decisions are evidence-based." : "Compare source volume with interview-stage outcomes before investing more time."}>
-              <BarRows data={analytics.sources} colors={["#22d3ee", "#0f766e", "#0f766e", "#34d399", "#fbbf24"]} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Follow-up readiness" subtitle="Deadlines across applications and networking" icon={<Clock3 className="h-5 w-5" />} insight={`${analytics.followUps[0].value} overdue · ${analytics.followUps[1].value} upcoming · ${analytics.followUps[2].value} without a date.`} recommendation={analytics.followUps[0].value ? "Clear overdue actions first; short, thoughtful follow-ups protect warm opportunities." : analytics.followUps[2].value ? "Add a due date to every active next action so Carvio can prioritize it." : "Your action dates are healthy—protect that rhythm with a short daily review."}>
-              <BarRows data={analytics.followUps} colors={["#fb7185", "#34d399", "#64748b"]} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Priority balance" subtitle="How intentionally your effort is distributed" icon={<Zap className="h-5 w-5" />} insight={`${analytics.priorities.find((item) => item.value === Math.max(...analytics.priorities.map((priority) => priority.value)))?.label || "No"} priority applications currently lead your pipeline.`} recommendation={analytics.priorities.find((item) => item.label === "High")?.value ? "Protect preparation and follow-up time for high-priority roles before adding low-fit volume." : "Mark your strongest opportunities as high priority so daily actions reflect real value."}>
-              <BarRows data={analytics.priorities} colors={["#94a3b8", "#38bdf8", "#fb7185"]} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Work-model fit" subtitle="Remote, hybrid, and on-site mix" icon={<MapPin className="h-5 w-5" />} insight={applications.length ? `${analytics.workModels.reduce((best, item) => item.value > best.value ? item : best, analytics.workModels[0]).label} is the most common work model in your search.` : "Work-model preferences will appear after you add applications."} recommendation={analytics.workModels.find((item) => item.label === "Not specified")?.value ? "Complete missing work-model fields to see whether your pipeline matches your lifestyle goals." : "Check that this mix reflects what you genuinely want—not only what is easiest to find."}>
-              <BarRows data={analytics.workModels} colors={["#22d3ee", "#0f766e", "#fbbf24", "#64748b"]} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Salary expectations" subtitle="Average expectation, kept separate by currency" icon={<span className="text-lg">💰</span>} insight={analytics.salaryGroups.length ? analytics.salaryGroups.map((item) => `${compactMoney(item.value, item.label)} across ${item.count} ${item.count === 1 ? "role" : "roles"}`).join(" · ") : "Add salary expectations to applications to build your compensation picture."} recommendation={analytics.salaryGroups.length ? "Compare expectations only within the same currency and employment market; validate each range against role scope, seniority, and total compensation." : "Add a realistic range—not only one number—to your strongest applications so negotiations start with a clear position."}>
-              <SalaryBars data={analytics.salaryGroups} />
-            </AnalyticsCard>
-            <AnalyticsCard title="Networking health" subtitle="Whether warm relationships have a clear next move" icon={<Users2 className="h-5 w-5" />} insight={`${analytics.networkingHealth[0].value} active · ${analytics.networkingHealth[1].value} overdue · ${analytics.networkingHealth[2].value} needing a plan.`} recommendation={analytics.networkingHealth[1].value ? "Reconnect with overdue contacts using a specific, low-pressure reason to speak." : analytics.networkingHealth[2].value ? "Give every important relationship a respectful next action and date." : "Your networking rhythm is strong—keep conversations useful and human."}>
-              <BarRows data={analytics.networkingHealth} colors={["#34d399", "#fb7185", "#64748b"]} />
-            </AnalyticsCard>
             <AnalyticsCard
+              he={language === "he"}
+              title={language === "he" ? "משפך ההתקדמות" : "Progression funnel"}
+              subtitle={language === "he" ? "איפה כל מועמדות נמצאת כרגע, מהשמירה ועד ההצעה" : "Where every application sits, from saved to offer"}
+              icon={<TrendingUp className="h-5 w-5" />}
+              onAction={() => switchView("applications")}
+              actionLabel={language === "he" ? "פתיחת המועמדויות" : "Review applications"}
+              insight={applications.length
+                ? (language === "he"
+                  ? `${analytics.conversionFunnel[1].value} מתוך ${analytics.conversionFunnel[0].value} מועמדויות הגיעו לראיון, ו־${analytics.conversionFunnel[2].value} להצעה. השלב הגדול ביותר: ${statusLabel(analytics.pipeline.reduce((best, item) => item.value > best.value ? item : best, analytics.pipeline[0]).label as ApplicationStatus)}.`
+                  : `${analytics.conversionFunnel[1].value} of ${analytics.conversionFunnel[0].value} applications reached interview, and ${analytics.conversionFunnel[2].value} reached offer. Largest stage: ${analytics.pipeline.reduce((best, item) => item.value > best.value ? item : best, analytics.pipeline[0]).label}.`)
+                : (language === "he" ? "המשפך ייבנה אוטומטית כאשר תוסיפו מועמדויות." : "Add applications to reveal your pipeline shape.")}
+              recommendation={applications.some((item) => item.status === "Follow-up due")
+                ? (language === "he" ? "התחילו במעקבים לפני שמוסיפים הגשות חדשות." : "Start with follow-ups before adding more applications.")
+                : analytics.conversionFunnel[0].value >= 5 && analytics.conversionFunnel[1].value === 0
+                  ? (language === "he" ? "כדאי לעצור הגשות בכמות ולחדד התאמה, קורות חיים ופנייה ישירה לפני הסבב הבא." : "Pause volume applications and sharpen fit, résumé positioning, and direct outreach before the next batch.")
+                  : (language === "he" ? "התמקדו בהעלאת המועמדויות החזקות ביותר שלב אחד קדימה." : "Focus on moving the strongest active applications one stage forward.")}
+            >
+              <BarRows data={analytics.pipeline.map((item) => ({ ...item, label: statusLabel(item.label as ApplicationStatus) }))} colors={["#22d3ee", "#38bdf8", "#0f766e", "#34d399", "#14b8a6", "#fbbf24", "#fb7185", "#94a3b8"]} />
+            </AnalyticsCard>
+            <InsightsProfileCards analytics={analytics} applicationCount={applications.length} language={language} />
+            <AnalyticsCard
+              he={language === "he"}
               title={language === "he" ? "בריאות שלבי התהליך" : "Process-stage health"}
               onAction={() => switchView("applications")}
               actionLabel={language === "he" ? "פתיחת המועמדויות" : "Review applications"}
@@ -5066,16 +5078,17 @@ function WorkspaceHome() {
               icon={<span className="text-lg">🚦</span>}
               insight={analytics.stageSignals.reduce((sum, item) => sum + item.value, 0)
                 ? (language === "he"
-                  ? `${analytics.stageSignals.find((item) => item.value === Math.max(...analytics.stageSignals.map((signal) => signal.value)))?.label} הוא הסימון הנפוץ ביותר בשלבים שתועדו.`
+                  ? `${hl(analytics.stageSignals).find((item) => item.value === Math.max(...analytics.stageSignals.map((signal) => signal.value)))?.label} הוא הסימון הנפוץ ביותר בשלבים שתועדו.`
                   : `${analytics.stageSignals.find((item) => item.value === Math.max(...analytics.stageSignals.map((signal) => signal.value)))?.label} is the most common signal across recorded stages.`)
                 : (language === "he" ? "עדיין לא תועדו שלבי תהליך. הם יופיעו כאן מיד לאחר ההוספה." : "No process stages have been recorded yet. They will appear here as soon as you add them.")}
               recommendation={analytics.stageSignals.find((item) => item.label === "Waiting")?.value
                 ? (language === "he" ? "עברו על השלבים הצהובים והגדירו לכל אחד מועד ברור לבדיקת סטטוס." : "Review waiting stages and give each one a clear date for checking the status.")
                 : (language === "he" ? "סמנו כל שלב מיד לאחר שיחה כדי לקבל תמונה אמינה של התהליך." : "Mark every stage after each conversation to keep the journey accurate.")}
             >
-              <RadarChart data={analytics.stageSignals} />
+              <RadarChart data={hl(analytics.stageSignals)} />
             </AnalyticsCard>
             <AnalyticsCard
+              he={language === "he"}
               title={language === "he" ? "מטריצת איכות הזדמנויות" : "Opportunity quality matrix"}
               onAction={() => { const opportunity = analytics.highFitWaiting || analytics.highFitOpportunities[0]; if (opportunity) setWorkspaceApplicationId(opportunity.id); else switchView("applications"); }}
               actionLabel={language === "he" ? "בדיקת ההזדמנות" : "Review opportunity"}
@@ -5097,25 +5110,6 @@ function WorkspaceHome() {
                   : (language === "he" ? "סמנו רמת התאמה בכל משרה כדי שהמערכת תוכל לתעדף עבורכם." : "Set a fit level on each role so Carvio can prioritize your effort.")}
             >
               <OpportunityMatrix data={analytics.opportunityMatrix} language={language} />
-            </AnalyticsCard>
-            <AnalyticsCard
-              title={language === "he" ? "משפך ההתקדמות" : "Progression funnel"}
-              onAction={() => switchView("applications")}
-              actionLabel={language === "he" ? "פתיחת המועמדויות" : "Review applications"}
-              subtitle={language === "he" ? "ממועמדות לראיון ולהצעת עבודה" : "From application to interview and offer"}
-              icon={<TrendingUp className="h-5 w-5" />}
-              insight={applications.length
-                ? (language === "he"
-                  ? `${analytics.conversionFunnel[1].value} מתוך ${analytics.conversionFunnel[0].value} מועמדויות הגיעו לראיון, ו־${analytics.conversionFunnel[2].value} להצעה.`
-                  : `${analytics.conversionFunnel[1].value} of ${analytics.conversionFunnel[0].value} applications reached interview, and ${analytics.conversionFunnel[2].value} reached offer.`)
-                : (language === "he" ? "המשפך ייבנה אוטומטית כאשר תוסיפו מועמדויות." : "Your funnel will form automatically as you add applications.")}
-              recommendation={analytics.conversionFunnel[0].value >= 5 && analytics.conversionFunnel[1].value === 0
-                ? (language === "he" ? "כדאי לעצור הגשות בכמות ולחדד התאמה, קורות חיים ופנייה ישירה לפני הסבב הבא." : "Pause volume applications and sharpen fit, résumé positioning, and direct outreach before the next batch.")
-                : analytics.conversionFunnel[1].value > 0 && analytics.conversionFunnel[2].value === 0
-                  ? (language === "he" ? "המשפך מגיע לראיונות. התמקדו בהכנת סיפורי STAR, מחקר חברה וסיכום למידה אחרי כל שיחה." : "Your funnel reaches interviews. Focus on STAR stories, company research, and a short learning review after each conversation.")
-                  : (language === "he" ? "בדקו את המשפך אחת לשבוע וחפשו את המעבר שבו נדרשת פעולה ממוקדת." : "Review the funnel weekly and focus on the transition that needs the most support.")}
-            >
-              <FunnelChart data={analytics.conversionFunnel} />
             </AnalyticsCard>
           </div>
           )}
@@ -5596,29 +5590,6 @@ function TrafficLightPicker({ label, value, language, onChange }: { label: strin
   );
 }
 
-function AnalyticsCard({ title, subtitle, icon, insight, recommendation, children, onAction, actionLabel }: { title: string; subtitle: string; icon: ReactNode; insight: string; recommendation: string; children: ReactNode; onAction?: () => void; actionLabel?: string }) {
-  return (
-    <article className="analytics-card">
-      <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-100">{title}</h3><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div><div className="rounded-xl bg-teal-700/10 p-2.5 text-teal-700">{icon}</div></div>
-      <div className="mt-5 min-h-48">{children}</div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="insight-box"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300"><Lightbulb className="h-4 w-4" /> Insight</p><p className="mt-2 text-sm leading-6 text-slate-300">{insight}</p></div><div className="recommendation-box"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300"><Target className="h-4 w-4" /> Recommendation</p><p className="mt-2 text-sm leading-6 text-slate-300">{recommendation}</p></div></div>
-      {onAction && <button className="secondary-button mt-4" onClick={onAction} type="button">{actionLabel}<ArrowUpRight className="h-4 w-4" /></button>}
-    </article>
-  );
-}
-
-function BarRows({ data, colors }: { data: { label: string; value: number }[]; colors: string[] }) {
-  const max = Math.max(1, ...data.map((item) => item.value));
-  if (!data.length) return <div className="flex h-44 items-center justify-center rounded-2xl border border-dashed border-white/10 text-sm text-slate-500">More data will appear here as you use Carvio.</div>;
-  return <div className="space-y-3">{data.map((item, index) => <div key={item.label}><div className="mb-1.5 flex items-center justify-between gap-3 text-sm"><span className="truncate text-slate-400">{item.label}</span><strong className="text-slate-200">{item.value}</strong></div><div className="h-2.5 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full transition-all duration-500" style={{ backgroundColor: colors[index % colors.length], width: `${item.value ? Math.max(8, item.value / max * 100) : 0}%` }} /></div></div>)}</div>;
-}
-
-function SalaryBars({ data }: { data: { label: string; value: number; count: number }[] }) {
-  const max = Math.max(1, ...data.map((item) => item.value));
-  if (!data.length) return <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 text-center"><span className="text-4xl">💸</span><p className="mt-3 text-sm text-slate-500">Salary insights will appear after expectations are added.</p></div>;
-  return <div className="space-y-4">{data.map((item, index) => <div key={item.label}><div className="mb-2 flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{item.label} · {item.count} {item.count === 1 ? "role" : "roles"}</span><strong className="text-sm text-emerald-300">{compactMoney(item.value, item.label)}</strong></div><div className="h-3 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-700" style={{ opacity: 1 - index * 0.12, width: `${Math.max(10, item.value / max * 100)}%` }} /></div></div>)}</div>;
-}
-
 function RadarChart({ data }: { data: { label: string; value: number }[] }) {
   const size = 240;
   const center = size / 2;
@@ -5728,9 +5699,3 @@ function FunnelChart({ data }: { data: { label: string; value: number }[] }) {
   </div>;
 }
 
-function DonutChart({ data }: { data: { label: string; value: number; color: string }[] }) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  let cursor = 0;
-  const gradient = total ? data.map((item) => { const start = cursor; cursor += item.value / total * 100; return `${item.color} ${start}% ${cursor}%`; }).join(", ") : "#1e293b 0 100%";
-  return <div className="flex min-h-48 flex-col items-center justify-center gap-5 sm:flex-row"><div className="relative h-36 w-36 shrink-0 rounded-full" style={{ background: `conic-gradient(${gradient})` }}><div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-slate-950"><strong className="text-3xl text-white">{total}</strong><span className="text-xs text-slate-500">colored signals</span></div></div><div className="w-full space-y-3">{data.map((item) => <div className="flex items-center justify-between gap-4" key={item.label}><span className="flex items-center gap-2 text-sm text-slate-400"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span><strong className="text-sm text-slate-200">{item.value}</strong></div>)}</div></div>;
-}

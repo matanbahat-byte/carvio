@@ -1,0 +1,41 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { Building2, MapPin, Bookmark, ExternalLink } from 'lucide-react';
+import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { SaveIndexedJob } from '@/components/save-indexed-job';
+import { MarkJobApplied } from '@/components/mark-job-applied';
+import { TailorCvForJob } from '@/components/tailor-cv-for-job';
+import { FollowCompany } from '@/components/follow-company';
+
+const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
+const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const job = findJob((await params).id);
+  return job ? { title: `${job.title} · ${job.company} | CARVIO`, robots: { index: false } } : {};
+}
+
+export default async function JobFlow({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const job = findJob((await params).id); if (!job) notFound();
+  const language = langOf((await searchParams).lang); const he = language === 'he';
+  const t = (a: string, b: string) => (he ? a : b);
+  const step = 'flex items-start gap-3 rounded-2xl border border-[#ccfbf1] bg-white p-4';
+  const num = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-sm font-black text-white';
+  return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8">
+    <div className="mx-auto max-w-2xl space-y-4">
+      <nav className="text-sm font-bold text-[#0f766e]"><Link href={`/israel-jobs?lang=${language}`}>CARVIO · {t('כל המשרות', 'All jobs')}</Link></nav>
+      <header className="rounded-2xl bg-white p-5 shadow-sm">
+        <h1 className="text-2xl font-black"><bdi>{job.title}</bdi></h1>
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span>{job.location && <span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span>}</p>
+        <div className="mt-3"><FollowCompany company={job.company} language={language} /></div>
+      </header>
+      <ol className="grid gap-3">
+        <li className={step}><span className={num}>1</span><div className="grid gap-2"><h2 className="font-black">{t('שמירה למעקב', 'Save to tracking')}</h2><p className="text-sm text-[#526b63]">{t('המשרה נקראת מאתר החברה ונשמרת ברשימת המעקב שלכם.', 'The job is read from the employer page and saved to your tracker.')}</p><div><Bookmark className="hidden" /><SaveIndexedJob url={job.url} language={language} /></div></div></li>
+        <li className={step}><span className={num}>2</span><div className="grid gap-2"><h2 className="font-black">{t('התאמת קורות חיים', 'Tailor your CV')}</h2><p className="text-sm text-[#526b63]">{t('המשרה נשמרת ומעבדת קורות החיים נפתחת עם המשרה הזו כבר נבחרת.', 'The job is saved and the CV lab opens with this job already selected.')}</p><div><TailorCvForJob role={job.title} company={job.company} language={language} /></div></div></li>
+        <li className={step}><span className={num}>3</span><div className="grid gap-2"><h2 className="font-black">{t('הגשה באתר החברה', 'Apply at the employer')}</h2><p className="text-sm text-[#526b63]">{t('ההגשה נעשית ישירות באתר הקריירה של החברה. לפני הפתיחה אנחנו בודקים שהמשרה עדיין פתוחה.', 'You apply on the employer career page. We check the job is still open before opening it.')}</p><form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={job.title} /><input type="hidden" name="city" value="" /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white"><ExternalLink size={16} />{t('פתיחה באתר החברה', 'Open at the employer')}</button></form></div></li>
+        <li className={step}><span className={num}>4</span><div className="grid gap-2"><h2 className="font-black">{t('מעקב אחרי ההגשה', 'Track the application')}</h2><p className="text-sm text-[#526b63]">{t('אחרי ההגשה, המשרה נכנסת למעקב כ"הוגשה" עם תזכורת למעקב ותובנות על המשפך.', 'After you apply, the job is added to your tracker as Applied, with a follow-up reminder and funnel insights.')}</p><div><MarkJobApplied role={job.title} company={job.company} language={language} /></div></div></li>
+      </ol>
+    </div>
+  </main>;
+}

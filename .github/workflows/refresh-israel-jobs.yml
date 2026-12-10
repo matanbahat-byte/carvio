@@ -1,0 +1,47 @@
+name: Refresh Israel jobs index
+
+# Rebuilds data/israel-jobs-index.json from employer-published public job feeds (no logins, no paid services, no secrets).
+# OFF BY DEFAULT: the scheduled run does nothing until the repository variable ISRAEL_JOBS_REFRESH_ENABLED is set to "true"
+# (Settings > Secrets and variables > Actions > Variables). GitHub runs scheduled workflows only from the default branch,
+# so on a preview branch use "Run workflow" (workflow_dispatch) until this file is merged. It only changes the index data file.
+on:
+  schedule:
+    - cron: '17 2 * * *'   # daily, 02:17 UTC (04:17 Israel winter time), before the 09:00 Israel send
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-israel-jobs
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.ISRAEL_JOBS_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Remember previous job count
+        run: node -e "const j=require('./data/israel-jobs-index.json');require('fs').writeFileSync('/tmp/prev-count',String(j.jobs.length))"
+      - name: Rebuild index
+        run: node scripts/build-israel-jobs-index.mjs
+      - name: Refuse a broken refresh (more than 30% fewer jobs than before)
+        run: |
+          node -e "
+          const prev=+require('fs').readFileSync('/tmp/prev-count','utf8');
+          const now=require('./data/israel-jobs-index.json').jobs.length;
+          console.log('previous',prev,'now',now);
+          if(now<prev*0.7){console.error('Job count dropped too much, not committing.');process.exit(1)}"
+      - name: Commit the refreshed data file
+        run: |
+          if git diff --quiet -- data/israel-jobs-index.json; then echo 'No changes'; exit 0; fi
+          git config user.name 'carvio-index-bot'
+          git config user.email 'carvio-index-bot@users.noreply.github.com'
+          git add data/israel-jobs-index.json
+          git commit -m 'Refresh Israel jobs index (automatic)'
+          git push
