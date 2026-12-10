@@ -96,3 +96,10 @@ test('metro areas: a Tel Aviv subscriber also sees nearby Gush Dan towns, distan
  const hg=run([job(14,{location:{name:'Tel Aviv'}})],{subscription:{...base.subscription,preferences:{...base.subscription.preferences,city:'חיפה'}}}).jobs.length;
  assert.equal(hg,0);
 });
+
+
+test('project manager seekers match project and program titles across languages, never product manager',()=>{
+  const pm={subscription:{...base.subscription,preferences:{role:'מנהל פרויקט',country:'ישראל',city:'',seniority:''}}};
+  const result=run([job(1,{title:'Technical Project Manager'}),job(2,{title:'Program Manager, Engineering Operations'}),job(3,{title:'Product Manager'}),job(4,{title:'מנהל פרויקטים'})],pm);
+  assert.deepEqual(result.jobs.map(j=>j.id).sort(),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:4']);
+});
