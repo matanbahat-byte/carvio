@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit } from '../lib/career-today-view.ts';
+import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit, openTotalFromApi, cappedNote } from '../lib/career-today-view.ts';
 
 const jobs = (n, open) => [...Array(n).fill({ isNew: true }), ...Array(open).fill({ isNew: false })];
 
@@ -45,4 +45,24 @@ test('a visit counts only when every new job was listed', () => {
   assert.equal(shouldMarkVisit(summarizeFresh(jobs(5, 30))), true);
   assert.equal(shouldMarkVisit(summarizeFresh(jobs(0, 30))), true);
   assert.equal(shouldMarkVisit(summarizeFresh([])), true);
+});
+
+test('openTotalFromApi sums exact per-company totals, falls back to the list length', () => {
+  assert.equal(openTotalFromApi({ 'a.com': 41, 'b.co': 19 }, 60), 60);
+  assert.equal(openTotalFromApi({ 'a.com': 41, 'b.co': 46 }, 60), 87);
+  assert.equal(openTotalFromApi(null, 12), 12);
+  assert.equal(openTotalFromApi({}, 12), 12);
+  assert.equal(openTotalFromApi({ 'a.com': 'x' }, 7), 7);
+});
+
+test('summarizeFresh uses the exact total override when given', () => {
+  assert.equal(summarizeFresh(jobs(8, 52), 5, 87).openTotal, 87);
+  assert.equal(summarizeFresh(jobs(8, 52), 5).openTotal, 60);
+});
+
+test('cappedNote only appears when the list is shorter than the total', () => {
+  assert.equal(cappedNote(60, 87, false), 'newest 60 shown');
+  assert.equal(cappedNote(60, 87, true), 'מוצגות 60 החדשות');
+  assert.equal(cappedNote(41, 41, false), null);
+  assert.equal(cappedNote(5, 3, true), null);
 });
