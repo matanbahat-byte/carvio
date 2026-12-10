@@ -1,17 +1,25 @@
 name: CARVIO Job Radar daily report
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'dev needs CARVIO_RADAR_REPORTS_ENABLED=true; prod needs CARVIO_RADAR_PROD_REPORTS_ENABLED=true'
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
   schedule:
-    - cron: '0 10 * * *'
-      timezone: Asia/Jerusalem
+    # GitHub cron is UTC only: 20:xx UTC covers the morning after both summer and winter send windows.
+    - cron: '20 7,8 * * *'
 permissions:
   contents: read
 concurrency:
   group: carvio-job-radar-report
   cancel-in-progress: false
 jobs:
-  report:
-    if: vars.CARVIO_RADAR_REPORTS_ENABLED == 'true'
+  report-dev:
+    if: vars.CARVIO_RADAR_REPORTS_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.target == 'dev')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -21,8 +29,25 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Persist anonymous aggregate reports only
+      - name: Persist anonymous aggregate reports only (isolated dev)
         run: node scripts/job-radar-report.mjs --persist
         env:
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_DEV_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_DEV_SUPABASE_SERVICE_ROLE_KEY }}
+  report-prod:
+    # Off until the repo owner sets CARVIO_RADAR_PROD_REPORTS_ENABLED='true' (separate release approval).
+    if: vars.CARVIO_RADAR_PROD_REPORTS_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.target == 'prod')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Persist anonymous aggregate reports only (production)
+        run: node scripts/job-radar-report.mjs --persist --target prod
+        env:
+          RADAR_PROD_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+          RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
