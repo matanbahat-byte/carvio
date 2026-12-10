@@ -15,9 +15,8 @@ const pct = (n: number, d: number, he: boolean) => (d ? (n / d) * 100 : 0).toLoc
 
 function Shares({ rows, total, he }: { rows: { label: string; value: number; href?: string }[]; total: number; he: boolean }) {
   const max = Math.max(1, ...rows.map(r => r.value));
-  const jobsWord = he ? 'משרות' : 'jobs';
   return <ul className="grid gap-2.5">{rows.map(r => <li key={r.label} className="grid gap-1">
-    <div className="flex items-baseline justify-between gap-3 text-sm"><span className="font-bold">{r.href ? <Link href={r.href} className="text-[#0f766e] underline-offset-2 hover:underline"><bdi>{r.label}</bdi></Link> : <bdi>{r.label}</bdi>}</span><span><strong className="text-base">{pct(r.value, total, he)}</strong> <span className="text-xs text-[#526b63]">· {r.value.toLocaleString(he ? 'he-IL' : 'en-US')} {jobsWord}</span></span></div>
+    <div className="flex items-baseline justify-between gap-3 text-sm"><span className="font-bold">{r.href ? <Link href={r.href} className="text-[#0f766e] underline-offset-2 hover:underline"><bdi>{r.label}</bdi></Link> : <bdi>{r.label}</bdi>}</span><span><strong className="text-base">{pct(r.value, total, he)}</strong></span></div>
     <div className="h-2 rounded-full bg-[#e6f7f3]"><div className="h-2 rounded-full bg-[#14b8a6]" style={{ width: `${Math.max(3, Math.round((r.value / max) * 100))}%` }} /></div>
   </li>)}</ul>;
 }
@@ -39,7 +38,6 @@ export default async function IsraelJobsInsights({ searchParams }: { searchParam
   const cityRows = CITIES.map(c => ({ label: he ? c.he : c.en, value: jobs.filter(j => j.location.toLowerCase().includes(c.match)).length })).filter(r => r.value > 0).sort((a, b) => b.value - a.value);
   const cityJobs = jobs.filter(j => CITIES.some(c => j.location.toLowerCase().includes(c.match))).length;
   const cities = [...cityRows, { label: t('ערים אחרות או לא מצוין', 'Other or unspecified'), value: jobs.length - cityJobs }];
-  const declaredModel = jobs.filter(j => /remote|hybrid|היברידי|מהבית/i.test(j.location)).length;
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
   const card = 'rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5';
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8">
@@ -52,7 +50,6 @@ export default async function IsraelJobsInsights({ searchParams }: { searchParam
       <section className={card}><h2 className="font-black">{t('חלק כל תחום מכלל המשרות', 'Share of all jobs by field')}</h2><p className="mb-3 mt-1 text-xs text-[#526b63]">{t(`${pct(matchedIds.size, jobs.length, he)} מהמשרות משויכות לאחד התחומים האלה. השאר הן תפקידים אחרים.`, `${pct(matchedIds.size, jobs.length, he)} of jobs match one of these fields. The rest are other roles.`)}</p><Shares rows={fields} total={jobs.length} he={he} /></section>
       <section className={card}><h2 className="font-black">{t('חלק כל עיר מכלל המשרות', 'Share of all jobs by city')}</h2><div className="mt-3"><Shares rows={cities} total={jobs.length} he={he} /></div></section>
       <section className={card}><h2 className="font-black">{t('ריכוז אצל חברות גדולות', 'Concentration at larger companies')}</h2><p className="mb-3 mt-1 text-xs text-[#526b63]">{t('חלק כל חברה מכלל המשרות הפתוחות', 'Each company as a share of all open jobs')}</p><Shares rows={topCompanies} total={jobs.length} he={he} /></section>
-      <section className={card}><h2 className="font-black">{t('מודל עבודה', 'Work model')}</h2><p className="mt-1 text-sm text-[#526b63]">{t(`רק ${pct(declaredModel, jobs.length, he)} מהמשרות (${declaredModel}) מציינות מודל עבודה (היברידי או מהבית) בפרסום. זה מעט מדי כדי להציג התפלגות אמינה, ולכן לא מוצג גרף.`, `Only ${pct(declaredModel, jobs.length, he)} of jobs (${declaredModel}) state a work model (hybrid or remote) in the listing. That is too few for a reliable breakdown, so no chart is shown.`)}</p></section>
       <p className="text-xs text-[#526b63]">{t('הנתונים נאספים מדפי הקריירה הציבוריים של החברות בלבד. תחומים נספרים לפי התאמת כותרת המשרה, ולכן משרה יכולה להופיע ביותר מתחום אחד.', 'Data comes only from public company career pages. Fields are counted by job-title match, so one job can count in more than one field.')}</p>
     </div>
   </main>;
