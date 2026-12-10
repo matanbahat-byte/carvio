@@ -18,3 +18,7 @@ test('as-of cutoff prevents future attribution; seven-day window is explicit',()
  assert.equal(radarDailyReport([event('a','sent'),event('a','applied','2026-12-04T10:00:00Z')],'2026-11-27',{asOf}).applied,0);
 });
 test('empty cohort has null conversion rates and rejects impossible dates',()=>{assert.equal(radarDailyReport([],'2026-11-27',{asOf}).clickRate,null);assert.throws(()=>radarDailyReport([],'2026-02-30'));});
+test('raw link visits count separately from verified clicks and dedupe per digest',()=>{
+ const r=radarDailyReport([event('a','sent'),event('a','link_visit'),event('a','link_visit'),event('a','clicked'),event('b','sent'),event('b','link_visit')],'2026-11-27',{asOf});
+ assert.equal(r.sent,2);assert.equal(r.linkVisits,2);assert.equal(r.clicked,1);assert.equal(r.linkVisitRate,1);assert.equal(r.clickRate,0.5);
+});
