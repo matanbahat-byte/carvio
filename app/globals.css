@@ -11587,3 +11587,8 @@ html[data-carvio-theme="light"] .insight-donut-core,
   html[data-carvio-theme="light"] .mobile-insight-tabs button[aria-selected="true"],
   .carvio-light .mobile-insight-tabs button[aria-selected="true"] { color: #0f4c5c; background: rgba(34, 211, 238, 0.22); }
 }
+
+/* Six bottom-navigation tabs once the Insights tab exists. */
+.carvio-shell .calm-mobile-nav:has([data-insights-tab]),
+.calm-mobile-nav:has([data-insights-tab]) { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0.05rem !important; }
+.calm-mobile-nav:has([data-insights-tab]) > button:not(.calm-quick-add) { padding-inline: 0.1rem; font-size: 0.56rem; }
