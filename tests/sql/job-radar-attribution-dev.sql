@@ -59,17 +59,15 @@ begin
  execute 'reset role';
 
  -- Consent v2 (daily/weekly) owners record verified funnel events like v1 owners.
- execute 'set local role service_role';
+ -- Direct fixture rows keep this independent of the pilot-cohort gate; record_action's
+ -- consent coverage is what this migration changes.
  insert into auth.users(id,email,email_confirmed_at,is_anonymous) values(c,c::text||'@example.test',now(),false);
  insert into public.job_radar_preferences(user_id,enabled,preferences,frequency_per_week,language,consent_version,consented_at) values(c,true,'{"role":"HR","country":"Israel"}',7,'he','job-radar-v2',now()) returning updated_at into v;
- insert into public.job_radar_pilot_members(user_id) values(c);
- d:=public.claim_radar_dispatch(c,current_date,'live',v);
- if not public.reserve_radar_jobs(d,'[{"id":"greenhouse:attribution-fixture:1","url":"https://boards.greenhouse.io/attribution-fixture/jobs/1","canonical":"https://boards.greenhouse.io/attribution-fixture/jobs/1"}]') then raise exception 'v2 reserve failed';end if;
- select token into t from public.create_radar_attribution_links(d);
- if not public.gate_radar_dispatch(d,v) then raise exception 'v2 gate failed';end if;
- perform public.finish_radar_dispatch(d,'sent','gmail_accepted','simulated-only-no-network');
+ insert into public.job_radar_dispatches(user_id,slot_date,mode,state,preference_version,sent_at) values(c,current_date,'live','sent',v,clock_timestamp()) returning id into d;
+ insert into public.job_radar_attribution_links(dispatch_id,listing_id,user_id,expires_at) values(d,lid,c,now()+interval '7 days') returning token into t;
  perform set_config('request.jwt.claim.sub',c::text,true);execute 'set local role authenticated';
  if not public.record_radar_action(t,'clicked') then raise exception 'v2 owner click rejected';end if;
+ if not public.record_radar_action(t,'returned') then raise exception 'v2 owner return rejected';end if;
 
  -- Raw link visits: a signed-out holder of an unexpired link records one visit; replays dedupe.
  execute 'reset role';execute 'set local role anon';
@@ -83,15 +81,13 @@ begin
  if n<>1 then raise exception 'raw visit dedupe incorrect: %',n;end if;
 
  -- Raw visits are rejected for unsent dispatches and expired links.
- execute 'set local role service_role';
- d:=public.claim_radar_dispatch(c,current_date+1,'live',v);
- if not public.reserve_radar_jobs(d,'[{"id":"greenhouse:attribution-fixture:1","url":"https://boards.greenhouse.io/attribution-fixture/jobs/1","canonical":"https://boards.greenhouse.io/attribution-fixture/jobs/1"}]') then raise exception 'unsent reserve failed';end if;
- select token into t2 from public.create_radar_attribution_links(d);
- execute 'reset role';execute 'set local role anon';
+ insert into public.job_radar_dispatches(user_id,slot_date,mode,state,preference_version) values(c,current_date+1,'live','prepared',v) returning id into d;
+ insert into public.job_radar_attribution_links(dispatch_id,listing_id,user_id,expires_at) values(d,lid,c,now()+interval '7 days') returning token into t2;
+ execute 'set local role anon';
  if public.record_radar_link_visit(t2) then raise exception 'unsent dispatch visit recorded';end if;
- execute 'reset role';execute 'set local role service_role';
+ execute 'reset role';
  update public.job_radar_attribution_links set expires_at=clock_timestamp()-interval '1 hour' where token=t2;
- execute 'reset role';execute 'set local role anon';
+ execute 'set local role anon';
  if public.record_radar_link_visit(t2) then raise exception 'expired link visit recorded';end if;
  execute 'reset role';
 end $$;
