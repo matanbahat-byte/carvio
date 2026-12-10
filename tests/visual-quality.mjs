@@ -49,24 +49,24 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  const navigate=async index=>{
   if(viewport.width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(index).click();
   else if(index<4){const positions=[0,2,1,3];await page.locator('.calm-mobile-nav button').nth(positions[index]).click();}
-  else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').nth(index===4?2:3).click();}
+  else{await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').nth(index===4?2:3).click();}
  };
  const closeDialog=async()=>{await page.keyboard.press('Escape');const dialog=page.getByRole('dialog').filter({visible:true}).last();if(await dialog.isVisible().catch(()=>false)){const close=dialog.getByRole('button',{name:/close|סגיר/i}).first();if(await close.isVisible().catch(()=>false))await close.click();}};
  await page.goto(`${base}/`);await page.locator('.carvio-welcome').waitFor();await capture('landing');
  if(viewport.width<768){
    const mobileNav=page.locator('.carvio-welcome .calm-mobile-nav');
    await mobileNav.waitFor({state:'visible'});
-   assert.equal(await mobileNav.locator('button').count(),5,name+': welcome screen must have five bottom tabs');
+   assert.equal(await mobileNav.locator('button').count(),6,name+': welcome screen must have six bottom tabs');
    const position=await mobileNav.boundingBox();
    assert.ok(position&&position.y>=viewport.height-140&&position.y+position.height<=viewport.height+2,name+': welcome navigation must sit at viewport bottom');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': welcome nav overflow');
-   await mobileNav.locator('button').nth(4).click();
+   await mobileNav.locator('button').nth(5).click();
    const moreMenu=page.locator('.carvio-welcome .mobile-more-menu');
    await moreMenu.waitFor({state:'visible'});
    await capture('landing-more');
    await moreMenu.locator('button').nth(2).click();
    await page.locator('.tools-picker').waitFor({state:'visible'});
-   assert.equal(await page.locator('.calm-mobile-nav button').count(),5,name+': tabs must remain after entering Tools');
+   assert.equal(await page.locator('.calm-mobile-nav button').count(),6,name+': tabs must remain after entering Tools');
    for(const [tab,target] of [[2,'#applications'],[1,'#job-search'],[3,'#networking'],[0,'#dashboard']]){
      await page.goto(`${base}/?welcome=1`);
      await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
@@ -87,11 +87,11 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  }
  // Settings, privacy and feedback dialogs use existing navigation only.
  if(viewport.width>=768)await page.getByRole('button',{name:/^Settings and backup$|^הגדרות וגיבוי$/}).first().click();
- else{await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').last().click();}
+ else{await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').last().click();}
  await capture('settings');
  for(const [index,label] of [[1,'privacy'],[2,'feedback']]){await page.locator('.calm-setting-button').nth(index).click();await capture(label);await closeDialog();}
  await navigate(0);await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();await capture('appearance');await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();
- if(viewport.width<768){await page.locator('.calm-mobile-nav button').nth(4).click();await page.locator('.mobile-more-menu button').first().click();await page.getByRole('dialog').waitFor();await capture('quick-add');await page.keyboard.press('Escape');}
+ if(viewport.width<768){await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').first().click();await page.getByRole('dialog').waitFor();await capture('quick-add');await page.keyboard.press('Escape');}
  await page.reload();await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(['carvio.applications.v1','carvio.contacts.v1','carvio.resumes.v1'].map(key=>[key,sessionStorage.getItem(key)]))),storedData,name+': visual navigation changed saved data');
  await page.goto(`${base}/find?q=Software+Engineer&country=Israel&city=Tel+Aviv&lang=${language}`);await capture('public-search');assert.equal(await page.locator('main').getAttribute('dir'),language==='he'?'rtl':'ltr');
