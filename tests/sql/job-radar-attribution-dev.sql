@@ -1,7 +1,7 @@
 -- Actual isolated development database. All identities, fake acknowledgments and events roll back.
 begin;
 do $$
-declare a uuid:=gen_random_uuid();b uuid:=gen_random_uuid();d uuid;t uuid;v timestamptz;n integer;denied boolean; lid text:=repeat('e',64); now_at timestamptz;
+declare a uuid:=gen_random_uuid();b uuid:=gen_random_uuid();c uuid:=gen_random_uuid();d uuid;t uuid;t2 uuid;v timestamptz;n integer;denied boolean; lid text:=repeat('e',64); now_at timestamptz;
 begin
  insert into auth.users(id,email,email_confirmed_at,is_anonymous) values(a,a::text||'@example.test',now(),false),(b,b::text||'@example.test',now(),false);
  insert into public.job_radar_preferences(user_id,enabled,preferences,frequency_per_week,language,consent_version,consented_at) values(a,true,'{"role":"Recruitment Manager","country":"Israel","city":"Tel Aviv","seniority":"","workModel":"","employmentType":""}',3,'he','job-radar-v1',now()) returning updated_at into v;
@@ -57,6 +57,43 @@ begin
  denied:=false;begin perform public.record_radar_action(t,'clicked');exception when insufficient_privilege then denied:=true;end;
  if not denied then raise exception 'anonymous/scanner could attribute';end if;
  execute 'reset role';
+
+ -- Consent v2 (daily/weekly) owners record verified funnel events like v1 owners.
+ execute 'set local role service_role';
+ insert into auth.users(id,email,email_confirmed_at,is_anonymous) values(c,c::text||'@example.test',now(),false);
+ insert into public.job_radar_preferences(user_id,enabled,preferences,frequency_per_week,language,consent_version,consented_at) values(c,true,'{"role":"HR","country":"Israel"}',7,'he','job-radar-v2',now()) returning updated_at into v;
+ insert into public.job_radar_pilot_members(user_id) values(c);
+ d:=public.claim_radar_dispatch(c,current_date,'live',v);
+ if not public.reserve_radar_jobs(d,'[{"id":"greenhouse:attribution-fixture:1","url":"https://boards.greenhouse.io/attribution-fixture/jobs/1","canonical":"https://boards.greenhouse.io/attribution-fixture/jobs/1"}]') then raise exception 'v2 reserve failed';end if;
+ select token into t from public.create_radar_attribution_links(d);
+ if not public.gate_radar_dispatch(d,v) then raise exception 'v2 gate failed';end if;
+ perform public.finish_radar_dispatch(d,'sent','gmail_accepted','simulated-only-no-network');
+ perform set_config('request.jwt.claim.sub',c::text,true);execute 'set local role authenticated';
+ if not public.record_radar_action(t,'clicked') then raise exception 'v2 owner click rejected';end if;
+
+ -- Raw link visits: a signed-out holder of an unexpired link records one visit; replays dedupe.
+ execute 'reset role';execute 'set local role anon';
+ if not public.record_radar_link_visit(t) then raise exception 'signed-out raw visit rejected';end if;
+ if not public.record_radar_link_visit(t) then raise exception 'raw visit replay rejected';end if;
+ if public.record_radar_link_visit(gen_random_uuid()) then raise exception 'unknown token recorded';end if;
+ denied:=false;begin perform count(*) from public.job_radar_attribution_links;exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'raw path exposed token mapping';end if;
+ execute 'reset role';
+ select count(*) into n from public.job_radar_action_events where dispatch_id=d and event='link_visit';
+ if n<>1 then raise exception 'raw visit dedupe incorrect: %',n;end if;
+
+ -- Raw visits are rejected for unsent dispatches and expired links.
+ execute 'set local role service_role';
+ d:=public.claim_radar_dispatch(c,current_date+1,'live',v);
+ if not public.reserve_radar_jobs(d,'[{"id":"greenhouse:attribution-fixture:1","url":"https://boards.greenhouse.io/attribution-fixture/jobs/1","canonical":"https://boards.greenhouse.io/attribution-fixture/jobs/1"}]') then raise exception 'unsent reserve failed';end if;
+ select token into t2 from public.create_radar_attribution_links(d);
+ execute 'reset role';execute 'set local role anon';
+ if public.record_radar_link_visit(t2) then raise exception 'unsent dispatch visit recorded';end if;
+ execute 'reset role';execute 'set local role service_role';
+ update public.job_radar_attribution_links set expires_at=clock_timestamp()-interval '1 hour' where token=t2;
+ execute 'reset role';execute 'set local role anon';
+ if public.record_radar_link_visit(t2) then raise exception 'expired link visit recorded';end if;
+ execute 'reset role';
 end $$;
-select 'PASS: opaque dispatch links, accepted-only analytics, owner isolation, forwarded/scanner denial, real workspace evidence, dedup and revocation; no emails' as result;
+select 'PASS: opaque dispatch links, accepted-only analytics, owner isolation, forwarded/scanner denial, real workspace evidence, dedup and revocation, v2 consent attribution, raw link visits with dedupe/expiry/unsent denial; no emails' as result;
 rollback;
