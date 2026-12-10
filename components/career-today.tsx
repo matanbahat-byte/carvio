@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { readFollowed } from "@/components/follow-company";
-import { summarizeFresh, freshContextLine, moreLinkText } from "@/lib/career-today-view";
+import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit } from "@/lib/career-today-view";
 
 type Job = { id: string; title: string; company: string; location: string; isNew: boolean };
 type App = { id: string; company: string; role: string; status: string; nextStep: string; nextStepDue: string };
@@ -20,9 +20,11 @@ export function CareerToday({ language, today }: { language: "he" | "en"; today:
     const q = new URLSearchParams(); companies.forEach((c) => q.append("c", c));
     const since = localStorage.getItem(VISIT_KEY); if (since) q.set("since", since);
     fetch("/api/israel-jobs/following?" + q, { cache: "no-store" }).then((r) => r.json()).then((d) => {
-      setS({ ready: true, apps, companies, jobs: d.jobs || [], visited: since });
-      // The visit counts only after the fresh list loaded, so "new since your last visit" stays accurate.
-      try { localStorage.setItem(VISIT_KEY, new Date().toISOString()); } catch {}
+      const jobs: Job[] = d.jobs || [];
+      setS({ ready: true, apps, companies, jobs, visited: since });
+      // Count the visit only after the fresh list loaded and only when every new job
+      // was listed, so a refresh never hides a listing the visitor did not see.
+      if (shouldMarkVisit(summarizeFresh(jobs))) { try { localStorage.setItem(VISIT_KEY, new Date().toISOString()); } catch {} }
     }).catch(() => setS({ ready: true, apps, companies, jobs: [], visited: since }));
   }, []);
   if (!s.ready) return <p role="status" className="text-sm text-[#526b63]">{he ? "טוען…" : "Loading…"}</p>;
