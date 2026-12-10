@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { readFollowed } from "@/components/follow-company";
-import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit } from "@/lib/career-today-view";
+import { summarizeFresh, freshContextLine, moreLinkText, shouldMarkVisit, openTotalFromApi } from "@/lib/career-today-view";
 
 type Job = { id: string; title: string; company: string; location: string; isNew: boolean };
 type App = { id: string; company: string; role: string; status: string; nextStep: string; nextStepDue: string };
@@ -13,24 +13,25 @@ function readApps(): App[] {
 }
 export function CareerToday({ language, today }: { language: "he" | "en"; today: string }) {
   const he = language === "he";
-  const [s, setS] = useState<{ ready: boolean; apps: App[]; companies: string[]; jobs: Job[]; visited: string | null }>({ ready: false, apps: [], companies: [], jobs: [], visited: null });
+  const [s, setS] = useState<{ ready: boolean; apps: App[]; companies: string[]; jobs: Job[]; visited: string | null; openTotal: number }>({ ready: false, apps: [], companies: [], jobs: [], visited: null, openTotal: 0 });
   useEffect(() => {
     const apps = readApps(); const companies = readFollowed();
-    if (!companies.length) { Promise.resolve().then(() => setS({ ready: true, apps, companies, jobs: [], visited: null })); return; }
+    if (!companies.length) { Promise.resolve().then(() => setS({ ready: true, apps, companies, jobs: [], visited: null, openTotal: 0 })); return; }
     const q = new URLSearchParams(); companies.forEach((c) => q.append("c", c));
     const since = localStorage.getItem(VISIT_KEY); if (since) q.set("since", since);
     fetch("/api/israel-jobs/following?" + q, { cache: "no-store" }).then((r) => r.json()).then((d) => {
       const jobs: Job[] = d.jobs || [];
-      setS({ ready: true, apps, companies, jobs, visited: since });
+      const openTotal = openTotalFromApi(d.byCompany, jobs.length);
+      setS({ ready: true, apps, companies, jobs, visited: since, openTotal });
       // Count the visit only after the fresh list loaded and only when every new job
       // was listed, so a refresh never hides a listing the visitor did not see.
       if (shouldMarkVisit(summarizeFresh(jobs))) { try { localStorage.setItem(VISIT_KEY, new Date().toISOString()); } catch {} }
-    }).catch(() => setS({ ready: true, apps, companies, jobs: [], visited: since }));
+    }).catch(() => setS({ ready: true, apps, companies, jobs: [], visited: since, openTotal: 0 }));
   }, []);
   if (!s.ready) return <p role="status" className="text-sm text-[#526b63]">{he ? "טוען…" : "Loading…"}</p>;
   const due = s.apps.filter((a) => a.nextStep && a.nextStepDue && a.nextStepDue <= today).sort((a, b) => a.nextStepDue.localeCompare(b.nextStepDue));
   const later = s.apps.filter((a) => a.nextStep && a.nextStepDue && a.nextStepDue > today).sort((a, b) => a.nextStepDue.localeCompare(b.nextStepDue)).slice(0, 3);
-  const summary = summarizeFresh(s.jobs);
+  const summary = summarizeFresh(s.jobs, 5, s.openTotal);
   const fresh = s.jobs.filter((j) => j.isNew).slice(0, summary.shown);
   const card = "rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm";
   const btn = "inline-flex min-h-11 items-center rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white";
