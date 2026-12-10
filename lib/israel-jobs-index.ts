@@ -72,7 +72,7 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
     if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
   }
   found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
-  return { total: found.length, companies: new Set(found.map(j => j.company)).size, jobs: found.slice(0, Math.min(50, Math.max(1, criteria.limit ?? 12))) };
+  return { total: found.length, companies: new Set(found.map(j => j.company)).size, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
 }
 
 // Jobs at followed companies. `lastVisit` marks jobs that appeared after the user last looked (posting date, else first-seen).
