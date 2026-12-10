@@ -77,3 +77,16 @@ test('followed companies list their jobs and flag the ones newer than the last v
   assert.equal(jobsForCompanies(idx, ['wolt']).jobs.some(j => j.isNew), false);
   assert.equal(jobsForCompanies(idx, []).jobs.length, 0);
 });
+
+test('precompiled search keeps bilingual city aliases, token boundaries and exact mode', () => {
+  const fixture = { ...index, jobs: [
+    job('1', 'Senior Product Manager', 'Tel-Aviv, Israel'),
+    job('2', 'Manager, Product Marketing', 'תל אביב'),
+    job('3', 'Products Manager', 'Tel Aviv'),
+    job('4', 'Product Manager', 'Haifa'),
+  ] };
+  const criteria = { role: 'Product Manager', city: 'תל אביב' };
+  assert.deepEqual(searchIsraelJobs(fixture, criteria).jobs.map(({ id, tier }) => [id, tier]), [['1', 1], ['2', 2]]);
+  assert.deepEqual(searchIsraelJobs(fixture, { ...criteria, exact: true }).jobs.map(({ id }) => id), ['1']);
+  assert.equal(searchIsraelJobs(fixture, { ...criteria, city: '***' }).total, 0);
+});
