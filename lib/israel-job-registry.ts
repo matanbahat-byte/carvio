@@ -94,4 +94,13 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { provider: "greenhouse", token: "obligo", company: "Obligo" },
   { provider: "greenhouse", token: "speechify", company: "Speechify" },
   { provider: "greenhouse", token: "stripe", company: "Stripe" },
+  // Added 2026-12-10 from the Israeli Tech Map directory (ODbL, attribution in docs/israel-jobs-sources.md); boards verified live with open Israel positions.
+  { provider: "greenhouse", token: "TripActions", company: "Navan" },
+  { provider: "greenhouse", token: "Coinbase", company: "Coinbase Israel" },
+  { provider: "greenhouse", token: "verifone", company: "Verifone" },
+  { provider: "greenhouse", token: "quanthealth", company: "QuantHealth" },
+  { provider: "greenhouse", token: "duda", company: "Duda" },
+  { provider: "greenhouse", token: "tipaltisolutions", company: "Tipalti" },
+  { provider: "greenhouse", token: "mixtiles", company: "Mixtiles" },
+  { provider: "greenhouse", token: "placerlabs", company: "Placer.ai" },
 ];
