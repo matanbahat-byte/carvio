@@ -29,6 +29,12 @@ export function moreLinkText(moreCount: number, he: boolean): string {
   return he ? `ועוד ${moreCount} חדשות בחברות שבמעקב` : `${moreCount} more new at followed companies`;
 }
 
+// Only mark the visit when every new job was actually listed. Otherwise a refresh
+// (or the Following page) would treat never-shown listings as already seen.
+export function shouldMarkVisit(s: FreshSummary): boolean {
+  return s.moreCount === 0;
+}
+
 function formatVisitDate(iso: string | null, he: boolean): string | null {
   if (!iso) return null;
   const t = Date.parse(iso);
