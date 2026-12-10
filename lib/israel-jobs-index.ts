@@ -45,30 +45,41 @@ function familyTerms(role: string): string[] {
   for (const f of LEGAL_FAMILIES) if (f.match.some(m => has(role, m) || norm(role) === norm(m))) out.push(...f.terms);
   return out;
 }
-function roleTier(title: string, role: string): 1 | 2 | null {
-  const terms = [...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role];
-  const family = familyTerms(role);
-  if (family.some(t => has(title, t))) return 1;
-  if (terms.some(t => has(title, t))) return 1;
-  // Similar: every significant word of some term appears in the title, in any order.
-  const sets = terms.map(t => norm(t).split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
-  return sets.some(words => words.every(w => has(title, w))) ? 2 : null;
+// Compile role and city once per request, rather than expanding and normalizing
+// the same terms for each listing. Keep the space-padded token boundary rules.
+const padded = (value: string) => ` ${norm(value)} `;
+const uniqueNonEmpty = (terms: string[]) => [...new Set(terms.filter(Boolean))];
+function compileRole(role: string) {
+  const terms = uniqueNonEmpty([...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role].map(norm));
+  const direct = uniqueNonEmpty([...familyTerms(role).map(norm), ...terms]).map(term => ` ${term} `);
+  const similar = terms.map(term => term.split(' ').filter(word => word.length > 2 && !STOP.has(word)).map(word => ` ${word} `)).filter(words => words.length);
+  return (title: string): 1 | 2 | null => {
+    const text = padded(title);
+    if (direct.some(term => text.includes(term))) return 1;
+    return similar.some(words => words.every(word => text.includes(word))) ? 2 : null;
+  };
 }
-function cityOk(location: string, city: string) {
-  if (!city.trim()) return true;
-  const group = CITY_GROUPS.find(g => g.some(c => norm(c) === norm(city))) || [city];
-  return group.some(c => has(location, c));
+function compileCity(city: string) {
+  const normalized = norm(city);
+  const group = CITY_GROUPS.find(aliases => aliases.some(alias => norm(alias) === normalized)) || [city];
+  const terms = uniqueNonEmpty(group.map(norm)).map(term => ` ${term} `);
+  return (location: string) => {
+    const text = padded(location);
+    return terms.some(term => text.includes(term));
+  };
 }
 
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
   if (!role && !criteria.since) return { total: 0, companies: 0, jobs: [] };
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
+  const matchRole = role ? compileRole(role) : null;
+  const city = criteria.city?.trim() ? compileCity(criteria.city) : null;
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
-    if (!cityOk(job.location, criteria.city || '')) continue;
+    if (city && !city(job.location)) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    const tier = role ? roleTier(job.title, role) : 1;
+    const tier = matchRole ? matchRole(job.title) : 1;
     if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
   }
   found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
