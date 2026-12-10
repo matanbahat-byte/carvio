@@ -1,0 +1,32 @@
+.mkt { max-width: 44rem; margin: 2.5rem auto; padding: 0 1rem; display: grid; gap: 1rem; color: #134e4a; }
+.mkt-head { text-align: center; display: grid; gap: .35rem; }
+.mkt-eyebrow { margin: 0; font-size: .8rem; font-weight: 800; letter-spacing: .04em; color: #0f766e; }
+.mkt-head h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 900; color: #0b3b36; }
+.mkt-sub { margin: 0; font-size: .85rem; color: #526b63; }
+.mkt-card { background: linear-gradient(180deg, #f2fbf8 0%, #ffffff 70%); border: 1px solid #ccfbf1; border-radius: 1.25rem; padding: 1.1rem 1rem; box-shadow: 0 6px 22px rgba(15, 118, 110, .08); opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+.mkt-card[data-seen="true"] { opacity: 1; transform: none; }
+.mkt-card h3 { margin: 0 0 .2rem; font-size: 1.1rem; font-weight: 900; color: #0b3b36; }
+.mkt-note { margin: 0 0 .8rem; font-size: .82rem; color: #526b63; }
+.mkt-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.mkt-bars button { width: 100%; min-height: 44px; display: grid; grid-template-columns: 7.2rem 1fr 2.6rem; align-items: center; gap: .6rem; background: transparent; border: 0; border-radius: .75rem; padding: .15rem .35rem; cursor: pointer; text-align: start; color: inherit; font: inherit; }
+.mkt-bars button.is-on { background: #e6f7f3; }
+.mkt-bar-label { font-size: .85rem; font-weight: 700; line-height: 1.2; }
+.mkt-track { height: .8rem; border-radius: 999px; background: #e2f3ef; overflow: hidden; display: block; }
+.mkt-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #14b8a6, #0ea5e9); transition: width 1s cubic-bezier(.2, .8, .2, 1); }
+.mkt-track i.is-other { background: linear-gradient(90deg, #99d5cc, #b6dcec); }
+.mkt-bars b { font-size: .85rem; font-weight: 900; color: #0f766e; text-align: end; font-variant-numeric: tabular-nums; }
+.mkt-time button.is-me .mkt-track i { background: linear-gradient(90deg, #0f766e, #14b8a6); }
+.mkt-detail { margin: .7rem 0 0; min-height: 2.4em; font-size: .88rem; font-weight: 700; color: #0f766e; }
+.mkt-foot { margin: .5rem 0 0; font-size: .74rem; color: #526b63; line-height: 1.45; }
+.mkt-foot a { color: #0e7490; text-decoration: underline; }
+.mkt-heat { display: grid; gap: .3rem; }
+.mkt-heat-row { display: grid; grid-template-columns: 5.6rem repeat(5, minmax(0, 1fr)); gap: .3rem; align-items: center; }
+.mkt-heat-cols span { font-size: .6rem; overflow-wrap: anywhere; font-weight: 800; text-align: center; color: #3f625a; line-height: 1.15; }
+.mkt-heat-name { font-size: .74rem; font-weight: 700; line-height: 1.15; }
+.mkt-heat button { min-height: 44px; border: 2px solid transparent; border-radius: .6rem; cursor: pointer; font: inherit; padding: 0; background: color-mix(in srgb, #0f766e calc(var(--lvl, 0) * 100%), #eaf8f5); transition: background .9s ease, border-color .2s ease; display: grid; place-items: center; }
+.mkt-heat button em { font-style: normal; font-size: .72rem; font-weight: 800; color: #0b3b36; }
+.mkt-heat button[data-hi="true"] em { color: #ffffff; }
+.mkt-heat button.is-on { border-color: #0e7490; }
+.mkt-legend { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .7rem; color: #526b63; }
+.mkt-legend i { flex: 1; height: .5rem; border-radius: 999px; background: linear-gradient(90deg, #eaf8f5, #0f766e); }
+@media (prefers-reduced-motion: reduce) { .mkt-card, .mkt-track i, .mkt-heat button { transition: none; } .mkt-card { opacity: 1; transform: none; } }

@@ -1,6 +1,7 @@
 "use client";
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
+import {MarketCharts} from "@/components/market-charts";
 import { JobRadar } from "@/components/job-radar";
 import { InsightsTeaser } from "@/components/insights-teaser";
 import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
@@ -4225,7 +4226,7 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-        <JobAlertsLanding language={language} />
+        <JobAlertsLanding language={language} /><MarketCharts language={language} />
         <section className="welcome-benefits">
           {[
             { Icon: BriefcaseBusiness, title: language === "he" ? "לארגן את החיפוש במקום אחד" : "Organize the search in one place", text: language === "he" ? "מועמדויות, קשרים, פגישות וצעדים הבאים נשארים בתמונה אחת ברורה." : "Keep applications, contacts, meetings, and next steps in one clear view." },
