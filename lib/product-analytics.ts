@@ -75,3 +75,31 @@ export function emitProductEvent(eventName: string, properties: Record<string, u
     detail: { eventName, properties: sanitizeAnalyticsProperties(properties) },
   }));
 }
+
+const growthChannels = new Set(["direct", "linkedin", "meta", "whatsapp", "community", "search", "referral", "email", "telegram"]);
+export function guestChannel(value: unknown): string | null {
+  return typeof value === "string" && growthChannels.has(value) ? value : null;
+}
+
+/** Map only known categories; never return a URL, arbitrary UTM value, or campaign name. */
+export function guestAttribution(search = "", referrer = "") {
+  const params = new URLSearchParams(search);
+  const normalize = (v: string | null) => (v || "").trim().toLowerCase();
+  const source = normalize(params.get("utm_source"));
+  const medium = normalize(params.get("utm_medium"));
+  if (["linkedin", "meta", "whatsapp", "community", "telegram"].includes(source)) return source;
+  if (["facebook", "instagram", "fb", "ig"].includes(source)) return "meta";
+  if (["google", "bing", "duckduckgo"].includes(source)) return "search";
+  if (medium === "email") return "email";
+  if (medium === "community") return "community";
+  if (source || medium) return "referral";
+  let host = "";
+  try { host = new URL(referrer).hostname.toLowerCase(); } catch { return referrer ? "referral" : "direct"; }
+  const from = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+  if (from("linkedin.com")) return "linkedin";
+  if (["facebook.com", "instagram.com"].some(from)) return "meta";
+  if (["wa.me", "whatsapp.com"].some(from)) return "whatsapp";
+  if (from("t.me") || from("telegram.org")) return "telegram";
+  if (["google.com", "google.co.il", "bing.com", "duckduckgo.com"].some(from)) return "search";
+  return "referral";
+}
