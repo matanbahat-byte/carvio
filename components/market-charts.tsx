@@ -39,17 +39,17 @@ export function MarketCharts({ language }: { language: Lang }) {
   const pickedSector = stats?.sectors.find((s) => s.id === sectorPick) ?? stats?.sectors[0];
   const picked = SEARCH_TIME.find((x) => x.id === timePick) ?? SEARCH_TIME[0];
   return (
-    <section className="mkt" dir={he ? "rtl" : "ltr"} aria-label={he ? "שוק העבודה בישראל" : "Israel job market"}>
+    <section className="mkt" dir={he ? "rtl" : "ltr"} aria-label={he ? "משרות וחיפוש עבודה" : "Jobs and job search"}>
       <header className="mkt-head">
-        <p className="mkt-eyebrow">{he ? "שוק העבודה בישראל" : "The Israel job market"}</p>
-        <h2>{he ? "מה באמת קורה בשוק, בשתי תמונות" : "What is really happening, in two pictures"}</h2>
+        <p className="mkt-eyebrow">{he ? "במאגר המשרות של CARVIO" : "Inside the CARVIO job index"}</p>
+        <h2>{he ? "שתי תמונות קצרות על משרות וחיפוש" : "Two quick pictures of jobs and searching"}</h2>
         <p className="mkt-sub">{he ? "לחצו על עמודה כדי לראות פרטים." : "Tap a bar for details."}</p>
       </header>
 
       {stats && (
         <article className="mkt-card" ref={r1} data-seen={in1} data-chart="sectors">
-          <h3>{he ? "באילו תחומים מחפשים עובדים" : "Which fields are hiring"}</h3>
-          <p className="mkt-note">{he ? `מתוך ${stats.totalJobs.toLocaleString("he-IL")} משרות פתוחות ב־${stats.companies} חברות, לפי כותרת המשרה.` : `Of ${stats.totalJobs.toLocaleString("en-US")} open jobs at ${stats.companies} companies, by job title.`}</p>
+          <h3>{he ? "באילו תחומים יש משרות פתוחות" : "Which fields have open jobs"}</h3>
+          <p className="mkt-note">{he ? `אחוז מהמשרות ש־CARVIO מאנדקס: ${stats.totalJobs.toLocaleString("he-IL")} משרות ב־${stats.companies} חברות, לפי כותרת המשרה.` : `Share of the jobs CARVIO indexes: ${stats.totalJobs.toLocaleString("en-US")} jobs at ${stats.companies} companies, by job title.`}</p>
           <ul className="mkt-bars">
             {stats.sectors.map((s, i) => (
               <li key={s.id}>
@@ -61,14 +61,14 @@ export function MarketCharts({ language }: { language: Lang }) {
               </li>
             ))}
           </ul>
-          {pickedSector && <p className="mkt-detail" role="status">{he ? `${sectorName(pickedSector.id, true)}: ${pct(pickedSector.pct)} מהמשרות הפתוחות.` : `${sectorName(pickedSector.id, false)}: ${pct(pickedSector.pct)} of open jobs.`}</p>}
+          {pickedSector && <p className="mkt-detail" role="status">{he ? `${sectorName(pickedSector.id, true)}: ${pct(pickedSector.pct)} מהמשרות במאגר.` : `${sectorName(pickedSector.id, false)}: ${pct(pickedSector.pct)} of indexed jobs.`}</p>}
           <p className="mkt-foot">{he ? "המדד מבוסס על חברות עם דף קריירה ציבורי, בעיקר הייטק, ולכן הוא לא משקף את כל המשק." : "Based on companies with a public career page, mostly tech, so it does not cover the whole economy."}</p>
         </article>
       )}
 
       <article className="mkt-card" ref={r3} data-seen={in3} data-chart="time">
-        <h3>{he ? "כמה זמן אנשים מחפשים עבודה" : "How long people search for work"}</h3>
-        <p className="mkt-note">{he ? "חציון החודשים שמובטלים כבר מחפשים עבודה, 2025." : "Median months unemployed people had already been searching, 2025."}</p>
+        <h3>{he ? "כמה זמן מובטלים כבר מחפשים עבודה" : "How long unemployed people have been searching"}</h3>
+        <p className="mkt-note">{he ? "חציון החודשים של החיפוש עד היום, 2025. זה לא הזמן עד קבלת הצעה." : "Median months searched so far, 2025. This is not the time to an offer."}</p>
         <ul className="mkt-bars mkt-time">
           {SEARCH_TIME.map((x, i) => (
             <li key={x.id}>
