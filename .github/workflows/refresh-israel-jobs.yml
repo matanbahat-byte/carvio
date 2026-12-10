@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Probe Workday candidates (read-only, slow)
+        continue-on-error: true
+        run: node scripts/probe-workday.mjs
       - name: Remember previous job count
         run: node -e "const j=require('./data/israel-jobs-index.json');require('fs').writeFileSync('/tmp/prev-count',String(j.jobs.length))"
       - name: Rebuild index
