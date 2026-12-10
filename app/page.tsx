@@ -2,6 +2,7 @@
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import {MarketCharts} from "@/components/market-charts";
+import {HomeJobsIndexCard} from "@/components/home-jobs-index-card";
 import {MySearchCharts} from "@/components/my-search-charts";
 import { JobRadar } from "@/components/job-radar";
 import { InsightsTeaser } from "@/components/insights-teaser";
@@ -4227,7 +4228,7 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-        <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />
+        <JobAlertsLanding language={language} /><HomeJobsIndexCard language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />
         <section className="welcome-benefits">
           {[
             { Icon: BriefcaseBusiness, title: language === "he" ? "לארגן את החיפוש במקום אחד" : "Organize the search in one place", text: language === "he" ? "מועמדויות, קשרים, פגישות וצעדים הבאים נשארים בתמונה אחת ברורה." : "Keep applications, contacts, meetings, and next steps in one clear view." },
