@@ -1,10 +1,11 @@
 import { countryEvent, countryFromEdge } from "@/lib/country-activity";
-import { guestGateway, guestGatewayRpc } from "@/lib/guest-gateway";
+import { guestGateway, guestGatewayRpc, growthGateway } from "@/lib/guest-gateway";
 import { isInternalAnalyticsUser } from "@/lib/product-analytics";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   const config = guestGateway();
+  if (request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1") return new Response(null, { status: 204 });
   if (!config || process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED !== "true") return new Response(null, { status: 404 });
   if (request.headers.get("origin") !== new URL(request.url).origin || request.headers.get("sec-fetch-site") === "cross-site") {
     return new Response(null, { status: 403 });
@@ -40,14 +41,23 @@ export async function POST(request: Request) {
       const event = countryEvent(row);
       return event ? [event] : [];
     });
-    if (!events.length) return new Response(null, { status: 204 });
-    const upstream = await guestGatewayRpc(config, "carvio_collect_account_country", {
+    const country = events.length ? guestGatewayRpc(config, "carvio_collect_account_country", {
       p_actor: user.id,
       p_events: events,
       p_country: countryFromEdge(request.headers, process.env.VERCEL_ENV),
       p_test: config.isTest,
-    });
-    return new Response(null, { status: upstream.ok ? 204 : 503 });
+    }) : Promise.resolve(null);
+    // Signed metrics are only collected when this deployment's Auth and telemetry
+    // share a database. Do not assume a preview points at its own Auth database.
+    if (growthGateway(config) &&
+        config.url === process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") && result.data.length) {
+      const [, growth] = await Promise.allSettled([country, guestGatewayRpc(config, "carvio_collect_growth_accounts", {
+        p_actor: user.id, p_ids: result.data.map(row => row.id), p_test: config.isTest,
+      })]);
+      if (growth.status === "rejected" || !growth.value.ok) return new Response(null, { status: 503 });
+    }
+    const upstream = await country;
+    return new Response(null, { status: upstream && !upstream.ok ? 503 : 204 });
   } catch {
     return new Response(null, { status: 503 });
   }
