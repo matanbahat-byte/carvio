@@ -2,7 +2,7 @@
 
 import {useEffect} from "react";
 import {emitProductEvent} from "@/lib/product-analytics";
-import {consumeIndexedSearchAttempt, INDEXED_SEARCH_ATTEMPT, INDEXED_SEARCH_FORM, storeIndexedSearchAttempt} from "@/lib/indexed-search-analytics";
+import {consumeIndexedSearchAttempt, INDEXED_SEARCH_ATTEMPT, INDEXED_SEARCH_FORM, isUnchangedIndexedSearchResubmission, storeIndexedSearchAttempt} from "@/lib/indexed-search-analytics";
 
 /** Mount on the dedicated index search route only. Leave disabled without an isolated gateway. */
 export function IndexedSearchAnalytics({total, enabled}: {total: number; enabled: boolean}) {
@@ -31,6 +31,8 @@ export function IndexedSearchAnalytics({total, enabled}: {total: number; enabled
         const role = new FormData(form).get("q");
         const action = new URL(form.action, location.href);
         if (typeof role !== "string" || action.origin !== location.origin || action.pathname !== link.pathname || action.hash) return;
+        // An unchanged re-submission stays a same-document navigation: no new response renders, so arm nothing.
+        if (isUnchangedIndexedSearchResubmission(action.href, Array.from(new FormData(form).entries()) as [string, string][], location.href)) return;
         const id = crypto.randomUUID();
         if (!storeIndexedSearchAttempt(storage, role, id, Date.now())) return;
         // Fragments are not sent in the navigation request. Do not put the marker in the query string.
