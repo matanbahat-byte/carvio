@@ -64,13 +64,15 @@ export function radarEdgeCredentialPinned(env: (key: string) => string | undefin
 }
 
 // Independent missed-run alerting hook: when the owner configures RADAR_HEARTBEAT_URL (an
-// external dead-man's switch), a successful run pings it; a missed or failed run stays silent
-// and the monitor alerts. Code-only: the monitor account/setup is a separate owner decision.
-async function radarEdgeHeartbeat(env: (key: string) => string | undefined): Promise<void> {
+// external dead-man's switch), a successful run pings it and a failed one pings its /fail
+// endpoint; a missed run stays silent and the monitor alerts. Code-only: the monitor
+// account/setup is a separate owner decision. Failed means the run resolved with ok:false
+// (fatal/consecutive-failure stop, or a watchdog missed_trigger), never just an HTTP 200.
+async function radarEdgeHeartbeat(env: (key: string) => string | undefined, ok: boolean): Promise<void> {
   const url = env('RADAR_HEARTBEAT_URL');
   if (!url) return;
   try {
-    await fetch(url, {signal: AbortSignal.timeout(5000)});
+    await fetch(ok ? url : url.replace(/\/+$/, '') + '/fail', {signal: AbortSignal.timeout(5000)});
   } catch {
     // Alerting must never break or delay the run beyond its own timeout.
   }
@@ -115,13 +117,18 @@ export async function radarEdgeHandle(request: Request, env: (key: string) => st
   if (!radarEdgeCredentialPinned(env)) {
     return Response.json({error: 'credential_project_mismatch', sent: 0}, {status: 403, headers});
   }
-  // Dry-run is an isolated probe: it only ever touches the allowlisted QA-alias accounts.
+  // Dry-run is an isolated probe: it only ever touches the allowlisted QA-alias accounts,
+  // and each account's email must match the QA-alias pattern before it is processed.
   if (mode === 'dry-run' && radarEdgeProbeUsers(env).length === 0) {
     return Response.json({error: 'probe_users_required', sent: 0}, {status: 403, headers});
   }
+  if (mode === 'dry-run' && !env('RADAR_PROBE_EMAIL_PREFIX')) {
+    return Response.json({error: 'probe_domain_required', sent: 0}, {status: 403, headers});
+  }
   try {
     const summary = await run(mode);
-    await radarEdgeHeartbeat(env);
+    // Heartbeat reflects the run's own verdict, not just HTTP success: ok:false pings /fail.
+    await radarEdgeHeartbeat(env, (summary as {ok?: unknown}).ok !== false);
     return Response.json(summary, {status: 200, headers});
   } catch (error) {
     // Never leak internals: the run summary carries no recipient, account, subject, body or token.
