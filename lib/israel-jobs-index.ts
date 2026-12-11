@@ -23,9 +23,9 @@ export function isIsraelLocation(location: string): boolean {
 const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'תל אביב', 'תל אביב יפו'], ['jerusalem', 'ירושלים'], ['haifa', 'חיפה'], ['herzliya', 'hertzliya', 'hertzelia', 'הרצליה'], ['ramat gan', 'רמת גן'], ['petah tikva', 'petach tikva', 'פתח תקווה'], ['netanya', 'נתניה'], ['beer sheva', 'beersheba', 'be er sheva', 'באר שבע'], ['raanana', 'ra anana', 'רעננה'], ['rishon lezion', 'rishon leziyon', 'ראשון לציון'], ['rehovot', 'רחובות'], ['kfar saba', 'כפר סבא']];
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
-export type IndexSince = '24h' | '7d';
-export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean };
-const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
+export type IndexSince = '24h' | '3d' | '7d';
+export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean; freshnessBasis?: 'published' | 'discovered' };
+const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '3d': 3 * 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
 export type IndexMatch = IndexedJob & { tier: 1 | 2 };
@@ -67,7 +67,11 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
     if (!cityOk(job.location, criteria.city || '')) continue;
-    if (cutoff && jobFreshAt(job) < cutoff) continue;
+    if (criteria.since && criteria.freshnessBasis === 'published') {
+      const publishedAt = Date.parse(job.postedAt || '');
+      const now = criteria.now ?? Date.parse(index.generatedAt);
+      if (!(publishedAt >= cutoff && publishedAt <= now)) continue;
+    } else if (cutoff && jobFreshAt(job) < cutoff) continue;
     const tier = role ? roleTier(job.title, role) : 1;
     if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
   }

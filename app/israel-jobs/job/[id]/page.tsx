@@ -7,6 +7,7 @@ import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { MarkJobApplied } from '@/components/mark-job-applied';
 import { TailorCvForJob } from '@/components/tailor-cv-for-job';
 import { FollowCompany } from '@/components/follow-company';
+import { IndexedJobDates } from '@/components/indexed-job-dates';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
@@ -28,6 +29,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
       <header className="rounded-2xl bg-white p-5 shadow-sm">
         <h1 className="text-2xl font-black"><bdi>{job.title}</bdi></h1>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span>{job.location && <span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span>}</p>
+        <IndexedJobDates job={job} language={language} asOf={Date.parse(israelJobsIndex.generatedAt)} />
         <div className="mt-3"><FollowCompany company={job.company} language={language} /></div>
       </header>
       <ol className="grid gap-3">

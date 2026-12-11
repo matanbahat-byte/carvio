@@ -7,6 +7,7 @@ import { searchIsraelJobs } from '@/lib/israel-jobs-index';
 import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professions';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { FollowCompany } from '@/components/follow-company';
+import { IndexedJobDates } from '@/components/indexed-job-dates';
 
 const BASE = 'https://carvio-pi.vercel.app';
 // Pages read the committed snapshot only (no external calls, no database).
@@ -30,7 +31,6 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const t = (a: string, b: string) => (he ? a : b);
   const result = searchIsraelJobs(israelJobsIndex, { role: p.role, limit: 50, exact: true });
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
-  const date = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
   const shareUrl = `${BASE}/israel-jobs/${slug}${he ? '' : '?lang=en'}`;
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8">
     <div className="mx-auto max-w-4xl space-y-5">
@@ -43,7 +43,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       <ul className="grid gap-3">{result.jobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
         <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link></h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
-        <p className="mt-1 text-xs text-[#526b63]">{job.postedAt ? t(`פורסמה ${date(job.postedAt)}`, `Posted ${date(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${date(job.firstSeenAt)}`, `First seen ${date(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`אומתה ${updated}`, `Verified ${updated}`)}</p>
+        <IndexedJobDates job={job} language={language} asOf={Date.parse(israelJobsIndex.generatedAt)} />
         <div className="mt-3 flex flex-wrap gap-2">
           <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={p.role} /><input type="hidden" name="city" value="" /><input type="hidden" name="lang" value={language} /><button type="submit" className="min-h-11 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white">{t('פתיחה באתר החברה', 'Open at the employer')}</button></form>
           <SaveIndexedJob url={job.url} language={language} />
