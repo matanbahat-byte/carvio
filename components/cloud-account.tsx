@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import "./welcome-conversion.css";
+import { InAppBrowserHint } from "./in-app-browser-hint";
 import { PublicJobCapture } from "@/components/public-job-capture";
 import { createPortal, flushSync } from "react-dom";
 import { ArrowUpRight, CheckCircle2, Cloud, CloudOff, Download, LoaderCircle, LogOut, Mail, ShieldCheck, UploadCloud, X } from "lucide-react";
@@ -134,6 +135,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
+    <InAppBrowserHint language={language} />
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
     {configured && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
