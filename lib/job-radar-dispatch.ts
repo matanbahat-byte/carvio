@@ -15,7 +15,7 @@ export type RadarDispatchStore={
  gate(id:string,version:string):Promise<boolean>;
  finish(id:string,state:DispatchOutcome,code:string,providerId?:string):Promise<void>;
 };
-type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string};
+type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
 function radarDispatchSlot(now:Date,frequency:number):string|null {
   // One-off override for an owner-approved late manual run: RADAR_FORCE_SLOT_DATE (YYYY-MM-DD) replaces the
   // windowed 09:00-10:29 slot for users due today. Only the manual workflow_dispatch path can set it.
@@ -34,6 +34,8 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const initial=await deps.store.read(userId,mode);
     const s=initial.subscription;
     if(!s?.enabled||!radarConsentCovers(s.consentVersion,s.frequency)||!s.verified)return {status:'skipped',code:'consent_or_verified_account_required'};
+    // Dry-run is a probe: the account's email must match the QA-alias pattern, not just an id list.
+    if(mode==='dry-run'&&deps.probeEmailPrefix&&!s.email.toLowerCase().startsWith(deps.probeEmailPrefix.toLowerCase()))return {status:'skipped',code:'probe_domain_required'};
     if(mode==='live'&&!s.unsubscribeToken)return {status:'blocked',code:'unsubscribe_required'};
     const slot=radarDispatchSlot(now(),s.frequency);
     if(!slot)return {status:'skipped',code:'outside_schedule'};
