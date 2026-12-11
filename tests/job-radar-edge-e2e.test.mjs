@@ -214,7 +214,7 @@ test('e2e budget cutoff: wall-clock stop defers unclaimed users to the next tick
   const s1 = await (await call()).json();
   assert.equal(s1.stopped, 'time_budget_reached');
   assert.equal(s1.checked, 2);
-  assert.equal(s1.ok, true); // clean deferral, not a failure: remaining users are unclaimed
+  assert.equal(s1.ok, true); // per-tick liveness only: the day is NOT resolved yet (see watchdog test)
 
   const s2 = await (await call()).json();
   assert.equal(s2.checked, 4); // the two already-claimed users skip fast, then the remaining two run
@@ -246,6 +246,34 @@ test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok',
     const s2 = await (await call()).json();
     assert.equal(s2.outcome, 'trigger_ran');
     assert.equal(s2.ok, true);
+    assert.deepEqual(pings, ['https://hc.example/beat/w']);
+
+    // After the window, a due user with no resolved row fails the day verdict (incomplete != missed).
+    const users2 = [qa(uid(31))];
+    state.prefs.push(...users2);
+    state.accounts[users2[0].user_id] = {email: users2[0].email_addr, email_confirmed_at: 'yes', is_anonymous: false};
+    fakeNow = new RealDate('2026-11-29T08:40:00Z').getTime(); // 10:40 Jerusalem, after the window
+    pings.length = 0;
+    const s3 = await (await call()).json();
+    assert.equal(s3.outcome, 'delivery_incomplete');
+    assert.equal(s3.ok, false);
+    assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
+
+    // A later success must not erase an unresolved unknown: verdict stays failed until reconciled.
+    state.dispatches.push({id: 'y', key: 'k2', user_id: users2[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'unknown'});
+    state.dispatches.find(d => d.id === 'x').state = 'sent'; // still resolved for user 1
+    pings.length = 0;
+    const s4 = await (await call()).json();
+    assert.equal(s4.outcome, 'delivery_incomplete');
+    assert.equal(s4.ok, false);
+    assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
+
+    // Reconciliation (unknown -> resolved) heals the day verdict.
+    state.dispatches.find(d => d.id === 'y').state = 'sent';
+    pings.length = 0;
+    const s5 = await (await call()).json();
+    assert.equal(s5.outcome, 'trigger_ran');
+    assert.equal(s5.ok, true);
     assert.deepEqual(pings, ['https://hc.example/beat/w']);
   } finally {
     globalThis.fetch = realFetch;
