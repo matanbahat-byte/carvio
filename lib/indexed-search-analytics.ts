@@ -25,3 +25,15 @@ export function consumeIndexedSearchAttempt(storage: StoragePort, id: string | n
     return {eventName: "search_completed", properties: {screen: "israel_jobs_index", usableResult: total > 0}};
   } catch { return null; }
 }
+
+/** True when a native GET submission targets the current URL: it stays a same-document navigation and renders no new response. */
+export function isUnchangedIndexedSearchResubmission(action: string, fields: [string, string][], currentHref: string): boolean {
+  try {
+    const target = new URL(action);
+    target.search = new URLSearchParams(fields).toString();
+    target.hash = "";
+    const current = new URL(currentHref);
+    current.hash = "";
+    return target.href === current.href;
+  } catch { return false; }
+}
