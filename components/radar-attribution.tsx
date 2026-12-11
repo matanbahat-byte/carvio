@@ -19,7 +19,7 @@ export function RadarAttribution({token,workspace=false}:{token?:string;workspac
    try{
     // The same-origin server verifies the account, consent and token ownership.
     // Do not block attribution on a second browser-to-Auth round trip.
-    for(const entry of read())for(const event of workspace?['clicked','returned','saved','applied']:['clicked']){
+    for(const entry of read())for(const event of workspace?['clicked','returned','saved','applied']:['link_visit','clicked']){
      if(stopped)return;const response=await fetch('/api/radar-events',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({token:entry.token,event}),signal:AbortSignal.timeout(15000)});
      if(event==='clicked'&&response.ok&&(await response.json()).recorded===true){emitProductEvent('radar_visit_verified',{method:'job_radar'});}
     }
