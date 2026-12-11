@@ -9,6 +9,7 @@ import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@
 import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
+import { HomeIndexHeroLink } from "@/components/home-index-hero-link";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
 import { dnaEvidenceLines } from "@/lib/career-dna";
@@ -4218,6 +4219,7 @@ function WorkspaceHome() {
               <button type="button" className="welcome-alerts-link" data-landing-action="job-alerts" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "job_alerts_link" }); document.getElementById("job-alerts")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Mail className="h-4 w-4" aria-hidden="true" />{language === "he" ? "קבלו משרות חדשות למייל" : "Get new jobs by email"}</button>
               <button type="button" className="welcome-search-primary welcome-action-add" data-landing-action="add" onClick={() => { emitProductEvent("landing_cta_clicked", { method: "track_applications" }); document.getElementById("applications-board")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }}><Plus className="h-5 w-5" />{language === "he" ? "ניהול מועמדויות" : "Manage applications"}</button>
             </div>
+            <HomeIndexHeroLink language={language} />
             <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
