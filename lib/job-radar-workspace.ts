@@ -9,3 +9,11 @@ export function readRadarWorkspace(value:unknown):{runtimeEnabled:boolean;jobs:R
  return {runtimeEnabled:x?.runtimeEnabled===true,jobs};
 }
 export const radarJobAvailable=(job:RadarRecentJob,now=Date.now())=>job.is_active&&Date.parse(job.expires_at)>now;
+// Save handoff from a radar email job page to the workspace quick-add. The workspace owns sign-in and saving.
+export function radarJobSaveHandoff(job:{title:string;company:string;location:string;source_url:string},language:'he'|'en'){
+ const clean=(value:string)=>value.replace(/[\r\n-]/g,' ').trim().slice(0,120);
+ const role=clean(job.title),company=clean(job.company),location=clean(job.location);
+ if(!role||!company)return null;
+ const jobUrl=savedJobListingUrl(job.source_url);
+ return {quick:true as const,commit:true as const,role,company,...(location?{location}:{}),...(jobUrl?{jobUrl}:{}),language:language==='he'?'he' as const:'en' as const};
+}

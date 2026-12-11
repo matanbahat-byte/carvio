@@ -2643,7 +2643,7 @@ function WorkspaceHome() {
       const pending = JSON.parse(raw);
       if (pending.quick) {
         // Public search page "add to tracking" form: the workspace gate has already checked ownership, so saving here is safe.
-        const quick = quickAddDraft({ role: String(pending.role || ""), company: String(pending.company || ""), status: pending.status === "Applied" ? "Applied" : "Considering" });
+        const quick = quickAddDraft({ role: String(pending.role || ""), company: String(pending.company || ""), status: pending.status === "Applied" ? "Applied" : "Considering", location: typeof pending.location === "string" ? pending.location.slice(0, 120) : "", jobUrl: typeof pending.jobUrl === "string" ? pending.jobUrl.slice(0, 500) : "" });
         setLanguage(pending.language === "he" ? "he" : "en");
         setSmartCaptureUrl("");
         setApplicationDraft(quick);
@@ -2676,12 +2676,12 @@ function WorkspaceHome() {
     return () => window.clearTimeout(timer);
   }, [hydrated]);
 
-  function quickAddDraft(input: { role?: string; company?: string; status?: "Considering" | "Applied" } = {}): ApplicationDraft {
+  function quickAddDraft(input: { role?: string; company?: string; location?: string; jobUrl?: string; status?: "Considering" | "Applied" } = {}): ApplicationDraft {
     return {
       ...emptyApplication,
       source: "Manual",
       role: input.role || "",
-      company: input.company || "",
+      company: input.company || "",       location: input.location || "",       jobUrl: input.jobUrl || "",
       status: input.status || "Considering",
       capturedAt: new Date().toISOString(),
       nextStep: captureReviewAction(language),
