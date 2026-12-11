@@ -45,14 +45,37 @@ export function createEdgeRun(
     const dueToday = prefs.filter(x => radarDueToday(now, x.frequency_per_week)).length;
     const windowState = radarWindowState(now);
     if (mode === 'watchdog') {
-      // Read-only aggregate: whether due users have a live dispatch row today. Sends nothing.
+      // Per-day delivery verdict from durable dispatch rows. This is deliberately separate
+      // from per-tick liveness (the run heartbeat): a tick can be alive while the day is
+      // incomplete, and a later successful tick must not erase an unresolved unknown.
       const today = radarJerusalemDate(now);
-      const d = await client.from('job_radar_dispatches').select('state').eq('slot_date', today).eq('mode', 'live').abortSignal(AbortSignal.timeout(remaining()));
+      const d = await client.from('job_radar_dispatches').select('user_id,state').eq('slot_date', today).eq('mode', 'live').abortSignal(AbortSignal.timeout(remaining()));
       if (d.error) throw new Error('dispatch_read_unavailable');
+      const rows = d.data;
       const states: Record<string, number> = {};
-      for (const x of d.data) states[x.state] = (states[x.state] || 0) + 1;
-      const outcome = dueToday === 0 ? 'nothing_due_today' : windowState === 'before' ? 'too_early_to_judge' : d.data.length > 0 ? 'trigger_ran' : 'missed_trigger';
-      return {mode: 'watchdog', day: today, eligible: ids.length, dueToday, windowState, liveDispatchRows: d.data.length, states, outcome, ok: outcome !== 'missed_trigger'};
+      for (const x of rows) states[x.state] = (states[x.state] || 0) + 1;
+      const dueIds = prefs.filter(x => radarDueToday(now, x.frequency_per_week)).map(x => x.user_id);
+      const covered = new Set(rows.map(x => x.user_id));
+      const unresolved = dueIds.filter(id => !covered.has(id));
+      const badTerminal = rows.filter(x => x.state === 'unknown' || x.state === 'failed').length;
+      const stuck = rows.filter(x => x.state === 'claimed').length;
+      let outcome: string;
+      let ok: boolean;
+      if (dueToday === 0) {
+        outcome = 'nothing_due_today'; ok = true;
+      } else if (windowState === 'before') {
+        outcome = 'too_early_to_judge'; ok = true;
+      } else if (rows.length === 0) {
+        outcome = 'missed_trigger'; ok = false;
+      } else if (badTerminal > 0) {
+        outcome = 'delivery_incomplete'; ok = false; // unknown/failed rows are never resent; reconciliation required
+      } else if (unresolved.length > 0 || stuck > 0) {
+        outcome = windowState === 'after' ? 'delivery_incomplete' : 'trigger_ran';
+        ok = windowState !== 'after';
+      } else {
+        outcome = 'trigger_ran'; ok = true; // every due user reached a resolved state today
+      }
+      return {mode: 'watchdog', day: today, eligible: ids.length, dueToday, windowState, liveDispatchRows: rows.length, unresolvedDue: unresolved.length, states, outcome, ok};
     }
     const dryRun = mode === 'dry-run';
     const worker = dryRun
