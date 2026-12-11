@@ -6,32 +6,47 @@ Status: PREVIEW. Nothing here sends email or touches production without the owne
 GitHub's scheduler dropped or delayed every in-window tick of the live sender since the multi-tick cron was added on Dec 6 (observed via the Actions API: zero on-time runs, the rest hours late). A carvio-dev timing probe on Dec 11 showed pg_cron starting jobs within 0.2s of their scheduled minute. This change moves both the trigger and the executor to Supabase so sending no longer depends on GitHub scheduling or a GitHub credential.
 
 ## Architecture
-- `supabase/functions/radar-live/index.ts`: Edge Function mirroring `scripts/job-radar-live-prod.mjs` (same libs, same batch, same consent gates). Auth: dedicated `RADAR_CRON_SECRET` bearer (min 24 chars, constant-time compare). Modes: `dry-run` (default), `watchdog` (read-only), `live` (refused unless the owner sets `RADAR_LIVE_ENABLED=yes-send-real-email` in function secrets).
-- `lib/job-radar-edge.ts`: runtime-agnostic core (auth, mode routing, error mapping), unit-tested in Node. The Deno shim only wires env + the worker.
+- `supabase/functions/radar-live/index.ts`: Edge Function mirroring `scripts/job-radar-live-prod.mjs` (same libs, same batch, same consent gates). Auth: dedicated `RADAR_CRON_SECRET` bearer (min 24 chars, constant-time compare).
+- `lib/job-radar-edge.ts`: runtime-agnostic core (auth, mode routing, project pin, probe isolation, error mapping), unit-tested in Node. The Deno shim only wires env + the worker.
 - pg_cron calls the function via pg_net with the bearer stored in Vault.
 
-## No duplicates (unchanged guarantees)
-- One dispatch row per (user, slot_date, mode), claimed atomically: re-ticks, partial runs and overlap with the old GitHub cron all skip as `duplicate_or_revoked`.
-- A run cut short (e.g. wall clock) is resumed by the next per-minute tick; already-claimed users are never resent.
+## Modes and isolation
+- `health` - the only mode with NO database and NO Gmail. It reports env presence booleans and the probe-user count, never values. Use it to prove deployment and auth wiring before any data exists.
+- `dry-run` (default) - isolated probe. Fails closed with `project_not_pinned` unless `RADAR_EXPECTED_PROJECT_REF` is set AND `RADAR_SUPABASE_URL` points at exactly that project host, and with `probe_users_required` unless `RADAR_PROBE_USER_IDS` lists at least one QA-alias test account id. When both hold, it reads only those accounts (server-side filter) and runs the full dispatch pipeline for them: claim, reserve, render, gate, finish as `dry_run_ready`. It never calls Gmail, never writes catalog rows, and never touches real subscribers.
+- `watchdog` - read-only dispatch-state report; also requires the project pin.
+- `live` - additionally refused unless the owner sets `RADAR_LIVE_ENABLED=yes-send-real-email` in the function's secrets.
 
-## Failure alerting
-- Every call lands in `net._http_response` (status + outcome JSON) and `cron.job_run_details`.
-- A 10:40 Jerusalem `?mode=watchdog` job returns `missed_trigger` when users were due and no live dispatch row exists; the daily pilot report reads this.
+The pin is what makes a dev deployment safe: a function whose env is not pinned, or whose credentials belong to a different project than the pin names, cannot touch data in any mode. Credential substantiation: a legacy service_role key is a JWT whose `ref` claim must equal the pin (`credential_project_mismatch` otherwise; malformed JWTs fail closed). New-style opaque keys carry no readable ref: the URL host pin is the check and any mismatch aborts the run on API auth errors before data is touched.
+
+## Send semantics (implemented, from the dispatch/store code)
+- No duplicates: one dispatch row per (user, slot_date, mode), claimed atomically (`claim_radar_dispatch`). Re-ticks, partial runs, concurrent invocations and overlap with the old GitHub cron all skip as `duplicate_or_revoked`.
+- Ambiguous send: if Gmail acceptance is uncertain (send started, then any failure, or provider accepted and the DB write failed), the row is finished as `unknown` with code `delivery_requires_reconciliation`. An `unknown` row is never resent. There is no blind retry anywhere in the pipeline.
+- Concurrency: claim, reserve (`reserve_radar_jobs`) and the durable send gate (`gate_radar_dispatch`) are RPCs under database constraints/row locks; the second of two concurrent runners loses the claim and skips.
+- Failure stop rules: fatal codes (wrong sender, OAuth, identity, unsubscribe, live_disabled) stop the run immediately; any 3 consecutive failed/unknown/blocked outcomes stop the run (`consecutive_failures`); sends are capped (default 25, hard max 100) and throttled (default 3s, min 1s).
+- Abort behavior: each user's row is finished (sent/unknown/skipped/failed) before the next user starts, so a wall-clock kill loses at most the in-flight user, whose row stays claimed/unknown and is never resent. The next tick resumes with unclaimed users.
+- Wall-clock guardrail: the runner stops accepting new users past `RADAR_MAX_RUN_MS` (default 120s, min 5s) with `time_budget_reached`, so a slow provider can never blow the host wall clock; arithmetic alone is not the budget proof. The dev milestone measures real per-run wall clock from `net._http_response` and tightens caps before the live gate.
 
 ## Hosting limits (documented)
-- Supabase Edge Functions: 150s wall clock (free) / 400s (pro), 256MB. Worst-case capped batch (25 sends x 3s throttle + latency) fits in 150s; per-minute re-ticks absorb partial runs.
+- Supabase Edge Functions: 150s wall clock (free) / 400s (pro), 256MB. Worst-case capped batch (25 sends x 3s throttle + send latency, plus a few seconds of enumeration) fits in 150s with headroom; `RADAR_MAX_SENDS_PER_RUN` can lower the cap. Per-minute re-ticks absorb partial runs.
 - pg_cron schedules are UTC: winter window ticks `3,33 6,7,8 * * *` cover 09:03-10:33 Jerusalem in winter and summer; the slot check in the code enforces the real 09:00-10:29 window regardless.
 
-## Dev milestone (no sends, no production)
-1. Deploy the function to carvio-dev only. Set ONLY `RADAR_SUPABASE_URL`, `RADAR_SUPABASE_SERVICE_ROLE_KEY` (dev) and a dedicated `RADAR_CRON_SECRET` in Vault. Do NOT set Gmail secrets or `RADAR_LIVE_ENABLED`.
-2. Schedule `radar-live-dryrun` on `*/5 * * * *` calling `?mode=dry-run` with the bearer; also `radar-live-watchdog` at `40 8 * * *`.
-3. Expect: `net._http_response` 200 rows with `dry_run_ready`/skip outcomes and `sent:0`; dry-run claims visible in dev `job_radar_dispatches`; unauthorized calls return 401.
-4. Cleanup: `select cron.unschedule('radar-live-dryrun');` (and watchdog job) when evidence is collected.
+## Failure alerting
+- Implemented: every call lands in `net._http_response` (status + outcome JSON) and `cron.job_run_details`. A 10:40 Jerusalem `?mode=watchdog` job returns `missed_trigger` when users were due and no live dispatch row exists; the daily pilot report reads this.
+- Implemented (code-only hook): INDEPENDENT missed-run alerting via a dead-man's switch. When the owner sets `RADAR_HEARTBEAT_URL` (e.g. a healthchecks.io free-tier check), a successful run pings it; a missed or failed run stays silent and the monitor alerts the owner. The ping has a 5s timeout and can never break or delay the run. The monitor account and URL are a separate owner decision - nothing here authorizes that setup. Until it exists, the GitHub-Actions read-only status check (as run on Dec 12) remains the independent observer.
+
+## Dev milestone (no sends, no production; requires verified dev access)
+1. Deploy the function to carvio-dev only. Set ONLY: `RADAR_SUPABASE_URL`, `RADAR_SUPABASE_SERVICE_ROLE_KEY` (dev), `RADAR_EXPECTED_PROJECT_REF` (dev project ref), `RADAR_PROBE_USER_IDS` (QA-alias test account ids) and a dedicated `RADAR_CRON_SECRET` in Vault. Do NOT set Gmail secrets or `RADAR_LIVE_ENABLED`.
+2. Prove in order: (a) `?mode=health` returns 200 with `projectPinned:true` before any data exists; (b) a call with the pin removed or pointing at another project returns `project_not_pinned`; (c) a dry-run call with no probe users returns `probe_users_required`.
+3. Schedule `radar-live-dryrun` on `*/5 * * * *` calling `?mode=dry-run` with the bearer; also `radar-live-watchdog` at `40 8 * * *`.
+4. Expect: `net._http_response` 200 rows with `dry_run_ready`/skip outcomes and `sent:0`; dry-run claims visible ONLY for probe accounts in dev `job_radar_dispatches`; unauthorized calls return 401. Record real per-run wall clock from `net._http_response`; if p95 approaches the budget, lower `RADAR_MAX_SENDS_PER_RUN`/`RADAR_MAX_RUN_MS` before the live gate.
+5. Cleanup: `select cron.unschedule('radar-live-dryrun');` (and watchdog job) when evidence is collected.
+
+Fixture independence: higher-order dispatch semantics (claim dedupe, unknown-never-resend, failure stop rules, time budget) are proven in Node against synthetic fake stores only - no shared dev/prod user state is involved. The dev dry-run probe touches only dedicated QA-alias accounts named in `RADAR_PROBE_USER_IDS`, never real subscribers.
 
 ## Rollout gates for production (each needs Matan's explicit approval)
-1. Dev dry-run evidence above.
+1. Dev health + isolation + dry-run evidence above.
 2. Live proof limited to QA-alias accounts: owner adds the Gmail secrets and `RADAR_LIVE_ENABLED` to the function, one live tick, sends to carvio.team+qa* only, provider IDs logged in dispatches.
-3. Enable the prod pg_cron live schedule; demote the GitHub cron to passive fallback (the workflow_dispatch manual path stays documented).
+3. Enable the prod pg_cron live schedule (prod pin, prod probe list unset/irrelevant for live); demote the GitHub cron to passive fallback (the workflow_dispatch manual path stays documented).
 
 ## Rollback
-`select cron.unschedule('<job>');` per job. Manual workflow_dispatch remains available. Unique dispatch rows make switching executors mid-day safe.
+`select cron.unschedule('<job>');` per job. Deleting the function's secrets or the pin also fails every mode closed. Manual workflow_dispatch remains available. Unique dispatch rows make switching executors mid-day safe.
