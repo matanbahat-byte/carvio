@@ -10,7 +10,7 @@ create table carvio_telemetry.growth_accounts (
     'career_tool_opened','job_opened','job_saved','opportunity_saved','application_created',
     'application_updated','application_status_updated','application_action_completed','marked_applied',
     'interview_recorded','recommendation_completed','follow_up_completed','cv_analysis_completed',
-    'cv_flow_completed','cv_exported','interview_answer_checked'
+    'cv_flow_completed','cv_exported','interview_answer_checked','indexed_search_concrete','indexed_search_empty'
   )),
   recorded_at timestamptz not null default statement_timestamp()
 );
@@ -30,7 +30,8 @@ revoke all on carvio_telemetry.growth_internal_accounts from public, anon, authe
 -- No row (or a future time) means reportable coverage is not established.
 create table carvio_telemetry.growth_coverage (
   is_test boolean primary key,
-  starts_at timestamptz not null
+  starts_at timestamptz not null,
+  indexed_search_starts_at timestamptz
 );
 alter table carvio_telemetry.growth_coverage enable row level security;
 revoke all on carvio_telemetry.growth_coverage from public, anon, authenticated;
@@ -58,16 +59,21 @@ begin
   -- Only accept recent owned events already acknowledged in the account database.
   -- Never copy user-supplied properties, timestamps, URLs, IPs, or free text.
   insert into carvio_telemetry.growth_accounts (event_id, account_id, event_name, is_test)
-  select e.id, e.user_id, e.event_name, p_test from public.product_events e
+  select e.id, e.user_id,
+    case when e.event_name = 'search_completed' then
+      case when e.properties->'usableResult' = 'true'::jsonb then 'indexed_search_concrete' else 'indexed_search_empty' end
+    else e.event_name end,
+    p_test from public.product_events e
    where e.user_id = p_actor and e.id = any(p_ids)
      and e.created_at between statement_timestamp() - interval '1 hour' and statement_timestamp()
-     and e.event_name in (
+     and (e.event_name in (
        'session_started','return_visit','search_submitted','search_opened_by_source',
        'career_tool_opened','job_opened','job_saved','opportunity_saved','application_created',
        'application_updated','application_status_updated','application_action_completed','marked_applied',
        'interview_recorded','recommendation_completed','follow_up_completed','cv_analysis_completed',
        'cv_flow_completed','cv_exported','interview_answer_checked'
-     )
+     ) or (e.event_name = 'search_completed' and e.properties->>'screen' = 'israel_jobs_index'
+       and jsonb_typeof(e.properties->'usableResult') = 'boolean'))
   on conflict (event_id) do nothing;
   delete from carvio_telemetry.growth_accounts where event_id in (
     select event_id from carvio_telemetry.growth_accounts
@@ -83,15 +89,17 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   stop_at timestamptz := statement_timestamp();
   coverage_start timestamptz;
+  indexed_start timestamptz;
   week_start timestamptz := stop_at - interval '168 hours';
   result jsonb;
 begin
   perform carvio_telemetry.require_country_gateway(p_key);
   if p_test is null then raise invalid_parameter_value; end if;
-  select starts_at into coverage_start from carvio_telemetry.growth_coverage where is_test = p_test and starts_at < stop_at;
+  select starts_at, indexed_search_starts_at into coverage_start, indexed_start
+    from carvio_telemetry.growth_coverage where is_test = p_test and starts_at < stop_at;
   with eligible_events as materialized (
     select e.account_id, e.recorded_at, e.event_name,
-      e.event_name not in ('session_started','return_visit','search_submitted','search_opened_by_source','career_tool_opened') as meaningful
+      e.event_name not in ('session_started','return_visit','search_submitted','search_opened_by_source','career_tool_opened','indexed_search_concrete','indexed_search_empty') as meaningful
     from carvio_telemetry.growth_accounts e
     where e.is_test = p_test and e.recorded_at >= greatest(coverage_start, stop_at - interval '2160 hours')
       and coverage_start is not null and e.recorded_at < stop_at
@@ -119,6 +127,12 @@ begin
         and carvio_telemetry.growth_account_eligible(u.id)),
     'weeklyMeaningfullyActiveJobSeekers', case when coverage_start <= week_start then
       (select count(distinct account_id) from eligible_events where meaningful and recorded_at >= week_start) end,
+    'weeklyAccountsWithQualifyingActionOrConcreteSearch', case when coverage_start <= week_start and indexed_start <= week_start then
+      (select count(distinct account_id) from eligible_events where (meaningful or event_name = 'indexed_search_concrete') and recorded_at >= week_start) end,
+    'weeklyObservedIndexedSearches', case when coverage_start <= week_start and indexed_start <= week_start then
+      (select count(*) from eligible_events where event_name in ('indexed_search_concrete','indexed_search_empty') and recorded_at >= week_start) end,
+    'weeklyIndexedSearchesWithConcreteResult', case when coverage_start <= week_start and indexed_start <= week_start then
+      (select count(*) from eligible_events where event_name = 'indexed_search_concrete' and recorded_at >= week_start) end,
     'weeklyReturningAccounts', case when coverage_start <= week_start then
       (select count(distinct account_id) from eligible_events where event_name = 'return_visit' and recorded_at >= week_start) end,
     'weeklyToolCompleters', case when coverage_start <= week_start then
