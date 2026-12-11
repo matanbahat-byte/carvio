@@ -9,7 +9,7 @@ create table auth.users (id uuid primary key, email text, email_confirmed_at tim
 create function auth.uid() returns uuid language sql as $$select null::uuid$$;
 create function extensions.digest(text,text) returns bytea language sql as $$select pg_catalog.sha256(pg_catalog.convert_to($1, 'UTF8'))$$;
 create function extensions.hmac(text,text,text) returns bytea language sql as $$select extensions.digest($1 || $2, $3)$$;
-create table public.product_events (id uuid primary key, user_id uuid, event_name text, created_at timestamptz default statement_timestamp());
+create table public.product_events (id uuid primary key, user_id uuid, event_name text, properties jsonb default '{}'::jsonb, created_at timestamptz default statement_timestamp());
 create schema carvio_telemetry;
 create table carvio_telemetry.config(name text primary key, secret_hash text);
 insert into carvio_telemetry.config values('gateway', encode(extensions.digest(repeat('x',42),'sha256'),'hex'));
@@ -40,6 +40,21 @@ await q(`insert into carvio_telemetry.growth_accounts values($1,$2,true,'applica
 // Synthetic exact-day offsets, all inside a completed [day,day+1) period.
 await q(`insert into carvio_telemetry.growth_accounts values($1,$2,true,'application_created',now()-interval '25 hours'),($3,$2,true,'cv_exported',now()-interval '24 hours 10 minutes')`,[e(5),A,e(6)]);
 assert.equal((await r()).retention[2].retained,1);
+const D='dddddddd-0000-4000-8000-000000000009';
+await q(`insert into auth.users(id,email,email_confirmed_at) values($1,'d@example.test',now())`,[D]);
+await q(`insert into product_events(id,user_id,event_name,properties) values
+  ($1,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":true}'),
+  ($2,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":false}'),
+  ($3,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":"true"}')`,[e(9),e(10),e(11),D]);
+await q('select carvio_collect_growth_accounts($1,$2,$3,true)',[key,D,[e(9),e(10),e(11),e(9)]]);
+assert.equal((await r()).weeklyObservedIndexedSearches,null);
+await db.exec("update carvio_telemetry.growth_coverage set indexed_search_starts_at=now()-interval '170 hours' where is_test;");
+const searchReport = await r();
+assert.equal(searchReport.weeklyMeaningfullyActiveJobSeekers, 1);
+assert.equal(searchReport.weeklyAccountsWithQualifyingActionOrConcreteSearch, 2);
+assert.equal(searchReport.weeklyObservedIndexedSearches, 2);
+assert.equal(searchReport.weeklyIndexedSearchesWithConcreteResult, 1);
+
 await assert.rejects(q('select carvio_growth_account_report($1,true)',['not-a-valid-key']));
 await db.exec('set role authenticated');
 await assert.rejects(q('select * from carvio_telemetry.growth_accounts'));
