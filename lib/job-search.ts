@@ -80,6 +80,12 @@ export function providerCountry(country: string) {
   return aliases[clean] || canonical.find(value => value.toLowerCase() === clean.toLowerCase()) || clean;
 }
 
+// Default country for the /find search form when the URL carries none. The
+// audience is Israel-first; the field stays editable, so this only removes the
+// 200-country scroll for the common case. Explicit URL choices always win.
+export function findFormCountry(country: string) {
+  return providerCountry(country) || "Israel";
+}
 
 export function sanitizeSearchProfile(profile: SearchProfile): SearchProfile {
   return {
