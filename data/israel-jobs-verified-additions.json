@@ -1,0 +1,196 @@
+{
+  "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
+  "baseJobCount": 1892,
+  "jobs": [
+    {
+      "id": "comeet:birdaero:F7.679",
+      "title": "Component Engineer",
+      "company": "BIRD Aerosystems",
+      "location": "Herzeliya, Israel",
+      "url": "https://www.comeet.com/jobs/birdaero/97.006/component-engineer/F7.679",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:birdaero:C7.67D",
+      "title": "Technical Manager",
+      "company": "BIRD Aerosystems",
+      "location": "Herzeliya, Israel",
+      "url": "https://www.comeet.com/jobs/birdaero/97.006/technical-manager/C7.67D",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:citadelcybersecurity:5074019101",
+      "title": "מומחה אבטחת מידע וסייבר לתפקיד פיקוח ובקרה על ארגונים פיננסיים",
+      "company": "Citadel Cybersecurity",
+      "location": "Tel Aviv",
+      "url": "https://job-boards.eu.greenhouse.io/citadelcybersecurity/jobs/5074019101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T06:48:21.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:eleoshealth:5074419101",
+      "title": "Technical Program Manager",
+      "company": "Eleos Health",
+      "location": "Tel Aviv District, Israel",
+      "url": "https://job-boards.eu.greenhouse.io/eleoshealth/jobs/5074419101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T13:31:18.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:fetcherr:28.672",
+      "title": "Product Operations Specialist",
+      "company": "Fetcherr",
+      "location": "Netanya, Israel",
+      "url": "https://www.comeet.com/jobs/fetcherr/68.006/product-operations-specialist/28.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:fetcherr:25.57A",
+      "title": "Program Manager",
+      "company": "Fetcherr",
+      "location": "Netanya, Israel",
+      "url": "https://www.comeet.com/jobs/fetcherr/68.006/program-manager/25.57A",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:feverup:4570666101",
+      "title": "Senior Market Strategy and Partnerships Manager - Israel",
+      "company": "Fever",
+      "location": "Tel Aviv",
+      "url": "https://job-boards.eu.greenhouse.io/feverup/jobs/4570666101",
+      "provider": "greenhouse",
+      "postedAt": "2025-04-08T14:15:43.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:maytronics:D7.672",
+      "title": "Kitting Employee - Electronics",
+      "company": "Maytronics",
+      "location": "Israel - kibbutz Yizre'el",
+      "url": "https://www.comeet.com/jobs/maytronics/E3.008/kitting-employee---electronics/D7.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:nice:5056262101",
+      "title": "Application Security Lead",
+      "company": "NICE",
+      "location": "Israel - Raanana",
+      "url": "https://boards.eu.greenhouse.io/nice/jobs/5056262101?gh_jid=5056262101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-02T09:34:40.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:onyxsecurity:30.463",
+      "title": "IT Support Specialist",
+      "company": "Onyx Security",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/onyxsecurity/BA.005/it-support-specialist/30.463",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:optibus:D7.676",
+      "title": "Junior Legal Counsel",
+      "company": "Optibus",
+      "location": "Israel",
+      "url": "https://www.comeet.com/jobs/optibus/D1.00C/junior-legal-counsel/D7.676",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:pentera:E7.678",
+      "title": "SDR DACH",
+      "company": "Pentera",
+      "location": "Israel",
+      "url": "https://www.comeet.com/jobs/pentera/C5.00D/sdr-dach/E7.678",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:pentera:E7.67C",
+      "title": "SDR France",
+      "company": "Pentera",
+      "location": "Israel",
+      "url": "https://www.comeet.com/jobs/pentera/C5.00D/sdr-france/E7.67C",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:quantummachines:E7.67F",
+      "title": "NPI Product Leader",
+      "company": "Quantum Machines",
+      "location": "Israel, Tel Aviv Office",
+      "url": "https://www.comeet.com/jobs/quantummachines/D6.000/npi-product-leader/E7.67F",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:senai:EE.26A",
+      "title": "Intelligence Analyst",
+      "company": "SENAI",
+      "location": "Israel, Tel Aviv",
+      "url": "https://www.comeet.com/jobs/senai/CA.004/intelligence-analyst/EE.26A",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:scaleops:4976405101",
+      "title": "Director of Platform",
+      "company": "ScaleOps",
+      "location": "Tel Aviv",
+      "url": "https://job-boards.eu.greenhouse.io/scaleops/jobs/4976405101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T10:16:50.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:SolarEdge:B4.A6A",
+      "title": "PMO",
+      "company": "SolarEdge",
+      "location": "Hamada 1, Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/SolarEdge/71.00A/pmo/B4.A6A",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "comeet:SolarEdge:20.D6B",
+      "title": "Technical Hardware Project Manager",
+      "company": "SolarEdge",
+      "location": "Hamada 1, Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/SolarEdge/71.00A/technical-hardware-project-manager/20.D6B",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    },
+    {
+      "id": "greenhouse:via:8980546002",
+      "title": "Student Position - Legal Operations Internship",
+      "company": "Via",
+      "location": "Tel Aviv",
+      "url": "https://job-boards.greenhouse.io/via/jobs/8980546002",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T09:54:01.000Z",
+      "firstSeenAt": "2026-12-11T11:18:20Z"
+    }
+  ]
+}
