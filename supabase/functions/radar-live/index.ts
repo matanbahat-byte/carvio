@@ -1,8 +1,10 @@
 // Supabase Edge Function entry for the Job Radar sender. Mirrors scripts/job-radar-live-prod.mjs,
 // replacing the GitHub Actions trigger with an authenticated HTTP call from Supabase pg_cron.
 // Dry-run by default; live requires RADAR_LIVE_ENABLED=yes-send-real-email in the function's secrets.
+// All data modes fail closed unless RADAR_EXPECTED_PROJECT_REF pins the deployed credentials
+// (see lib/job-radar-edge.ts); dry-run additionally touches only RADAR_PROBE_USER_IDS accounts.
 import {createClient} from '@supabase/supabase-js';
-import {radarEdgeHandle, type EdgeRunMode} from '../../../lib/job-radar-edge.ts';
+import {radarEdgeHandle, radarEdgeProbeUsers, type EdgeRunMode} from '../../../lib/job-radar-edge.ts';
 import {createRadarWorker} from '../../../lib/job-radar-worker.ts';
 import {runRadarBatch} from '../../../lib/job-radar-runner.ts';
 import {radarDueToday, radarWindowState, radarJerusalemDate} from '../../../lib/job-radar-schedule.ts';
@@ -15,10 +17,20 @@ async function run(mode: EdgeRunMode) {
   const key = env('RADAR_SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) throw new Error('database_credentials_required');
   const client = createClient(url, key, {auth: {persistSession: false, autoRefreshToken: false}});
+  // Isolation: dry-run reads only the allowlisted probe accounts, server-side.
+  const probe = mode === 'dry-run' ? radarEdgeProbeUsers(env) : null;
   const now = new Date();
   const prefs = [];
   for (let offset = 0; offset < 2000; offset += 100) {
-    const r = await client.from('job_radar_preferences').select('user_id,frequency_per_week').eq('enabled', true).order('user_id').range(offset, offset + 99).abortSignal(AbortSignal.timeout(10000));
+    let query = client
+      .from('job_radar_preferences')
+      .select('user_id,frequency_per_week')
+      .eq('enabled', true)
+      .order('user_id')
+      .range(offset, offset + 99)
+      .abortSignal(AbortSignal.timeout(10000));
+    if (probe) query = query.in('user_id', probe);
+    const r = await query;
     if (r.error) throw new Error('subscription_enumeration_unavailable');
     prefs.push(...r.data);
     if (r.data.length < 100) break;
@@ -49,6 +61,7 @@ async function run(mode: EdgeRunMode) {
     dispatch: id => worker.dispatch(id, mode),
     maxSends: Number(env('RADAR_MAX_SENDS_PER_RUN')) || 25,
     throttleMs: Number(env('RADAR_THROTTLE_MS')) || 3000,
+    maxRunMs: Number(env('RADAR_MAX_RUN_MS')) || undefined,
   });
   const outcome = classifyRadarRun({eligible: ids.length, dueToday, windowState, summary});
   return {mode, eligible: ids.length, dueToday, windowState, outcome, ...summary};
