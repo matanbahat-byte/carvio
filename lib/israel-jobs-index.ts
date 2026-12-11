@@ -1,6 +1,7 @@
 // Own index of open jobs in Israel, built from employer-published public boards (see israel-job-registry.ts).
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
+import { explicitIndexIntent } from './israel-index-seniority.ts';
 
 export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday'; postedAt: string | null; firstSeenAt?: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
@@ -61,14 +62,17 @@ function cityOk(location: string, city: string) {
 }
 
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; jobs: IndexMatch[] } {
-  const role = criteria.role.trim();
-  if (!role && !criteria.since) return { total: 0, companies: 0, jobs: [] };
+  const inputRole = criteria.role.trim();
+  const intent = explicitIndexIntent(inputRole);
+  const role = intent?.role ?? inputRole;
+  if (!inputRole && !criteria.since) return { total: 0, companies: 0, jobs: [] };
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
     if (!cityOk(job.location, criteria.city || '')) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    const tier = role ? roleTier(job.title, role) : 1;
+    const explicit = intent?.match(job.title);
+    const tier = explicit ?? (role ? roleTier(job.title, role) : 1);
     if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
   }
   found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
