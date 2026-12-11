@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { productIntelligence, isMeaningfulJobSearchEvent } from "../lib/product-intelligence.ts";
+import { productIntelligence, isMeaningfulJobSearchEvent, isConcreteIndexedSearch } from "../lib/product-intelligence.ts";
 const context = { environment: "production", actorKind: "user" };
 const event = (id, userId, occurredAt, name = "application_created", extra = {}) => ({ ...context, id, userId, occurredAt, name, ...extra });
 const registration = (userId, registeredAt, extra = {}) => ({ ...context, userId, registeredAt, ...extra });
@@ -31,7 +31,8 @@ test("only completed search with confirmed usable result qualifies; shortcuts/su
   for (const name of ["search_submitted", "search_sources_presented", "search_opened_by_source", "search_completed"]) {
     assert.equal(isMeaningfulJobSearchEvent({ name }), false);
   }
-  assert.equal(isMeaningfulJobSearchEvent({ name: "search_completed", properties: { usableResult: true } }), true);
+  assert.equal(isMeaningfulJobSearchEvent({ name: "search_completed", properties: { screen: "israel_jobs_index", usableResult: true } }), false);
+  assert.equal(isConcreteIndexedSearch({ name: "search_completed", properties: { screen: "israel_jobs_index", usableResult: true } }), true);
   assert.equal(isMeaningfulJobSearchEvent({ name: "search_completed", properties: { usableResult: "true" } }), false);
 });
 
