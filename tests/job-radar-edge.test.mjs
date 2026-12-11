@@ -11,6 +11,7 @@ const pinnedEnv = {
   RADAR_SUPABASE_URL: 'https://devprojref1234567890.supabase.co',
   RADAR_SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   RADAR_PROBE_USER_IDS: probeId,
+  RADAR_PROBE_EMAIL_PREFIX: 'carvio.team+qa',
 };
 const env = values => key => values[key];
 const okRun = async mode => ({mode, sent: 0});
@@ -83,12 +84,15 @@ test('probe users parse only uuid-shaped ids', () => {
   assert.deepEqual(radarEdgeProbeUsers(env({RADAR_PROBE_USER_IDS: 'not-an-id'})), []);
 });
 
-test('dry-run is refused without probe users, even fully pinned', async () => {
+test('dry-run is refused without probe users or a QA-alias email prefix, even fully pinned', async () => {
   let called = 0;
-  const e = env({...pinnedEnv, RADAR_PROBE_USER_IDS: undefined});
-  const r = await radarEdgeHandle(get(auth), e, async () => { called++; return {}; });
-  assert.equal(r.status, 403);
-  assert.equal((await r.json()).error, 'probe_users_required');
+  const run = async () => { called++; return {}; };
+  const noUsers = await radarEdgeHandle(get(auth), env({...pinnedEnv, RADAR_PROBE_USER_IDS: undefined}), run);
+  assert.equal(noUsers.status, 403);
+  assert.equal((await noUsers.json()).error, 'probe_users_required');
+  const noPrefix = await radarEdgeHandle(get(auth), env({...pinnedEnv, RADAR_PROBE_EMAIL_PREFIX: undefined}), run);
+  assert.equal(noPrefix.status, 403);
+  assert.equal((await noPrefix.json()).error, 'probe_domain_required');
   assert.equal(called, 0);
 });
 
@@ -146,12 +150,15 @@ test('heartbeat pings the configured URL only after a successful run and never b
     const e = env({...pinnedEnv, RADAR_HEARTBEAT_URL: 'https://hc.example/beat/abc'});
     assert.equal((await radarEdgeHandle(get(auth), e, okRun)).status, 200);
     assert.deepEqual(pings, ['https://hc.example/beat/abc']);
-    // A failed run stays silent so the dead-man's switch alerts.
+    // A run that resolves with ok:false (fatal/consecutive-failure stop, watchdog missed_trigger) pings /fail.
+    assert.equal((await radarEdgeHandle(get(auth), e, async () => ({ok: false, stopped: 'consecutive_failures'}))).status, 200);
+    assert.deepEqual(pings, ['https://hc.example/beat/abc', 'https://hc.example/beat/abc/fail']);
+    // A failed run (throws) stays silent so the dead-man's switch alerts.
     assert.equal((await radarEdgeHandle(get(auth), e, async () => { throw new Error('x'); })).status, 500);
-    assert.equal(pings.length, 1);
+    assert.equal(pings.length, 2);
     // No heartbeat configured: no fetch at all.
     assert.equal((await radarEdgeHandle(get(auth), env(pinnedEnv), okRun)).status, 200);
-    assert.equal(pings.length, 1);
+    assert.equal(pings.length, 2);
     // A rejecting heartbeat endpoint must not break the run.
     globalThis.fetch = async () => { throw new Error('monitor down'); };
     assert.equal((await radarEdgeHandle(get(auth), e, okRun)).status, 200);
