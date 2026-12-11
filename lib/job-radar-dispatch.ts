@@ -1,3 +1,4 @@
+import process from 'node:process';
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs} from './job-radar-selection.ts';
