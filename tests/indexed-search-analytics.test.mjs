@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {consumeIndexedSearchAttempt,storeIndexedSearchAttempt,INDEXED_SEARCH_STORAGE,INDEXED_SEARCH_TTL_MS} from '../lib/indexed-search-analytics.ts';
+import {consumeIndexedSearchAttempt,isUnchangedIndexedSearchResubmission,storeIndexedSearchAttempt,INDEXED_SEARCH_STORAGE,INDEXED_SEARCH_TTL_MS} from '../lib/indexed-search-analytics.ts';
 import {sanitizeAnalyticsProperties} from '../lib/product-analytics.ts';
 import {productIntelligence} from '../lib/product-intelligence.ts';
 const makeStorage=()=>new Map();
@@ -37,4 +37,16 @@ test('primary action metric and concrete-search-inclusive diagnostic cannot be c
   ]});
   assert.equal(result.weeklyMeaningfullyActiveJobSeekers,2);
   assert.equal(result.weeklyAccountsWithQualifyingActionOrConcreteSearch,3);
+});
+
+test('an unchanged GET re-submission stays same-document and must not arm a marker', () => {
+  const action='https://app.example/israel-jobs';
+  const current='https://app.example/israel-jobs?lang=en&since=7d&q=Product+Manager&city=Tel+Aviv';
+  const same=[['lang','en'],['since','7d'],['q','Product Manager'],['city','Tel Aviv']];
+  assert.equal(isUnchangedIndexedSearchResubmission(action,same,current),true);
+  assert.equal(isUnchangedIndexedSearchResubmission(action,same,current+'#_ca_search_attempt=aaaaaaaa-0000-4000-8000-000000000001'),true);
+  assert.equal(isUnchangedIndexedSearchResubmission(action,[['lang','en'],['since','7d'],['q','Product Manager'],['city','Haifa']],current),false);
+  assert.equal(isUnchangedIndexedSearchResubmission(action,[['lang','en'],['since','3d'],['q','Product Manager'],['city','Tel Aviv']],current),false);
+  assert.equal(isUnchangedIndexedSearchResubmission(action,[['lang','he'],['since','7d'],['q','מנהל מוצר'],['city','תל אביב']],current),false);
+  assert.equal(isUnchangedIndexedSearchResubmission('not a url',same,current),false);
 });
