@@ -17,6 +17,7 @@ const allowedProperties = new Set([
   "sessionId",
   "sourceType",
   "status",
+  "usableResult",
 ]);
 
 export function acquisitionChannel(search = "", referrer = "") {
@@ -36,6 +37,7 @@ export function sanitizeAnalyticsProperties(properties: Record<string, unknown> 
   return Object.fromEntries(
     Object.entries(properties).filter(
       ([key, value]) => allowedProperties.has(key)
+        && (key !== "usableResult" || typeof value === "boolean")
         && (typeof value === "boolean"
           || (typeof value === "number" && Number.isFinite(value))
           || (typeof value === "string" && value.length <= 128)),
