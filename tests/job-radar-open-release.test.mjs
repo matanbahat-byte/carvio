@@ -33,7 +33,7 @@ test('email footer: why they got it, reply invite, change-frequency and one-clic
  const jobs=[{id:'greenhouse:fixture:1',title:'Recruitment Manager',company:'Example company',location:'Tel Aviv, Israel',url:'https://boards.greenhouse.io/fixture/jobs/1',provider:'greenhouse',postedAt:'2026-11-26T00:00:00Z'}];
  const m=renderRadarEmail({jobs,language:'en',unsubscribeToken:TOKEN});
  assert.match(m.text,new RegExp('/radar/unsubscribe\\?t='+TOKEN));assert.match(m.html,/radar\/unsubscribe\?t=/);assert.match(m.text,/set up job alerts on CARVIO/);assert.match(m.text,/reply to this email/);assert.match(m.text,/Change frequency or search/);assert.match(m.text,/Unsubscribe in one click/);assert.doesNotMatch(m.text,/Fictional St/);
- assert.match(renderRadarEmail({jobs,language:'he',unsubscribeToken:TOKEN}).text,/הגדרת התראות משרות ב־CARVIO/);
+ assert.match(renderRadarEmail({jobs,language:'he',unsubscribeToken:TOKEN}).text,/××××¨×ª ××ª×¨×××ª ××©×¨××ª ×Ö¾CARVIO/);
  assert.match(m.unsubscribeUrl,new RegExp('^https://.+/api/radar/unsubscribe\\?t='+TOKEN+'$'));
  const bad=renderRadarEmail({jobs,language:'en',unsubscribeToken:'x"><script>'});assert.equal(bad.unsubscribeUrl,undefined);assert.doesNotMatch(bad.html,/script>/);
 });
@@ -60,4 +60,7 @@ test('runner enforces send cap, throttle, and stops on unknown or fatal outcomes
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'failed',code:'wrong_sender'}),sleep});assert.equal(s.stopped,'fatal_wrong_sender');assert.equal(s.checked,1);
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'failed',code:'preparation_failed'}),sleep});assert.equal(s.stopped,'consecutive_failures');assert.equal(s.checked,3);
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'skipped'}),sleep});assert.equal(s.checked,10);assert.equal(s.stopped,'');
+ // Wall-clock guardrail: a slow provider can never blow the host budget; unprocessed users stay unclaimed for the next tick.
+ let t=0;s=await runRadarBatch({userIds:ids,dispatch:async()=>{t+=30000;return {status:'sent'};},maxRunMs:60000,now:()=>t,sleep});assert.equal(s.stopped,'time_budget_reached');assert.equal(s.checked,2);
+ s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'sent'}),maxSends:3,maxRunMs:999999,sleep});assert.equal(s.stopped,'send_cap_reached');
 });
