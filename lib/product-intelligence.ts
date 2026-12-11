@@ -21,8 +21,11 @@ const meaningfulNames = new Set([
 ]);
 
 export function isMeaningfulJobSearchEvent(event: Pick<IntelligenceEvent, "name" | "properties">) {
-  return meaningfulNames.has(event.name)
-    || (event.name === "search_completed" && event.properties?.usableResult === true);
+  return meaningfulNames.has(event.name);
+}
+
+export function isConcreteIndexedSearch(event: Pick<IntelligenceEvent, "name" | "properties">) {
+  return event.name === "search_completed" && event.properties?.screen === "israel_jobs_index" && event.properties?.usableResult === true;
 }
 
 const dayMs = 86_400_000;
@@ -40,6 +43,7 @@ export function productIntelligence(input: {
   const excluded = new Set(input.excludedUserIds || []);
   const seen = new Set<string>();
   let rejectedEvents = 0;
+  const indexedSearchAccounts = new Set<string>();
   const events: { userId: string; at: number }[] = [];
   for (const event of input.events || []) {
     const at = Date.parse(event.occurredAt);
@@ -50,6 +54,7 @@ export function productIntelligence(input: {
       continue;
     }
     seen.add(key);
+    if (at >= asOf - 7 * dayMs && isConcreteIndexedSearch(event)) indexedSearchAccounts.add(event.userId);
     if (isMeaningfulJobSearchEvent(event)) events.push({ userId: event.userId, at });
   }
   const registrations = new Map<string, number>();
@@ -74,6 +79,8 @@ export function productIntelligence(input: {
     asOf: new Date(asOf).toISOString(),
     weeklyMeaningfullyActiveJobSeekers: input.events === null ? null
       : new Set(events.filter((event) => event.at >= asOf - 7 * dayMs).map((event) => event.userId)).size,
+    weeklyAccountsWithQualifyingActionOrConcreteSearch: input.events === null ? null
+      : new Set([...indexedSearchAccounts, ...events.filter(event => event.at >= asOf - 7 * dayMs).map(event => event.userId)]).size,
     retention,
     dataQuality: {
       eventsAvailable: input.events !== null,
