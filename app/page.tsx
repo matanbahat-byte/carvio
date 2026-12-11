@@ -1,4 +1,6 @@
-"use client";
+function quickAddDraft(input: { role?: string; company?: string; location?: string; jobUrl?: string; status?: "Considering" | "Applied" } = {}): ApplicationDraft {      company: input.company || "",
+      location: input.location || "",
+      jobUrl: input.jobUrl || "",company: String(pending.company || ""), status: pending.status === "Applied" ? "Applied" : "Considering", location: typeof pending.location === "string" ? pending.location.slice(0, 120) : "", jobUrl: typeof pending.jobUrl === "string" ? pending.jobUrl.slice(0, 500) : "" });"use client";
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import {MarketCharts} from "@/components/market-charts";
