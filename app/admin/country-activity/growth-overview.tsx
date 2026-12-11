@@ -4,6 +4,9 @@ type Retention = {day: number; eligible: number | null; retained: number | null;
 type AccountReport = {
   coverageStart: string | null;
   weeklyMeaningfullyActiveJobSeekers: number | null;
+  weeklyAccountsWithQualifyingActionOrConcreteSearch: number | null;
+  weeklyObservedIndexedSearches: number | null;
+  weeklyIndexedSearchesWithConcreteResult: number | null;
   confirmedEligibleAccounts: number | null;
   weeklyEligibleConfirmations: number | null;
   weeklyReturningAccounts: number | null;
@@ -38,6 +41,9 @@ export async function GrowthOverview({day, lang}: {day: string; lang: "en" | "he
     [t("חשבונות מאומתים שאינם ברשימת הבדיקה", "Confirmed accounts after known exclusions"), account?.confirmedEligibleAccounts],
     [t("אימותי חשבון ב־168 שעות", "Eligible confirmations in 168 hours"), account?.weeklyEligibleConfirmations],
   ] as const;
+  const searches = account?.weeklyObservedIndexedSearches;
+  const concrete = account?.weeklyIndexedSearchesWithConcreteResult;
+  const activation = searches && concrete != null ? percent.format(concrete / searches) : missing;
   const regions = new Intl.DisplayNames([lang], {type: "region"});
   const channels: Record<string, string> = {direct: t("ישיר", "Direct"), linkedin: "LinkedIn", meta: "Meta", whatsapp: "WhatsApp",
     community: t("קהילה", "Community"), search: t("חיפוש", "Search"), referral: t("הפניה", "Referral"), email: t("מייל", "Email"), telegram: "Telegram"};
@@ -49,6 +55,14 @@ export async function GrowthOverview({day, lang}: {day: string; lang: "en" | "he
       <dt className="text-sm font-medium text-slate-700">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{metric(value)}</dd>
     </div>)}</dl>
     <p className="text-sm text-slate-600">{t("אימותי חשבון נספרים בנפרד מביקורי אורחים. הם אינם שיעור המרה.", "Account confirmations are counted separately from guest visits. They are not a conversion rate.")}</p>
+    <h3 className="font-semibold">{t("חיפוש באינדקס", "Indexed search")}</h3>
+    <dl className="grid gap-2 sm:grid-cols-2">
+      <div className="rounded-lg border border-slate-200 p-3"><dt>{t("חיפושים שהחזירו משרה באינדקס", "Searches returning a concrete indexed listing")}</dt>
+        <dd className="font-semibold">{activation} {searches != null && concrete != null && <bdi dir="ltr">({metric(concrete)} / {metric(searches)})</bdi>}</dd></div>
+      <div className="rounded-lg border border-slate-200 p-3"><dt>{t("חשבונות עם פעולה משמעותית או תוצאת חיפוש", "Accounts with a meaningful action or concrete search result")}</dt>
+        <dd className="font-semibold">{metric(account?.weeklyAccountsWithQualifyingActionOrConcreteSearch)}</dd></div>
+    </dl>
+    <p className="text-sm text-slate-600">{t("חשבונות מחוברים בלבד. הופעת משרה בתוצאות אינה מעידה בהכרח על התאמה או על פתיחת המשרה.", "Signed-in accounts only. A returned listing does not prove good match quality or that the listing was opened.")}</p>
     <h3 className="font-semibold">{t("שימור לאחר אימות החשבון", "Retention after account confirmation")}</h3>
     <div className="grid gap-2 sm:grid-cols-3">{[1,7,30].map(day => {
       const row = account?.retention.find(item => item.day === day);
