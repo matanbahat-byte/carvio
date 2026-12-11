@@ -23,6 +23,13 @@ on:
     - cron: '2,32 6,7,8 * * *'
     # Read-only watchdog after the window: fails the run (red, GitHub notifies) if users were due but no live trigger ran.
     - cron: '40 8 * * *'
+  # Reliable fallback trigger. GitHub scheduled runs were dropped or delayed for hours during the
+  # December 2026 Actions incidents and missed the whole 09:00-10:29 window (Dec 9-11), while
+  # repository_dispatch fires immediately. An external scheduler (e.g. Supabase pg_cron) POSTs a
+  # repository_dispatch with event_type job-radar-live at 09:02 Jerusalem time. The live job's
+  # window check still applies, and one dispatch row per user/day/mode prevents any double send.
+  repository_dispatch:
+    types: [job-radar-live]
 permissions:
   contents: read
 concurrency:
