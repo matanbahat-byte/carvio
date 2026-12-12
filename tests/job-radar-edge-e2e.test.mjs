@@ -160,6 +160,32 @@ test('e2e dry-run: eligible/revoked/unmatched, duplicate tick never re-delivers'
   assert.equal(state.dispatches.filter(d => d.state === 'dry_run_ready').length, 1);
 }));
 
+// Mirrors the dev G2 proof fixture: a daily (7/week, consent v2) QA account is due EVERY day, so a
+// single in-window tick must reach dry_run_ready, and any repeat tick the same day must skip as
+// duplicate_or_revoked. This is the hosted scenario the Dec 11 run could not reach (its 3/week v1
+// fixture was not due on a Friday), proven here against the real path with a synthetic store.
+test('e2e dry-run daily fixture: in-window tick prepares exactly once, repeat tick skips', withFakeTime('2026-11-29T07:30:00Z', async () => {
+  const users = [qa(uid(20), {frequency_per_week: 7, consent_version: 'job-radar-v2'})];
+  const state = freshState(users);
+  const env = envOf({RADAR_PROBE_USER_IDS: users.map(u => u.user_id).join(','), RADAR_PROBE_EMAIL_PREFIX: 'carvio.team+qa'});
+  const run = createEdgeRun(() => fakeClient(state), env, {now: () => new Date(), request: boardFetch, approvedBoards: boards});
+  const call = () => radarEdgeHandle(new Request('https://fn.test/radar-live', {headers: auth}), env, run);
+
+  const r1 = await call();
+  const s1 = await r1.json();
+  assert.equal(r1.status, 200);
+  assert.equal(s1.windowState, 'in');
+  assert.equal(s1.dueToday, 1);
+  assert.equal(s1.results.dry_run_ready, 1);
+  assert.equal(s1.sent, 0);
+
+  const s2 = await (await call()).json();
+  assert.equal(s2.results.dry_run_ready, undefined);
+  assert.equal(s2.codes.duplicate_or_revoked, 1);
+  assert.equal(s2.sent, 0);
+  assert.equal(state.dispatches.filter(d => d.state === 'dry_run_ready').length, 1);
+}));
+
 test('e2e live: ambiguous send is never resent and the heartbeat marks the run failed', withFakeTime('2026-11-29T07:30:00Z', async () => {
   const users = [qa(uid(10)), qa(uid(11))];
   const state = freshState(users);
