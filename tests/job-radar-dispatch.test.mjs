@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {radarScheduleSlot} from '../lib/job-radar-schedule.ts';
 import {radarDispatchFixture} from './fixtures/job-radar-dispatch.mjs';
+
+test('production caps verified matches at three and skips a single reachable result',async()=>{
+ const fixture=radarDispatchFixture({liveEnabled:true});
+ fixture.deps.verifyApplication=async job=>job;
+ assert.deepEqual(await fixture.run('live'),{status:'sent',jobs:3});
+ const sparse=radarDispatchFixture({liveEnabled:true});
+ sparse.deps.verifyApplication=async job=>job.id.endsWith(':1')?job:null;
+ assert.deepEqual(await sparse.run('live'),{status:'skipped',code:'insufficient_verified_matches'});
+ assert.equal(sparse.counts().sends,0);
+});
 test('09:00 Israel time in winter, summer and DST transition weeks; two or three weekly sends',()=>{
  for(const stamp of ['2026-11-29T07:00:00Z','2026-07-05T06:00:00Z','2026-03-29T06:00:00Z','2026-10-25T07:00:00Z'])assert.ok(radarScheduleSlot(new Date(stamp),3));
  assert.equal(radarScheduleSlot(new Date('2026-12-01T07:00:00Z'),2),null);

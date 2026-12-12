@@ -16,13 +16,14 @@ on:
         required: false
         default: ''
   schedule:
-    # Send window: 09:00-10:29 Asia/Jerusalem (bounded catch-up for GitHub's delayed cron, never later in the day).
-    # GitHub cron is UTC only: 06:xx UTC covers summer (IDT, UTC+3), 07:xx UTC covers winter (IST, UTC+2).
-    # Several tries inside the window; the dispatch slot check skips any run outside it, and one dispatch row per
-    # user, day and mode (unique) means a retry can never send twice.
-    - cron: '2,32 6,7,8 * * *'
+    # Start at 09:00 Jerusalem time. Later ticks catch up within the same database slot.
+    - cron: '0,17,47 9 * * *'
+      timezone: Asia/Jerusalem
+    - cron: '12 10 * * *'
+      timezone: Asia/Jerusalem
     # Read-only watchdog after the window: fails the run (red, GitHub notifies) if users were due but no live trigger ran.
-    - cron: '40 8 * * *'
+    - cron: '40 10 * * *'
+      timezone: Asia/Jerusalem
 permissions:
   contents: read
 concurrency:
@@ -52,7 +53,7 @@ jobs:
     # Intentionally unset: merging this file does not activate sending.
     # The repo owner sets the CARVIO_RADAR_LIVE_ENABLED variable to 'true' only after
     # the OAuth consent, production secrets and board permissions are in place.
-    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && inputs.mode != 'dry-run' && inputs.mode != 'watchdog' && github.event.schedule != '40 8 * * *'
+    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'live' || github.event_name == 'schedule' && github.event.schedule != '40 10 * * *')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -77,7 +78,7 @@ jobs:
           RADAR_THROTTLE_MS: '3000'
   watchdog:
     # Read-only. Never touches Gmail, OAuth or the catalog and sends nothing.
-    if: github.event.schedule == '40 8 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
+    if: github.event.schedule == '40 10 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

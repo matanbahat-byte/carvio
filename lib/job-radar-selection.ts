@@ -2,13 +2,13 @@
 import { normalizePublicBoardJobs, type PublicBoard, type PublicJob } from './free-job-sources.ts';
 import { linkedInRoleTerms, providerCountry, suggestedRoleAlternatives } from './job-search.ts';
 
-export type RadarPreferences = { role: string; country: string; city: string; seniority: string };
+export type RadarPreferences = { role: string; country: string; city: string; seniority: string; skills?: string };
 export type RadarSubscription = { enabled: boolean; consentVersion: string; preferences: RadarPreferences };
 // Must be loaded from trusted server storage, never accepted from browser input.
 export type ApprovedRadarBoard = { board: PublicBoard; permissionReference: string };
 export type RadarSnapshot = { board: PublicBoard; fetchedAt: string; payload: unknown };
 export type SentRadarJob = { id: string; url: string };
-// Owner-approved 2026-12-04 (Matan): five public Lever boards, employer-linked postings only. No other sources.
+// Employer-published feeds approved for Job Radar.
 export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'lever', token: 'walkme', company: 'WalkMe' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/walkme; links point to the employer posting' },
   { board: { provider: 'lever', token: 'lendbuzz', company: 'Lendbuzz' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/lendbuzz; links point to the employer posting' },
@@ -29,13 +29,19 @@ export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'greenhouse', token: 'via', company: 'Via' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the legal-hiring boards PR (owner instruction 2026-12-09: open more sources so every registered user gets jobs): employer-published public Greenhouse board https://job-boards.greenhouse.io/via; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'forter', company: 'Forter' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the legal-hiring boards PR (owner instruction 2026-12-09: open more sources so every registered user gets jobs): employer-published public Greenhouse board https://job-boards.greenhouse.io/forter; links point to the employer posting' },
   { board: { provider: 'greenhouse', token: 'transmitsecurity', company: 'Transmit Security' }, permissionReference: 'Owner-approved 2026-12-09 via owner merge of the legal-hiring boards PR (owner instruction 2026-12-09: open more sources so every registered user gets jobs): employer-published public Greenhouse board https://job-boards.greenhouse.io/transmitsecurity; links point to the employer posting' },
+  { board: { provider: 'greenhouse', token: 'datarails', company: 'Datarails' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'guidde', company: 'Guidde' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'mixtiles', company: 'Mixtiles' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'nice', company: 'NICE' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'lever', token: 'metaview', company: 'Metaview' }, permissionReference: 'Employer-published Lever board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'payoneer', company: 'Payoneer' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'eleoshealth', company: 'Eleos Health' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'greenhouse', token: 'TripActions', company: 'Navan' }, permissionReference: 'Employer-published Greenhouse board, listed in the CARVIO Israel index' },
+  { board: { provider: 'lever', token: 'CYE', company: 'CYE' }, permissionReference: 'Employer-published Lever board, listed in the CARVIO Israel index' },
+  { board: { provider: 'lever', token: 'parallelwireless', company: 'Parallel Wireless' }, permissionReference: 'Employer-published Lever board, listed in the CARVIO Israel index' },
 ];
 
-// Owner-approved 2026-12-09 (Matan): "each new user gets as similar jobs as possible, 3 jobs".
-// Direct matches stay strict: fresh postings, role terms and seniority. When a subscriber has
-// fewer than FILL_TARGET direct matches, fill with the closest jobs instead of skipping them:
-// same role terms on the same approved boards, seniority ignored, older postings allowed.
-// Fill never displaces a direct match and never exceeds the direct cap.
+// Direct matches have a shorter freshness window. All candidates must still be on an active feed.
 export const RADAR_DIRECT_WINDOW_DAYS = 14;
 export const RADAR_FILL_WINDOW_DAYS = 45;
 export const RADAR_DEEP_FILL_WINDOW_DAYS = 120;
@@ -43,7 +49,7 @@ export const RADAR_FILL_TARGET = 3;
 export const RADAR_MAX_JOBS = 5;
 
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
-const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
+const contains = (text: string, term: string) => !!term.trim() && (` ${normalized(text)} `).includes(` ${normalized(term)} `);
 const boardKey = (b: PublicBoard) => `${b.provider}:${b.token.toLowerCase()}:${b.region || 'global'}`;
 // Strip tracking params only: employer-hosted boards carry the posting id in the query
 // (e.g. ?gh_jid=...), so removing the whole query would collapse distinct postings into one.
@@ -88,41 +94,54 @@ function level(s: string): string | null {
   if (/\bmanager\b|מנהל|מנהלת/.test(normalized(s))) return 'manager';
   return null;
 }
-// Generic words that do not decide whether a job is similar to the requested role.
 const ROLE_TOKEN_STOPWORDS = new Set(['manager', 'senior', 'junior', 'lead', 'leader', 'head', 'chief', 'principal', 'staff', 'director', 'associate', 'vp', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'group', 'מנהל', 'מנהלת']);
-// One significant-token set per role term; a title is similar when every significant token of
-// ANY single term appears in it. Per-term sets keep Hebrew and English alternatives independent.
-function significantRoleTokenSets(p: RadarPreferences): string[][] {
-  const terms = [...linkedInRoleTerms(p.role), ...suggestedRoleAlternatives(p.role)];
-  return terms.map(term => normalized(term).split(' ').filter(token => token.length > 2 && !ROLE_TOKEN_STOPWORDS.has(token))).filter(tokens => tokens.length > 0);
-}
-// Tier 1: fresh and fully matching (role terms + seniority, up to RADAR_DIRECT_WINDOW_DAYS old).
-// Tier 2: same role terms, seniority ignored, up to RADAR_FILL_WINDOW_DAYS old.
-// Tier 3: every significant role token appears in the title (any order), seniority ignored,
-//         up to RADAR_DEEP_FILL_WINDOW_DAYS old - the "as similar as possible" last resort.
-function matchTier(title: string, days: number, p: RadarPreferences): 1 | 2 | 3 | null {
-  // Unknown requested levels fail closed; unrequested seniority must still match the role.
-  if (p.seniority.trim() && !level(p.seniority)) return null;
-  const terms = [...linkedInRoleTerms(p.role), ...suggestedRoleAlternatives(p.role)];
-  if (terms.some(term => contains(title, term))) {
-    const expected = level(p.seniority) || level(p.role);
-    const actual = level(title);
-    const direct = expected ? actual === expected : !actual;
-    if (direct && days <= RADAR_DIRECT_WINDOW_DAYS) return 1;
-    if (days <= RADAR_FILL_WINDOW_DAYS) return 2;
-    return 3;
-  }
-  // No exact role phrase: admit only via the significant-token similarity rule, always tier 3.
-  const tokenSets = significantRoleTokenSets(p);
-  return tokenSets.some(tokens => tokens.every(token => contains(title, token))) ? 3 : null;
-}
+type MatchTier = 1 | 2 | 3 | 4;
 
+const roleFamilies = [
+  { roles: ['backend engineer', 'backend developer', 'back end engineer'], aliases: ['backend engineer', 'backend developer', 'back end engineer', 'server side engineer', 'server side developer'], adjacent: ['platform engineer', 'distributed systems engineer'], skills: ['distributed systems', 'microservices', 'rest api', 'backend services', 'server side'] },
+  { roles: ['user acquisition', 'user acquisition manager', 'senior user acquisition manager'], aliases: ['user acquisition', 'paid user acquisition'], adjacent: ['performance marketing', 'growth marketing', 'paid social', 'paid media'], skills: ['campaign optimization', 'mobile attribution', 'paid acquisition', 'media buying', 'roas'] },
+  { roles: ['חוקר ראייה וקוגניציה', 'חוקרת ראייה וקוגניציה', 'computer vision researcher', 'vision researcher', 'חוקר ראייה', 'חוקרת ראייה'], aliases: ['computer vision researcher', 'vision researcher', 'computer vision research scientist'], adjacent: ['computer vision engineer', 'vision algorithms', 'perception engineer', 'visual perception', 'cognitive science', 'cognition researcher'], skills: ['computer vision', 'visual perception', 'image processing', 'cognitive science', '3d reconstruction'] },
+  { roles: ['supply chain manager', 'מנהל שרשרת אספקה', 'מנהלת שרשרת אספקה'], aliases: ['supply chain manager', 'manager supply chain'], adjacent: ['supply chain planner', 'procurement manager', 'manager procurement', 'procurement', 'logistics manager', 'head of supply chain', 'director of supply chain'], skills: ['demand planning', 'inventory planning', 'strategic sourcing', 'supplier management', 'supply planning'] },
+  { roles: ['hrbp', 'hr business partner', 'human resources business partner'], aliases: ['hrbp', 'hr business partner', 'human resources business partner', 'people business partner', 'people partner'], adjacent: ['talent acquisition', 'hr operations'], skills: ['employee relations', 'workforce planning', 'manager coaching', 'organizational design'] },
+  { roles: ['data scientist', 'data science', 'מדען נתונים', 'מדענית נתונים'], aliases: ['data scientist', 'data science'], adjacent: ['machine learning engineer', 'data engineer', 'applied scientist', 'ml engineer'], skills: ['statistical modeling', 'machine learning', 'experiment design', 'feature engineering'] },
+  { roles: ['product manager', 'מנהל מוצר', 'מנהלת מוצר'], aliases: ['product manager', 'product management'], adjacent: ['product owner', 'product lead'], skills: ['product roadmap', 'product discovery', 'product strategy', 'customer discovery'] },
+  { roles: ['project manager', 'מנהל פרויקט', 'מנהלת פרויקט', 'מנהל פרויקטים', 'מנהלת פרויקטים'], aliases: ['project manager', 'project lead', 'מנהל פרויקטים', 'מנהלת פרויקטים'], adjacent: ['program manager', 'program lead', 'delivery manager', 'project management officer'], skills: ['project delivery', 'risk management', 'project planning', 'stakeholder management'] },
+];
+function createMatch(p: RadarPreferences) {
+  const expected = level(p.seniority) || level(p.role);
+  const role = normalized(p.role);
+  const family = roleFamilies.find(item => item.roles.includes(role));
+  const direct = linkedInRoleTerms(p.role);
+  const aliases = family?.aliases || suggestedRoleAlternatives(p.role);
+  const tokens = [...direct, ...aliases].map(term => normalized(term).split(' ').filter(token => token.length > 2 && !ROLE_TOKEN_STOPWORDS.has(token))).filter(set => set.length > 0);
+  const skills = [...new Set([...(family?.skills || []), ...(typeof p.skills === 'string' ? p.skills.split(/[,;\n]/) : [])].map(normalized).filter(skill => skill.length >= 3))];
+  return (title: string, description: string, days: number): MatchTier | null => {
+    if (p.seniority.trim() && !expected) return null;
+    const actual = level(title);
+    const sameLevel = expected ? actual === expected : !actual;
+    // Explicit executive/entry mismatches cannot be a fallback for a specified level.
+    if (p.seniority.trim() && actual && actual !== expected && (actual === 'entry' || actual === 'executive' || expected === 'entry' || expected === 'executive')) return null;
+    const exact = direct.some(term => contains(title, term));
+    if (exact && sameLevel && days <= RADAR_DIRECT_WINDOW_DAYS) return 1;
+    if (exact || aliases.some(term => contains(title, term))) {
+      if (sameLevel && days <= RADAR_DIRECT_WINDOW_DAYS && !family) return 1;
+      return days <= RADAR_FILL_WINDOW_DAYS ? 2 : 3;
+    }
+    const related = family?.adjacent.some(term => contains(title, term));
+    // Skill evidence supplements an adjacent title. A generic skill in an unrelated posting cannot qualify it.
+    if (related && skills.filter(skill => contains(description, skill)).length >= 2) return 3;
+    if (related) return 4;
+    if (family) return null;
+    return tokens.some(set => set.every(token => contains(title, token))) ? 4 : null;
+  };
+}
 export function selectRadarJobs(input: {
   subscription: RadarSubscription;
   snapshots: readonly RadarSnapshot[];
   sent: readonly SentRadarJob[] | null; // null means history unavailable: do not risk resends
   now: Date;
   approvedBoards?: readonly ApprovedRadarBoard[];
+  limit?: number;
 }): { jobs: PublicJob[]; blockers: string[] } {
   const { subscription, now } = input;
   const blockers: string[] = [];
@@ -135,7 +154,8 @@ export function selectRadarJobs(input: {
   if (!p.role.trim() || !p.country.trim()) return { jobs: [], blockers: ['incomplete_preferences'] };
   const ids = new Set(input.sent.map(x => x.id));
   const urls = new Set(input.sent.map(x => urlKey(x.url)));
-  const candidates: { job: PublicJob; tier: 1 | 2 | 3 }[] = [];
+  const candidates: { job: PublicJob; tier: MatchTier }[] = [];
+  const match = createMatch(p);
   for (const source of approved) {
     const snapshot = input.snapshots.filter(s => boardKey(s.board) === boardKey(source.board))
       .sort((a,b) => Date.parse(b.fetchedAt) - Date.parse(a.fetchedAt))[0];
@@ -144,13 +164,21 @@ export function selectRadarJobs(input: {
     const raw = source.board.provider === 'greenhouse' ? (snapshot.payload as {jobs?: unknown})?.jobs : snapshot.payload;
     if (!Array.isArray(raw)) { blockers.push(`invalid_source_payload:${boardKey(source.board)}`); continue; }
     // Board API snapshot lists current openings. No search links are accepted.
+    const records = new Map(raw.filter(row => row && typeof row === 'object').map(row => [String(row.id), row]));
     for (const job of normalizePublicBoardJobs(source.board, snapshot.payload)) {
+      const record = records.get(job.id.split(':').at(-1)!)!;
+      if (record.internal_job_id === null || record.closed === true || record.is_active === false) continue;
+      const deadline = record.application_deadline;
+      if (deadline != null && !(Date.parse(deadline) > now.getTime())) continue;
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
       const days = (now.getTime() - posted) / 86_400_000;
       if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
       if (ids.has(job.id) || urls.has(urlKey(job.url))) continue;
       if (!locationMatches(job, p)) continue;
-      const tier = matchTier(job.title, days, p);
+      const description = [record.content, record.descriptionPlain, record.description]
+        .filter((value): value is string => typeof value === 'string').join(' ').slice(0, 16000)
+        .replace(/&lt;[^&]*?&gt;|<[^>]*>/gi, ' ');
+      const tier = match(job.title, description, days);
       if (tier !== null) candidates.push({ job, tier });
     }
   }
@@ -161,8 +189,8 @@ export function selectRadarJobs(input: {
     const key = urlKey(job.url);
     if (ids.has(job.id) || urls.has(key)) continue;
     // Direct matches are capped at RADAR_MAX_JOBS; fill tiers only top up to RADAR_FILL_TARGET.
-    if (jobs.length >= (tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
+    if (jobs.length >= (input.limit ?? (tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET))) continue;
     ids.add(job.id); urls.add(key); jobs.push(job);
   }
   return { jobs, blockers: [...new Set(blockers)] };
-                                 }
+}

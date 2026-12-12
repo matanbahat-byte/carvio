@@ -2,7 +2,7 @@ import process from 'node:process';
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs} from './job-radar-selection.ts';
-import {radarScheduleSlot,radarDueToday,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
+import {radarScheduleSlot,radarDueToday,radarJerusalemDate,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
 export type DispatchMode='dry-run'|'live';
@@ -15,12 +15,12 @@ export type RadarDispatchStore={
  gate(id:string,version:string):Promise<boolean>;
  finish(id:string,state:DispatchOutcome,code:string,providerId?:string):Promise<void>;
 };
-type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
+type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];verifyApplication?:(job:PublicJob)=>Promise<PublicJob|null>;now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
 function radarDispatchSlot(now:Date,frequency:number):string|null {
   // One-off override for an owner-approved late manual run: RADAR_FORCE_SLOT_DATE (YYYY-MM-DD) replaces the
   // windowed 09:00-10:29 slot for users due today. Only the manual workflow_dispatch path can set it.
   const forced=process.env.RADAR_FORCE_SLOT_DATE;
-  if(forced&&/^\d{4}-\d{2}-\d{2}$/.test(forced))return radarDueToday(now,frequency)?forced:null;
+  if(forced&&forced===radarJerusalemDate(now))return radarDueToday(now,frequency)?forced:null;
   return radarScheduleSlot(now,frequency);
 }
 export async function runRadarDispatch(userId:string,deps:Dependencies,mode:DispatchMode='dry-run') {
@@ -41,7 +41,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     if(!slot)return {status:'skipped',code:'outside_schedule'};
     dispatchId=await deps.store.claim(userId,slot,mode,s.updatedAt);
     if(!dispatchId)return {status:'skipped',code:'duplicate_or_revoked'};
-    const selection=(snapshots:RadarSnapshot[],sent:SentRadarJob[]|null)=>selectRadarJobs({subscription:{enabled:s.enabled,consentVersion:s.consentVersion,preferences:s.preferences},snapshots,sent,now:now(),approvedBoards:deps.approvedBoards});
+    const selection=(snapshots:RadarSnapshot[],sent:SentRadarJob[]|null)=>selectRadarJobs({subscription:{enabled:s.enabled,consentVersion:s.consentVersion,preferences:s.preferences},snapshots,sent,now:now(),approvedBoards:deps.approvedBoards,limit:deps.verifyApplication?6:undefined});
     const collected=await deps.collectFresh();
     let picked=selection(collected.snapshots,initial.sent);
     if(!picked.jobs.length){const code=picked.blockers[0]||collected.blockers[0]||'no_new_jobs';await deps.store.finish(dispatchId,'skipped',code);return {status:'skipped',code};}
@@ -51,6 +51,14 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const selected=selection(fresh.snapshots,initial.sent);
     picked={...selected,jobs:selected.jobs.filter(j=>allowed.has(j.id))};
     if(!picked.jobs.length){await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');return {status:'skipped',code:'no_active_relevant_jobs'};}
+    if(deps.verifyApplication){
+      const verified=await Promise.all(picked.jobs.map(deps.verifyApplication));
+      picked.jobs=verified.filter((job):job is PublicJob=>job!==null).slice(0,3);
+      if(picked.jobs.length<2){
+        await deps.store.finish(dispatchId,'skipped','insufficient_verified_matches');
+        return {status:'skipped',code:'insufficient_verified_matches'};
+      }
+    }
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
     const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
     // Dry run never writes public catalog rows or invokes Gmail (including OAuth).
@@ -65,7 +73,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const same=current?.enabled&&current.verified&&current.consentVersion===s.consentVersion&&current.updatedAt===s.updatedAt&&current.email===s.email&&radarDispatchSlot(now(),current.frequency)===slot;
     // The store's history includes this dispatch's reservations: the atomic gate
     // checks real deliveries and consent under a database row lock.
-    const freshEnough=fresh.snapshots.length>0&&fresh.snapshots.every(snapshot=>{const age=now().getTime()-Date.parse(snapshot.fetchedAt);return Number.isFinite(age)&&age>=0&&age<=60000;});
+    const freshEnough=fresh.snapshots.length>0&&fresh.snapshots.filter(snapshot=>picked.jobs.some(job=>job.id.startsWith(snapshot.board.provider+':'+snapshot.board.token+':'))).every(snapshot=>{const age=now().getTime()-Date.parse(snapshot.fetchedAt);return Number.isFinite(age)&&age>=0&&age<=60000;});
     if(!same||!freshEnough||!await deps.store.gate(dispatchId,s.updatedAt)){
       await deps.store.finish(dispatchId,'cancelled','preferences_changed');return {status:'cancelled',code:'preferences_changed'};
     }

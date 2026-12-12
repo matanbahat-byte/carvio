@@ -1,5 +1,5 @@
 // Internal worker helper, never a browser endpoint. Empty approval list blocks all live calls.
-import { publicBoardEndpoint } from './free-job-sources.ts';
+import { publicBoardEndpoint, type PublicJob } from './free-job-sources.ts';
 import { APPROVED_RADAR_BOARDS, type ApprovedRadarBoard, type RadarSnapshot } from './job-radar-selection.ts';
 
 export function createRadarSourceCollector(request: typeof fetch = fetch, approved: readonly ApprovedRadarBoard[] = APPROVED_RADAR_BOARDS) {
@@ -8,24 +8,15 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
   // Large approved boards need headroom: Welo Global's Lever feed is ~7.3MB (2026-12-09)
   // and a fast runner still needs more than 5s to stream it. Fail closed above 12MB.
   const MAX_SOURCE_BYTES = 12_000_000;
-  const SOURCE_TIMEOUT_MS = 20_000;
-  return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
-    const snapshots: RadarSnapshot[] = [];
-    const blockers: string[] = [];
-    if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
-    // Hard per-run budget, sized above the approved board list (12 today) so every approved
-    // board is fetched; repeated users reuse snapshots and in-flight requests.
-    for (const source of approved.slice(0, 20)) {
-      if (!source.permissionReference.trim()) { blockers.push('permission_reference_required'); continue; }
+  const SOURCE_TIMEOUT_MS = 9000;
+  const load = async (source: ApprovedRadarBoard): Promise<RadarSnapshot | string> => {
+      if (!source.permissionReference.trim()) return 'permission_reference_required';
       let endpoint: string;
-      try { endpoint = publicBoardEndpoint(source.board); } catch { blockers.push('invalid_board'); continue; }
+      try { endpoint = publicBoardEndpoint(source.board); } catch { return 'invalid_board'; }
+      if (source.board.provider === 'greenhouse') endpoint += '?content=true';
       const now = Date.now();
       const cached = cache.get(endpoint);
-      if (cached && cached.retryAt > now) {
-        if (cached.snapshot) snapshots.push(cached.snapshot);
-        else blockers.push(`source_backoff:${source.board.token}`);
-        continue;
-      }
+      if (cached && cached.retryAt > now) return cached.snapshot || `source_backoff:${source.board.token}`;
       let task = pending.get(endpoint);
       if (!task) {
         task = (async () => {
@@ -52,7 +43,7 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
             const records = source.board.provider === 'greenhouse' ? (payload as {jobs?:unknown})?.jobs : payload;
             if (!Array.isArray(records)) throw new Error('Invalid source payload');
             const snapshot: RadarSnapshot = { board: source.board, fetchedAt: new Date().toISOString(), payload };
-            cache.set(endpoint, { snapshot, retryAt: Date.now() + 5 * 60_000 });
+            cache.set(endpoint, { snapshot, retryAt: Date.now() + 35_000 });
             return snapshot;
           } catch {
             cache.set(endpoint, { retryAt: Date.now() + 5 * 60_000 });
@@ -61,10 +52,36 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
         })();
         pending.set(endpoint, task);
       }
-      const snapshot = await task;
-      if (snapshot) snapshots.push(snapshot);
-      else blockers.push(`source_unavailable:${source.board.token}`);
+      return await task || `source_unavailable:${source.board.token}`;
+  };
+
+  return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
+    const snapshots: RadarSnapshot[] = [];
+    const blockers: string[] = [];
+    if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
+    const sources = approved.slice(0, 30);
+    for (let start = 0; start < sources.length; start += 6) {
+      const results = await Promise.all(sources.slice(start, start + 6).map(load));
+      for (const result of results) {
+        if (typeof result === 'string') blockers.push(result);
+        else snapshots.push(result);
+      }
     }
     return { snapshots, blockers };
   };
+}
+
+// Use the ATS-hosted posting to check reachability without requesting arbitrary employer hosts.
+export async function verifyRadarApplication(job: PublicJob, request: typeof fetch): Promise<PublicJob | null> {
+  const [provider, board, id] = job.id.split(':');
+  if (!/^[a-z0-9_-]+$/i.test(board || '') || !/^[a-z0-9_-]+$/i.test(id || '')) return null;
+  const host = provider === 'greenhouse' ? 'job-boards.greenhouse.io' : new URL(job.url).hostname;
+  if (provider !== 'greenhouse' && (provider !== 'lever' || !['jobs.lever.co', 'jobs.eu.lever.co'].includes(host))) return null;
+  const path = '/' + board + (provider === 'greenhouse' ? '/jobs/' : '/') + id;
+  const url = 'https://' + host + path;
+  try {
+    const response = await request(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5000), headers: {Accept: 'text/html'} });
+    if (response.body) void response.body.cancel().catch(() => {});
+    return response.ok && response.headers.get('content-type')?.includes('text/html') ? {...job, url} : null;
+  } catch { return null; }
 }

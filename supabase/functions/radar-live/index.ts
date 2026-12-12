@@ -10,6 +10,6 @@ import {radarEdgeHandle} from '../../../lib/job-radar-edge.ts';
 import {createEdgeRun} from '../../../lib/job-radar-edge-run.ts';
 
 const env = (key: string) => Deno.env.get(key);
-const run = createEdgeRun((url, key) => createClient(url, key, {auth: {persistSession: false, autoRefreshToken: false}}), env);
+const run = createEdgeRun((url, key) => createClient(url, key, {auth: {persistSession: false, autoRefreshToken: false}}), env, {verifyApplications: true});
 
 Deno.serve(request => radarEdgeHandle(request, env, run));
