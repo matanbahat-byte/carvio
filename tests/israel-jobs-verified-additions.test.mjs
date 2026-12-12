@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 const json = (stem) => JSON.parse(readFileSync(new URL(`../data/${stem}.json`, import.meta.url)));
 const base = json('israel-jobs-index');
-const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2')];
+const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2'), json('israel-jobs-verified-additions-batch3')];
 const canonical = (url) => {
   const parsed = new URL(url);
   // Employer board pages distinguish jobs only by query id (e.g. ?gh_jid=); keep it so distinct roles are not false duplicates.
@@ -32,9 +32,12 @@ test('the matching snapshot gets additive, duplicate-free batches from registere
   const companies = new Set(base.jobs.map(job => job.company));
   for (const delta of deltas) {
     assert.ok(delta.jobs.length > 0);
+    // New employers must be declared explicitly; each declared name must be genuinely new and used.
+    const declared = new Set(delta.newCompanies || []);
+    for (const name of declared) assert.ok(!companies.has(name) && delta.jobs.some(job => job.company === name));
     for (const job of delta.jobs) {
       assert.ok(!ids.has(job.id) && !links.has(canonical(job.url)));
-      assert.ok(companies.has(job.company));
+      assert.ok(companies.has(job.company) || declared.has(job.company));
       ids.add(job.id); links.add(canonical(job.url));
     }
   }
