@@ -28,7 +28,7 @@ The pin protects against misconfiguration (unpinned env, cross-project URL or JW
 
 ## Hosting limits (documented)
 - Supabase Edge Functions: 150s wall clock (free) / 400s (pro), 256MB. Worst-case capped batch (25 sends x 3s throttle + send latency, plus a few seconds of enumeration) fits in 150s with headroom; `RADAR_MAX_SENDS_PER_RUN` can lower the cap. Per-minute re-ticks absorb partial runs.
-- pg_cron schedules are UTC: winter window ticks `3,33 6,7,8 * * *` cover 09:03-10:33 Jerusalem in winter and summer; the slot check in the code enforces the real 09:00-10:29 window regardless.
+- pg_cron schedules run in the server timezone (pg_cron README: `cron.timezone` postgresql.conf setting, default GMT; Supabase databases run UTC by default; pg_cron has no per-job timezone). The production schedule is therefore UTC `0,30 6,7,8 * * *`, which lands a tick at exactly 09:00 Jerusalem local EVERY day of the year (07:00Z winter, 06:00Z summer) plus in-window retries, while the slot check in the code enforces the real 09:00-10:29 window regardless of season - proven for all 365 days across both DST transitions by `tests/job-radar-cron-schedule.test.mjs`. At deploy time, `show cron.timezone;` confirms the server interprets the schedule as UTC (a non-UTC setting would shift tick times and is caught here, and the function's window check still refuses out-of-window ticks). Cutover order: (1) deploy the function with dry-run config only (no Gmail secrets, no live switch) and verify health/pin refusals; (2) owner adds the Gmail secrets and live switch; (3) create the prod schedule + 10:40 watchdog, then demote the GitHub cron to manual-dispatch fallback. Concurrent operation of both executors is safe by construction: the dispatch claim is unique per user/slot/mode, so a double trigger prepares/sends at most once (proven by the e2e duplicate-tick test). Rollback: unschedule the prod job; the GitHub workflow_dispatch manual path was never disabled and remains the verified fallback (used Dec 10/11).
 
 ## Failure alerting
 - Implemented: every call lands in `net._http_response` (status + outcome JSON) and `cron.job_run_details`. A 10:40 Jerusalem `?mode=watchdog` job returns `missed_trigger` when users were due and no live dispatch row exists; the daily pilot report reads this.
@@ -46,41 +46,7 @@ The pin protects against misconfiguration (unpinned env, cross-project URL or JW
 2. Prove in order: (a) `?mode=health` returns 200 with `projectPinned:true` before any data exists; (b) a call with the pin removed or pointing at another project returns `project_not_pinned`; (c) a dry-run call with no probe users returns `probe_users_required`.
 3. DUE FIXTURE (required for a `dry_run_ready` outcome): the QA-alias account must be due on the test day - set its preference to `frequency_per_week = 7` with `consent_version = 'job-radar-v2'` (due every day), or run on Sun/Tue/Thu with the existing `3`/`job-radar-v1` fixture. Delete any existing dry-run dispatch rows for the QA user for that slot_date first, or the claim skips as `duplicate_or_revoked`. The Dec 11 run proved trigger connectivity and the guard only: its 3/week fixture was not due on a Friday, so no `dry_run_ready` was produced.
 4. AT-MOST-ONCE RUN (required; this design is pending hosted proof at G2): authorize the test as ONE named run with an exact window, not a repeating schedule. On Dec 11 an every-minute `* * * * *` schedule fired twice before manual unschedule, exceeding the approved single invocation. The command below stacks three independent layers: a single scheduled minute (no repeating schedule exists - not a guaranteed single execution), a durable run-id guard plus the exact authorized Asia/Jerusalem window checked with wall-clock `clock_timestamp()` immediately before enqueue (at most one enqueue, ever), and a self-unschedule attempt on the first execution (hygiene so the schedule cannot survive to next year's same minute):
-   ```sql
-   create table if not exists radar_dryrun_guard(run_id text primary key, enqueued_request_id bigint, enqueued_at timestamptz);
-   -- Single scheduled minute: the expression matches exactly one minute (this year), so there is
-   -- no second matching minute to fire again. This is a single scheduled minute, not a guaranteed
-   -- single execution; residual anomalies are bounded by the guard below.
-   select cron.schedule('radar-dryrun-once', '<minute> <hour-utc> <day> <month> *', $cmd$
-     do $$
-     declare inserted_id text;
-     declare req_id bigint;
-     begin
-       insert into radar_dryrun_guard(run_id) values ('<run-id>')
-         on conflict do nothing returning run_id into inserted_id;
-       -- clock_timestamp(): true wall clock at this statement, not transaction-start now() (which
-       -- can be stale if the transaction stalls on a lock). AT TIME ZONE converts the authorized
-       -- local window date-specifically, with no hard-coded winter offset.
-       if inserted_id is not null
-          and clock_timestamp() >= timestamp '<authorized-date> 09:00:00' at time zone 'Asia/Jerusalem'
-          and clock_timestamp() <  timestamp '<authorized-date> 10:30:00' at time zone 'Asia/Jerusalem' then
-         begin
-           select net.http_post(
-             url := 'https://<dev-ref>.supabase.co/functions/v1/radar-live?mode=dry-run',
-             headers := jsonb_build_object('authorization', 'Bearer <RADAR_CRON_SECRET>'))
-           into req_id;
-           update radar_dryrun_guard set enqueued_request_id = req_id, enqueued_at = clock_timestamp()
-             where run_id = inserted_id;
-         exception when others then null;
-         end;
-       end if;
-       begin
-         perform cron.unschedule('radar-dryrun-once');
-       exception when others then null;
-       end;
-     end $$;
-   $cmd$);
-   ```
+   The exact command lives in `scripts/radar-dryrun-once.sql` (fill the placeholders: run-id, the single scheduled minute UTC, authorized Jerusalem date, function URL, bearer). Its command body is executed verbatim by `tests/radar-dryrun-trigger-sql.test.mjs` against a real Postgres engine with stubbed net/cron: first execution enqueues exactly once and records the pg_net request id, a duplicate execution enqueues nothing, an out-of-window execution consumes the run with zero enqueues, self-unschedule is attempted on every execution, and the schedule string is a single minute. The fixed window edges (09:00/10:30 Asia/Jerusalem, incl. DST) are pinned by `tests/job-radar-schedule-window.test.mjs` against the function code.
    Guarantees, stated precisely:
    - Single scheduled minute, not a guaranteed single execution: the expression matches exactly one minute (no repeating schedule to leave behind), but the design does not claim a guaranteed single execution. Residual cases, both contained and observable: (a) a scheduler-internal duplicate launch within the same minute would insert no guard row and produce no second enqueue; (b) if the scheduler misses the minute entirely there is no catch-up - the run does not happen (fail-silent, visible in cron.job_run_details; retry requires a NEW run-id and new approval). Self-unschedule on the first execution remains as hygiene so the schedule cannot survive to next year's same minute.
    - At most ONE enqueue (one pg_net request id) per run-id, ever, and only inside the exact authorized window (start inclusive, cutoff exclusive, Asia/Jerusalem, checked with wall-clock `clock_timestamp()` immediately before enqueue). After the cutoff there are no eligible retries: a later first execution consumes the guard row without enqueuing.
