@@ -1,3 +1,4 @@
+import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '@/lib/israel-apply-board-registry';
 import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
 import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
 import { ISRAEL_ASHBY_BOARDS } from '@/lib/israel-ashby-registry';
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
       return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
     } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
   }
-  const ashby = known && id.startsWith('ashby:') ? ISRAEL_ASHBY_BOARDS.find(b => id.startsWith(`ashby:${b.token}:`)) : undefined;
+  const ashby = known && id.startsWith('ashby:') ? [...ISRAEL_ASHBY_BOARDS, ...ISRAEL_APPLY_ASHBY_BOARDS].find(b => id.startsWith(`ashby:${b.token}:`)) : undefined;
   if (ashby) {
     try {
       const res = await fetch(ashbyEndpoint(ashby), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
     } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
   }
-  const board = known && ISRAEL_JOB_BOARDS.find(b => id.startsWith(`${b.provider}:${b.token}:`));
+  const board = known && [...ISRAEL_JOB_BOARDS, ...ISRAEL_APPLY_PUBLIC_BOARDS].find(b => id.startsWith(`${b.provider}:${b.token}:`));
   if (!known || !board) return new Response('Invalid input', { status: 400, headers });
   try {
     const res = await fetch(publicBoardEndpoint(board), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
