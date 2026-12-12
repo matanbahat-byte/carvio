@@ -36,3 +36,9 @@ test('only a mocked provider acknowledgment reaches simulated success; failure b
  const f=radarDispatchFixture({liveEnabled:true});assert.equal((await f.run('live')).status,'sent');assert.equal(f.events.at(-1).providerId,'mock-provider-id');
  const fail=radarDispatchFixture();fail.deps.collectFresh=async()=>{throw Error('fixture failure');};assert.equal((await fail.run()).status,'failed');assert.equal(fail.events.at(-1).state,'failed');
 });
+test('dry-run probe accounts must match the QA-alias email prefix, not just an id list',async()=>{
+ const ok=radarDispatchFixture({subscription:{email:'carvio.team+qa1@gmail.com'}});ok.deps.probeEmailPrefix='carvio.team+qa';
+ assert.equal((await ok.run()).status,'dry_run_ready');
+ const bad=radarDispatchFixture({subscription:{email:'someone@gmail.com'}});bad.deps.probeEmailPrefix='carvio.team+qa';
+ assert.equal((await bad.run()).code,'probe_domain_required');assert.equal(bad.counts().sends,0);
+});

@@ -60,4 +60,7 @@ test('runner enforces send cap, throttle, and stops on unknown or fatal outcomes
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'failed',code:'wrong_sender'}),sleep});assert.equal(s.stopped,'fatal_wrong_sender');assert.equal(s.checked,1);
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'failed',code:'preparation_failed'}),sleep});assert.equal(s.stopped,'consecutive_failures');assert.equal(s.checked,3);
  s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'skipped'}),sleep});assert.equal(s.checked,10);assert.equal(s.stopped,'');
+ // Wall-clock guardrail: a slow provider can never blow the host budget; unprocessed users stay unclaimed for the next tick.
+ let t=0;s=await runRadarBatch({userIds:ids,dispatch:async()=>{t+=30000;return {status:'sent'};},maxRunMs:60000,now:()=>t,sleep});assert.equal(s.stopped,'time_budget_reached');assert.equal(s.checked,2);
+ s=await runRadarBatch({userIds:ids,dispatch:async()=>({status:'sent'}),maxSends:3,maxRunMs:999999,sleep});assert.equal(s.stopped,'send_cap_reached');
 });
