@@ -9,7 +9,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-const { PGlite } = createRequire(`${process.env.CARVIO_QA_NODE_MODULES || '/tmp/carvio-db-qa/node_modules'}/../package.json`)('@electric-sql/pglite');
+// PGlite is a local-proof harness dependency (same pattern as tests/job-radar-database.mjs): the proof
+// runs where it is installed (CARVIO_QA_NODE_MODULES or /tmp/carvio-db-qa). In environments without it
+// (CI unit-tests) this file SKIPS rather than fails - the runbook claims rest on the local run.
+let PGlite = null;
+try {
+  PGlite = createRequire(`${process.env.CARVIO_QA_NODE_MODULES || '/tmp/carvio-db-qa/node_modules'}/../package.json`)('@electric-sql/pglite').PGlite;
+} catch { console.log('SKIP: @electric-sql/pglite not installed here; run locally for the trigger proof'); }
+if (!PGlite) process.exit(0);
 
 const sqlFile = await readFile(new URL('../scripts/radar-dryrun-once.sql', import.meta.url), 'utf8');
 const commandBody = sqlFile.match(/\$cmd\$([\s\S]*?)\$cmd\$/)[1];
