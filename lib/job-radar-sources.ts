@@ -81,7 +81,19 @@ export async function verifyRadarApplication(job: PublicJob, request: typeof fet
   const url = 'https://' + host + path;
   try {
     const response = await request(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5000), headers: {Accept: 'text/html'} });
-    if (response.body) void response.body.cancel().catch(() => {});
-    return response.ok && response.headers.get('content-type')?.includes('text/html') ? {...job, url} : null;
+    const mediaType = response.headers.get('content-type');
+    if (!response.ok || (mediaType && !mediaType.toLowerCase().includes('text/html'))) {
+      if (response.body) void response.body.cancel().catch(() => {});
+      return null;
+    }
+    const reader = response.body?.getReader();
+    if (!reader) return null;
+    try {
+      const {value} = await reader.read();
+      const prefix = value ? new TextDecoder().decode(value.subarray(0,4096)) : '';
+      return /^\s*(?:<!doctype html\b|<html\b)/i.test(prefix) ? {...job, url} : null;
+    } finally {
+      void reader.cancel().catch(() => {});
+    }
   } catch { return null; }
 }

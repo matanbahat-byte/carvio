@@ -8,9 +8,11 @@ test('checks the official ATS path without following a redirect or fetching empl
  const checked=await verifyRadarApplication(job,async(url,options)=>{
   assert.equal(url,'https://job-boards.greenhouse.io/fixture/jobs/123');
   assert.equal(options.redirect,'manual');
-  return new Response('<p>Apply</p>',{headers:{'content-type':'text/html'}});
+  return new Response('<!doctype html><p>Apply</p>',{headers:{'content-type':'text/html'}});
  });
  assert.equal(checked.url,'https://job-boards.greenhouse.io/fixture/jobs/123');
+ const withoutHeader=await verifyRadarApplication(job,async()=>new Response(new TextEncoder().encode('<html><body>Apply</body></html>')));
+ assert.equal(withoutHeader.url,checked.url);
  assert.equal(await verifyRadarApplication(job,async()=>Response.redirect('https://example.com')),null);
  assert.equal(await verifyRadarApplication(job,async()=>new Response(null,{status:404})),null);
 });
