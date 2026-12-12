@@ -1,0 +1,106 @@
+{
+  "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
+  "baseJobCount": 1892,
+  "jobs": [
+    {
+      "id": "lever:Zadara:db702cfe-e915-4c2a-ba45-48f2277b4c61",
+      "title": "DevOps Engineer",
+      "company": "Zadara",
+      "location": "Tel Aviv",
+      "url": "https://jobs.lever.co/Zadara/db702cfe-e915-4c2a-ba45-48f2277b4c61",
+      "provider": "lever",
+      "postedAt": "2026-12-11T17:12:02.136Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "comeet:jifiti:2E.C62",
+      "title": "Bookkeeper & Payroll Accountant",
+      "company": "Jifiti",
+      "location": "Israel, Modiin",
+      "url": "https://www.comeet.com/jobs/jifiti/47.005/bookkeeper--payroll-accountant/2E.C62",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "ashby:monday.com:34f4e8f4-59a7-412b-b540-f9fc44c0916f",
+      "title": "GTM Engineer - RevAI",
+      "company": "monday.com",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/monday.com/34f4e8f4-59a7-412b-b540-f9fc44c0916f",
+      "provider": "ashby",
+      "postedAt": "2026-12-10T13:03:47.980Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "ashby:monday.com:f584b569-eb43-43ac-9e0e-bde34f423174",
+      "title": "Senior AI Software Engineer - Payments Group",
+      "company": "monday.com",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/monday.com/f584b569-eb43-43ac-9e0e-bde34f423174",
+      "provider": "ashby",
+      "postedAt": "2026-12-10T12:44:25.951Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "ashby:empathy:f9bcfa16-4a07-4be0-86ba-7070c8cef708",
+      "title": "Senior Product Designer",
+      "company": "Empathy",
+      "location": "Tel Aviv, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/empathy/f9bcfa16-4a07-4be0-86ba-7070c8cef708",
+      "provider": "ashby",
+      "postedAt": "2026-12-10T09:19:42.602Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "greenhouse:saltsecurity:5323330007",
+      "title": "Cyber Analyst (Entry Level)",
+      "company": "Salt Security",
+      "location": "Tel Aviv",
+      "url": "https://salt.security/job-board?gh_jid=5323330007",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T17:51:12.000Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "greenhouse:placerlabs:8231471003",
+      "title": "Builder / Engineer",
+      "company": "Placer.ai",
+      "location": "Ramat Gan, Gush Dan, Israel",
+      "url": "https://placer.ai/company/we-are-hiring/?gh_jid=8231471003",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T13:30:19.000Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "greenhouse:placerlabs:8038745003",
+      "title": "DevSecOps Engineer",
+      "company": "Placer.ai",
+      "location": "Ramat Gan, Israel",
+      "url": "https://placer.ai/company/we-are-hiring/?gh_jid=8038745003",
+      "provider": "greenhouse",
+      "postedAt": "2026-10-22T12:55:15.000Z",
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "comeet:mergroup:F7.678",
+      "title": "Senior Security Systems Integrator – Jerusalem",
+      "company": "Mer Group",
+      "location": "Jerusalem, Israel",
+      "url": "https://www.comeet.com/jobs/mergroup/0B.00B/senior-security-systems-integrator--jerusalem/F7.678",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    },
+    {
+      "id": "greenhouse:unframe:5074281101",
+      "title": "Regional GM - TLV",
+      "company": "Unframe",
+      "location": "Tel Aviv-Yafo, Tel Aviv District, Israel",
+      "url": "https://job-boards.eu.greenhouse.io/unframe/jobs/5074281101",
+      "provider": "greenhouse",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T05:57:00Z"
+    }
+  ]
+}
