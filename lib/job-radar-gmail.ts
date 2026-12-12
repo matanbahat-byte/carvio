@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {Buffer} from 'node:buffer';
 import {RADAR_SENDER} from './job-radar-schedule.ts';
 export type RadarMessage = {subject:string;html:string;text:string;unsubscribeUrl?:string};
 export type GmailCredentials = {clientId:string;clientSecret:string;refreshToken:string};

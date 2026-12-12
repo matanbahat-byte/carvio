@@ -6,7 +6,7 @@ import {createRadarSourceCollector} from './job-radar-sources.ts';
 import {APPROVED_RADAR_BOARDS,type ApprovedRadarBoard,type RadarSnapshot} from './job-radar-selection.ts';
 import {prepareRadarEmail} from './job-radar-email.ts';
 import {createRadarGmailTransport,type GmailCredentials} from './job-radar-gmail.ts';
-export function createRadarWorker(client:SupabaseClient,options:{credentials?:GmailCredentials;approvedBoards?:readonly ApprovedRadarBoard[];request?:typeof fetch;liveEnabled?:boolean;postalAddress?:string}={}) {
+export function createRadarWorker(client:SupabaseClient,options:{credentials?:GmailCredentials;approvedBoards?:readonly ApprovedRadarBoard[];request?:typeof fetch;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string;now?:()=>Date}={}) {
  let latest:{snapshots:RadarSnapshot[];blockers:string[]}|null=null;
  let collectedAt=0;let sourceCalls=0;
  const request:typeof fetch=async(input,init)=>{
@@ -17,6 +17,6 @@ export function createRadarWorker(client:SupabaseClient,options:{credentials?:Gm
   if(latest&&Date.now()-collectedAt<30000)return latest;
   latest=await createRadarSourceCollector(request,options.approvedBoards||APPROVED_RADAR_BOARDS)();collectedAt=Date.now();return latest;
  };
- const deps={store:createRadarDispatchStore(client),collectFresh,publish:(input:Parameters<typeof prepareRadarEmail>[1])=>prepareRadarEmail(client,input),transport:options.credentials?createRadarGmailTransport(options.credentials,options.request):undefined,liveEnabled:options.liveEnabled===true,postalAddress:options.postalAddress,approvedBoards:options.approvedBoards};
+ const deps={store:createRadarDispatchStore(client),collectFresh,publish:(input:Parameters<typeof prepareRadarEmail>[1])=>prepareRadarEmail(client,input),transport:options.credentials?createRadarGmailTransport(options.credentials,options.request):undefined,liveEnabled:options.liveEnabled===true,postalAddress:options.postalAddress,approvedBoards:options.approvedBoards,probeEmailPrefix:options.probeEmailPrefix,now:options.now};
  return {dispatch:(userId:string,mode:DispatchMode='dry-run')=>runRadarDispatch(userId,deps,mode)};
 }
