@@ -9,6 +9,7 @@ const base = snapshot as IsraelJobsIndex;
 // rebuild supersedes them, rather than carrying forward potentially closed jobs.
 const matchesBase = (delta: { baseGeneratedAt: string; baseJobCount: number }) =>
   base.generatedAt === delta.baseGeneratedAt && base.jobs.length === delta.baseJobCount;
+const appended: IsraelJobsIndex['jobs'] = [...base.jobs, ...additions.jobs as IsraelJobsIndex['jobs'], ...additionsBatch2.jobs as IsraelJobsIndex['jobs'], ...additionsBatch3.jobs as IsraelJobsIndex['jobs']];
 export const israelJobsIndex: IsraelJobsIndex = matchesBase(additions) && matchesBase(additionsBatch2) && matchesBase(additionsBatch3)
-  ? { ...base, jobs: [...base.jobs, ...additions.jobs as IsraelJobsIndex['jobs'], ...additionsBatch2.jobs as IsraelJobsIndex['jobs'], ...additionsBatch3.jobs as IsraelJobsIndex['jobs']] }
+  ? { ...base, jobs: appended, companyCount: new Set(appended.map(job => job.company)).size }
   : base;
