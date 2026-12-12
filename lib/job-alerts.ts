@@ -16,7 +16,7 @@ export function alertFrequencyLabel(frequency: number, he: boolean): string {
   if (frequency === 3) return he ? '3 פעמים בשבוע' : '3 times a week';
   return he ? 'לפי ההעדפות שנשמרו' : 'As saved';
 }
-export type PendingAlert = { role: string; country: string; city: string; frequency: 1 | 2 | 3 | 7 };
+export type PendingAlert = { role: string; country: string; city: string; frequency: 1 | 2 | 3 | 7; origin?: 'search_results'; guest?: boolean; at?: number };
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 120) : '');
 // Pending choices only prefill the form after sign-in. They are never consent.
 export function parsePendingAlert(raw: string | null): PendingAlert | null {
@@ -25,6 +25,22 @@ export function parsePendingAlert(raw: string | null): PendingAlert | null {
     const v = JSON.parse(raw) as Record<string, unknown>;
     const role = clean(v.role), country = clean(v.country);
     if (!role || !country || (v.frequency !== 7 && v.frequency !== 1 && v.frequency !== 2 && v.frequency !== 3)) return null;
-    return { role, country, city: clean(v.city), frequency: v.frequency as PendingAlert['frequency'] };
+    const from = v.origin === 'search_results';
+    return { role, country, city: clean(v.city), frequency: v.frequency as PendingAlert['frequency'],
+      ...(from ? { origin: 'search_results' as const, guest: v.guest !== false, ...(typeof v.at === 'number' && Number.isFinite(v.at) ? { at: v.at } : {}) } : {}) };
   } catch { return null; }
+}
+
+// Search-results opt-in: the criteria of the search the visitor just ran, kept on this device only
+// until they confirm after sign-in. Never consent, never sent to analytics.
+export function searchResultsPending(input: { role: string; country: string; city: string }, guest: boolean, now = Date.now()): PendingAlert | null {
+  const role = clean(input.role), country = clean(input.country);
+  if (!role || !country) return null;
+  return { role, country, city: clean(input.city), frequency: ONE_CLICK_ALERT_FREQUENCY, origin: 'search_results', guest, at: now };
+}
+// A guest counts as a new signup only when the account was created after they clicked the offer.
+export function optInAccountKind(pending: PendingAlert | null, userCreatedAt: string | undefined): 'signed_in' | 'new_account' | 'existing_account' {
+  if (!pending || pending.guest === false) return 'signed_in';
+  const created = userCreatedAt ? Date.parse(userCreatedAt) : NaN;
+  return Number.isFinite(created) && typeof pending.at === 'number' && created >= pending.at - 60_000 ? 'new_account' : 'existing_account';
 }
