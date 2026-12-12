@@ -42,11 +42,50 @@ The pin protects against misconfiguration (unpinned env, cross-project URL or JW
 
 ## Dev milestone (no sends, no production; requires verified dev access)
 0. ISOLATED HEALTH-ONLY CHECKPOINT: deploy with ONLY `RADAR_CRON_SECRET` set (no DB credentials, no pin, no Gmail, no live switch). Every data mode then fails closed by construction (`project_not_pinned`); only `?mode=health` answers 200. Verify exactly that: health 200 with `projectPinned:false`, dry-run/watchdog/live 403, no bearer 401. No reachable data mode exists in this configuration. Before even this, a separate dependency-free health-only probe (`probes/radar-health-probe.ts`, see `docs/job-radar-health-probe.md`) proves the hosting path itself; it is staged, not deployed, and is never part of this function.
-1. Deploy the function to carvio-dev only. Set ONLY: `RADAR_SUPABASE_URL`, `RADAR_SUPABASE_SERVICE_ROLE_KEY` (dev), `RADAR_EXPECTED_PROJECT_REF` (dev project ref), `RADAR_PROBE_USER_IDS` (QA-alias test account ids), `RADAR_PROBE_EMAIL_PREFIX` (`carvio.team+qa`) and a dedicated `RADAR_CRON_SECRET` in Vault. Do NOT set Gmail secrets or `RADAR_LIVE_ENABLED`.
+1. Deploy the function to carvio-dev only (requires a fresh owner-issued, scoped token for deploy/readback/delete - the Dec 11 token was revoked after that run). Set ONLY: `RADAR_SUPABASE_URL`, `RADAR_SUPABASE_SERVICE_ROLE_KEY` (dev), `RADAR_EXPECTED_PROJECT_REF` (dev project ref), `RADAR_PROBE_USER_IDS` (QA-alias test account ids), `RADAR_PROBE_EMAIL_PREFIX` (`carvio.team+qa`) and a dedicated `RADAR_CRON_SECRET` in Vault. Do NOT set Gmail secrets or `RADAR_LIVE_ENABLED`. The single scheduled tick must land inside 09:00-10:29 Jerusalem or the window guard correctly refuses with `nothing_due_today` (windowState `after`).
 2. Prove in order: (a) `?mode=health` returns 200 with `projectPinned:true` before any data exists; (b) a call with the pin removed or pointing at another project returns `project_not_pinned`; (c) a dry-run call with no probe users returns `probe_users_required`.
-3. Schedule `radar-live-dryrun` on `*/5 * * * *` calling `?mode=dry-run` with the bearer; also `radar-live-watchdog` at `40 8 * * *`.
-4. Expect: `net._http_response` 200 rows with `dry_run_ready`/skip outcomes and `sent:0`; dry-run claims visible ONLY for probe accounts in dev `job_radar_dispatches`; unauthorized calls return 401. Record real per-run wall clock from `net._http_response`; if p95 approaches the budget, lower `RADAR_MAX_SENDS_PER_RUN`/`RADAR_MAX_RUN_MS` before the live gate.
-5. Cleanup: `select cron.unschedule('radar-live-dryrun');` (and watchdog job) when evidence is collected.
+3. DUE FIXTURE (required for a `dry_run_ready` outcome): the QA-alias account must be due on the test day - set its preference to `frequency_per_week = 7` with `consent_version = 'job-radar-v2'` (due every day), or run on Sun/Tue/Thu with the existing `3`/`job-radar-v1` fixture. Delete any existing dry-run dispatch rows for the QA user for that slot_date first, or the claim skips as `duplicate_or_revoked`. The Dec 11 run proved trigger connectivity and the guard only: its 3/week fixture was not due on a Friday, so no `dry_run_ready` was produced.
+4. AT-MOST-ONCE RUN (required; this design is pending hosted proof at G2): authorize the test as ONE named run with an exact window, not a repeating schedule. The trigger gate lives in the SQL itself; self-unschedule alone is NOT a hard guarantee (the unschedule call can fail after a successful enqueue, the scheduler can fire late or twice, and a dropped unschedule leaves an every-minute job executing). On Dec 11 an every-minute `* * * * *` schedule fired twice before manual unschedule, exceeding the approved single invocation. The command must gate the enqueue on a durable run-id guard AND the exact authorized window in Asia/Jerusalem, checked at execution immediately before enqueue, and must attempt self-unschedule on every execution:
+   ```sql
+   create table if not exists radar_dryrun_guard(run_id text primary key, enqueued_request_id bigint, enqueued_at timestamptz);
+   select cron.schedule('radar-dryrun-once', '* * * * *', $cmd$
+     do $$
+     declare inserted_id text;
+     declare req_id bigint;
+     begin
+       insert into radar_dryrun_guard(run_id) values ('<run-id>')
+         on conflict do nothing returning run_id into inserted_id;
+       -- clock_timestamp(): true wall clock at this statement, not transaction-start now() (which
+       -- can be stale if the transaction stalls on a lock). AT TIME ZONE converts the authorized
+       -- local window date-specifically, with no hard-coded winter offset.
+       if inserted_id is not null
+          and clock_timestamp() >= timestamp '<authorized-date> 09:00:00' at time zone 'Asia/Jerusalem'
+          and clock_timestamp() <  timestamp '<authorized-date> 10:30:00' at time zone 'Asia/Jerusalem' then
+         begin
+           select net.http_post(
+             url := 'https://<dev-ref>.supabase.co/functions/v1/radar-live?mode=dry-run',
+             headers := jsonb_build_object('authorization', 'Bearer <RADAR_CRON_SECRET>'))
+           into req_id;
+           update radar_dryrun_guard set enqueued_request_id = req_id, enqueued_at = clock_timestamp()
+             where run_id = inserted_id;
+         exception when others then null;
+         end;
+       end if;
+       begin
+         perform cron.unschedule('radar-dryrun-once');
+       exception when others then null;
+       end;
+     end $$;
+   $cmd$);
+   ```
+   Guarantees, stated precisely:
+   - At most ONE enqueue (one pg_net request id) per run-id, ever, and only inside the exact authorized window (start inclusive, cutoff exclusive, Asia/Jerusalem, checked with wall-clock `clock_timestamp()` immediately before enqueue). After the cutoff there are no eligible retries: a later first execution consumes the guard row without enqueuing.
+   - Queued-before-cutoff vs delivered-after: pg_net delivery is asynchronous, so a request enqueued at 10:29:59 may be delivered after 10:30. The no-send guarantee does NOT depend on the trigger-side window: the edge function independently enforces the 09:00-10:29 Jerusalem slot at delivery time and refuses with `nothing_due_today`, and `RADAR_FORCE_SLOT_DATE` is never set on this function.
+   - NOT single-execution: a leftover schedule may keep executing every minute. Every execution beyond the first approved invocation is a deviation from the one-tick approval even when it enqueues nothing - the guard contains it (zero additional requests) and `cron.job_run_details` makes it observable, and the G2 evidence report must state any such deviation. Self-unschedule remains required hygiene.
+   - Failure semantics: guard-insert failure -> the block errors, zero requests, schedule stays (each further execution is a reportable deviation, still zero requests). Enqueue failure after a successful guard insert -> run consumed with `enqueued_request_id` NULL, zero requests, fail-closed (retry requires a NEW run-id and new approval). Delivery failure after enqueue -> recorded in `net._http_response` under the request id, run consumed, no retry. Unschedule failure after an enqueue -> exactly one request ever, extra executions visible and reported as above.
+   - The function-side claim (`claim_radar_dispatch`, unique per user/slot/mode) remains the durable backstop: even a hypothetical second request could not produce a second dispatch.
+5. Expect (the observable bound, counting request IDs not just 200s): exactly ONE `radar_dryrun_guard` row, with `enqueued_request_id` set in the clean case; the request id is the enqueue count. `cron.job_run_details` execution count is 1 in the clean case (more = contained deviation, reported). `net._http_response` rows are read by request id and status: exactly 1 row with the 200 outcome in the clean case; 0 rows at read time means still pending OR failed - re-read until a row appears or a timeout deems it failed, never count 0 as success. Exactly one dry-run dispatch row for the QA account in dev `job_radar_dispatches` with `dry_run_ready:1` and `sent:0`; any repeat tick reaching the function skips `duplicate_or_revoked` (covered by `tests/job-radar-edge-e2e.test.mjs`: 'e2e dry-run daily fixture'). Unauthorized calls return 401. Record real per-run wall clock from `net._http_response`; if p95 approaches the budget, lower `RADAR_MAX_SENDS_PER_RUN`/`RADAR_MAX_RUN_MS` before the live gate.
+6. Cleanup (all verified, as on Dec 11): `select cron.unschedule('radar-dryrun-once');` (no-op if self-unscheduled), `drop table radar_dryrun_guard;`, delete the function, delete the QA fixture rows, delete all function secrets via the dashboard, revoke the scoped token, delete local credential copies.
 
 Fixture independence: higher-order dispatch semantics (claim dedupe, unknown-never-resend, failure stop rules, time budget, probe-prefix refusal) are proven in Node against synthetic fake stores only - no shared dev/prod user state is involved. `tests/job-radar-edge-e2e.test.mjs` runs full synthetic end-to-end automatic runs through the REAL path (edge handler -> `lib/job-radar-edge-run.ts` composition -> real worker + real dispatch store over a fake supabase client, real runner): eligible/revoked/unmatched outcomes, duplicate ticks never re-delivering, ambiguous sends never retried with the heartbeat marking the run failed, wall-clock budget cutoff deferring unclaimed users to the next tick, and watchdog missed-trigger -> `/fail` vs observed trigger -> ok. The dev dry-run probe touches only dedicated QA-alias accounts named in `RADAR_PROBE_USER_IDS` AND matching `RADAR_PROBE_EMAIL_PREFIX` (server-side email check in the dispatch path), never real subscribers. Watchdog mode returns aggregate counts only (no per-user data) and requires the project pin.
 
