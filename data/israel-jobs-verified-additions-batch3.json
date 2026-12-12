@@ -1,0 +1,507 @@
+{
+  "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
+  "baseJobCount": 1892,
+  "newCompanies": [
+    "Avon AI",
+    "Blaise",
+    "Echo",
+    "Huskeys",
+    "Irregular",
+    "Omnea",
+    "Ora Labs",
+    "Semperis",
+    "Sensi.AI"
+  ],
+  "jobs": [
+    {
+      "id": "ashby:huskeys:6e9043ca-b113-4e5b-aae4-36337b42412b",
+      "title": "Senior Security Researcher",
+      "company": "Huskeys",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/huskeys/6e9043ca-b113-4e5b-aae4-36337b42412b",
+      "provider": "ashby",
+      "postedAt": "2026-10-12T06:17:37.243Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:huskeys:e9525a3a-1cc8-4ad5-adeb-b400568a3d74",
+      "title": "Senior Backend Engineer",
+      "company": "Huskeys",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/huskeys/e9525a3a-1cc8-4ad5-adeb-b400568a3d74",
+      "provider": "ashby",
+      "postedAt": "2026-10-25T15:38:18.281Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:huskeys:d66df530-c2ec-4be3-95b5-8de8b9ed49af",
+      "title": "Senior Product Manager",
+      "company": "Huskeys",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/huskeys/d66df530-c2ec-4be3-95b5-8de8b9ed49af",
+      "provider": "ashby",
+      "postedAt": "2026-12-10T07:04:34.106Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:huskeys:742dbae5-67b3-48d3-8df8-a795d3134eb0",
+      "title": "Personal Assistant",
+      "company": "Huskeys",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/huskeys/742dbae5-67b3-48d3-8df8-a795d3134eb0",
+      "provider": "ashby",
+      "postedAt": "2026-11-16T12:56:00.751Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:sensi-ai:e500e2f2-a062-4ef2-a020-543256526f43",
+      "title": "Head of Platform",
+      "company": "Sensi.AI",
+      "location": "Tel Aviv, IL, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/sensi-ai/e500e2f2-a062-4ef2-a020-543256526f43",
+      "provider": "ashby",
+      "postedAt": "2026-12-08T20:40:36.812Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:sensi-ai:46e789a0-44bc-4fa0-a525-ffec08bba0f1",
+      "title": "Senior Data Scientist",
+      "company": "Sensi.AI",
+      "location": "Tel Aviv, IL, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/sensi-ai/46e789a0-44bc-4fa0-a525-ffec08bba0f1",
+      "provider": "ashby",
+      "postedAt": "2026-12-09T15:07:27.567Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:sensi-ai:6ecb44ba-f185-4689-90f1-01338b866365",
+      "title": "Senior Product Designer",
+      "company": "Sensi.AI",
+      "location": "Tel Aviv, IL, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/sensi-ai/6ecb44ba-f185-4689-90f1-01338b866365",
+      "provider": "ashby",
+      "postedAt": "2026-12-08T20:37:26.261Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:sensi-ai:54786c17-2534-4779-a2fc-bc9cd1365a44",
+      "title": "Senior Software Engineer",
+      "company": "Sensi.AI",
+      "location": "Tel Aviv, IL, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/sensi-ai/54786c17-2534-4779-a2fc-bc9cd1365a44",
+      "provider": "ashby",
+      "postedAt": "2026-12-08T20:44:22.742Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:sensi-ai:b9cb4f91-f731-47d9-a00b-ee643ec42b7d",
+      "title": "Senior Platform Engineer",
+      "company": "Sensi.AI",
+      "location": "Tel Aviv, IL, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/sensi-ai/b9cb4f91-f731-47d9-a00b-ee643ec42b7d",
+      "provider": "ashby",
+      "postedAt": "2026-12-09T15:06:26.219Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:c42b77fc-e037-4cfc-9a28-165d9ddf2173",
+      "title": "Backend Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/c42b77fc-e037-4cfc-9a28-165d9ddf2173",
+      "provider": "ashby",
+      "postedAt": "2026-08-24T12:40:15.358Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:987db0fe-1d1e-475a-bb06-927e4aac4f89",
+      "title": "DevOps Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/987db0fe-1d1e-475a-bb06-927e4aac4f89",
+      "provider": "ashby",
+      "postedAt": "2026-08-10T08:22:42.359Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:7fd141ce-ef91-4436-9379-09a258351ec4",
+      "title": "Full Stack Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/7fd141ce-ef91-4436-9379-09a258351ec4",
+      "provider": "ashby",
+      "postedAt": "2026-08-10T08:23:22.901Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:b4067e8d-a965-46ad-9e70-2ab2a1411705",
+      "title": "Low Level Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/b4067e8d-a965-46ad-9e70-2ab2a1411705",
+      "provider": "ashby",
+      "postedAt": "2026-08-10T08:23:54.797Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:e0b633dd-a320-48b7-90b7-fe717ed713eb",
+      "title": "Product Manager",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/e0b633dd-a320-48b7-90b7-fe717ed713eb",
+      "provider": "ashby",
+      "postedAt": "2026-08-10T08:28:05.785Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:d2b3b9d0-7d0b-44cc-bdb8-f7ec2e69b8d4",
+      "title": "Product Manager, Infrastructure",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/d2b3b9d0-7d0b-44cc-bdb8-f7ec2e69b8d4",
+      "provider": "ashby",
+      "postedAt": "2026-08-10T08:28:57.808Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:1a8a6b88-0103-40fc-8bbe-29d224681bed",
+      "title": "Security Researcher",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/1a8a6b88-0103-40fc-8bbe-29d224681bed",
+      "provider": "ashby",
+      "postedAt": "2026-08-09T08:06:47.317Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:78f3d047-f507-4170-82f6-4b2029c9c33b",
+      "title": "AI Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/78f3d047-f507-4170-82f6-4b2029c9c33b",
+      "provider": "ashby",
+      "postedAt": "2026-07-20T12:17:48.346Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:4d51d4f2-d7cf-4a54-99fc-8c145f6ff979",
+      "title": "Software Engineer",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/4d51d4f2-d7cf-4a54-99fc-8c145f6ff979",
+      "provider": "ashby",
+      "postedAt": "2026-09-02T12:48:45.706Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:echo.ai:2305a70a-f3ad-4ae7-92e0-57f0d59c4415",
+      "title": "Product Marketing Manager",
+      "company": "Echo",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/echo.ai/2305a70a-f3ad-4ae7-92e0-57f0d59c4415",
+      "provider": "ashby",
+      "postedAt": "2026-11-06T07:58:15.618Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:7e8a2432-0ed7-4fd7-8bcd-d0d89db663b3",
+      "title": "Research Engineer",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/7e8a2432-0ed7-4fd7-8bcd-d0d89db663b3",
+      "provider": "ashby",
+      "postedAt": "2026-06-10T07:54:52.967Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:69966779-e3e7-4ffa-a691-329b86dbf53d",
+      "title": "Technical Policy Researcher",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/69966779-e3e7-4ffa-a691-329b86dbf53d",
+      "provider": "ashby",
+      "postedAt": "2025-07-22T10:04:34.568Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:7a9dde60-14ab-4296-b355-63f2564263e0",
+      "title": "Cyber Researcher",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/7a9dde60-14ab-4296-b355-63f2564263e0",
+      "provider": "ashby",
+      "postedAt": "2025-07-22T10:07:02.630Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:e00583a3-5fa9-4133-8d8d-5751e8f2e103",
+      "title": "AI Researcher",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/e00583a3-5fa9-4133-8d8d-5751e8f2e103",
+      "provider": "ashby",
+      "postedAt": "2026-09-21T11:08:30.378Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:3258b769-ba83-49fa-ba11-8cb98494dee9",
+      "title": "Senior Software Engineer",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/3258b769-ba83-49fa-ba11-8cb98494dee9",
+      "provider": "ashby",
+      "postedAt": "2025-11-26T12:52:47.327Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:87328861-4fc4-4846-a472-a56ba3511d6f",
+      "title": "Senior DevOps Engineer",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/87328861-4fc4-4846-a472-a56ba3511d6f",
+      "provider": "ashby",
+      "postedAt": "2026-02-09T14:42:30.147Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:9dc9f115-55e1-4c74-b022-51bf94b467d9",
+      "title": "Senior Full-Stack Engineer",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/9dc9f115-55e1-4c74-b022-51bf94b467d9",
+      "provider": "ashby",
+      "postedAt": "2026-06-01T15:38:36.255Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:59b0848d-58b9-417a-954b-38de0a07ce18",
+      "title": "Senior Talent Acquisition Partner",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/59b0848d-58b9-417a-954b-38de0a07ce18",
+      "provider": "ashby",
+      "postedAt": "2026-11-24T07:24:03.038Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:86e2f595-e96d-41cb-9977-3fcef60ed2b3",
+      "title": "Operations Manager",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/86e2f595-e96d-41cb-9977-3fcef60ed2b3",
+      "provider": "ashby",
+      "postedAt": "2026-10-22T14:53:47.483Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:irregular:feb00925-54e7-44e4-9bdd-8facfa3e5290",
+      "title": "Administrative Assistant",
+      "company": "Irregular",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/Irregular/feb00925-54e7-44e4-9bdd-8facfa3e5290",
+      "provider": "ashby",
+      "postedAt": "2026-12-02T16:48:11.733Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:blaise:ffca6dfc-afba-4fa3-b3ca-35a4a3288e73",
+      "title": "Senior Backend Engineer",
+      "company": "Blaise",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/blaise/ffca6dfc-afba-4fa3-b3ca-35a4a3288e73",
+      "provider": "ashby",
+      "postedAt": "2026-12-01T13:43:31.678Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:blaise:c1988ea5-d6d5-4786-9dde-c9559679365c",
+      "title": "AI Engineer",
+      "company": "Blaise",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/blaise/c1988ea5-d6d5-4786-9dde-c9559679365c",
+      "provider": "ashby",
+      "postedAt": "2026-12-01T13:44:45.951Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:blaise:d7213bae-ff20-477c-9d12-78caded13bfb",
+      "title": "Business Operations Manager",
+      "company": "Blaise",
+      "location": "Tel Aviv, Israel, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/blaise/d7213bae-ff20-477c-9d12-78caded13bfb",
+      "provider": "ashby",
+      "postedAt": "2026-12-01T13:45:38.803Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:af6728ef-7a8a-42c9-8a4e-8bb8661f97ba",
+      "title": "Marketing Lead",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/af6728ef-7a8a-42c9-8a4e-8bb8661f97ba",
+      "provider": "ashby",
+      "postedAt": "2026-11-18T15:58:53.196Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:7534c5c7-921f-4dfa-82f1-df94a236390e",
+      "title": "Software Engineer",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/7534c5c7-921f-4dfa-82f1-df94a236390e",
+      "provider": "ashby",
+      "postedAt": "2026-11-18T16:28:35.212Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:309fc74c-dd75-4d47-9c15-694ba5ca15dd",
+      "title": "AI Researcher",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/309fc74c-dd75-4d47-9c15-694ba5ca15dd",
+      "provider": "ashby",
+      "postedAt": "2026-11-18T16:33:20.030Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:0e61961e-8ce0-43d2-a547-a4b3952e36cf",
+      "title": "Product Manager",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/0e61961e-8ce0-43d2-a547-a4b3952e36cf",
+      "provider": "ashby",
+      "postedAt": "2026-11-18T16:26:45.798Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:2dc86661-a72c-4413-8fc6-84867334c331",
+      "title": "AI Research Associate",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/2dc86661-a72c-4413-8fc6-84867334c331",
+      "provider": "ashby",
+      "postedAt": "2026-12-09T15:51:32.462Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:ora:c4893f02-c64f-4854-a7a8-4cf4312c7ddf",
+      "title": "Product Designer",
+      "company": "Ora Labs",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/ora/c4893f02-c64f-4854-a7a8-4cf4312c7ddf",
+      "provider": "ashby",
+      "postedAt": "2026-11-18T16:34:22.889Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:3f94a301-ea11-457f-b98c-db36c6eb995e",
+      "title": "Cloud Architect",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/3f94a301-ea11-457f-b98c-db36c6eb995e",
+      "provider": "ashby",
+      "postedAt": "2026-11-13T21:56:49.688Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:3491def1-f0a7-4e51-83e1-8501602738e2",
+      "title": "Director, Security Operations",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/3491def1-f0a7-4e51-83e1-8501602738e2",
+      "provider": "ashby",
+      "postedAt": "2026-11-23T17:24:20.444Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:ab374b87-8b60-4ede-a6b6-13c6289acab4",
+      "title": "Product Support Engineer",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/ab374b87-8b60-4ede-a6b6-13c6289acab4",
+      "provider": "ashby",
+      "postedAt": "2026-12-03T14:34:05.902Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:711a8cca-bbad-4530-a5b0-68b988a94265",
+      "title": "Solution Architect",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/711a8cca-bbad-4530-a5b0-68b988a94265",
+      "provider": "ashby",
+      "postedAt": "2026-12-01T11:38:00.182Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:06730f38-f96a-40c7-b5a4-6c2e2b7d41e9",
+      "title": "Devops Engineering Team Lead",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/06730f38-f96a-40c7-b5a4-6c2e2b7d41e9",
+      "provider": "ashby",
+      "postedAt": "2026-12-01T19:43:43.361Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:16f175af-ad0e-4151-b707-f8225b9a4b50",
+      "title": "Senior C++ Engineer",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/16f175af-ad0e-4151-b707-f8225b9a4b50",
+      "provider": "ashby",
+      "postedAt": "2026-10-29T16:45:03.780Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:71a75c54-c53c-41bc-bbae-4109f0858009",
+      "title": "HR Generalist – Maternity Leave Replacement",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/71a75c54-c53c-41bc-bbae-4109f0858009",
+      "provider": "ashby",
+      "postedAt": "2026-11-01T07:50:54.551Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:semperis:3fcdfa95-56cf-4c43-af9a-800369258bfb",
+      "title": "Senior DevOps Engineer",
+      "company": "Semperis",
+      "location": "Tel Aviv, Tel Aviv, Israel",
+      "url": "https://jobs.ashbyhq.com/semperis/3fcdfa95-56cf-4c43-af9a-800369258bfb",
+      "provider": "ashby",
+      "postedAt": "2026-12-02T17:15:22.353Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:Omnea:21503e61-e5bf-43ba-9fd7-18d2637b9120",
+      "title": "Founding Enterprise Account Executive, Israel",
+      "company": "Omnea",
+      "location": "Tel Aviv, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/Omnea/21503e61-e5bf-43ba-9fd7-18d2637b9120",
+      "provider": "ashby",
+      "postedAt": "2026-10-20T08:26:58.535Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "ashby:Omnea:17de7ec0-c974-4843-ae75-c3f9f3024719",
+      "title": "GM / VP Sales, Israel",
+      "company": "Omnea",
+      "location": "Tel Aviv, Tel Aviv-Yafo, Israel",
+      "url": "https://jobs.ashbyhq.com/Omnea/17de7ec0-c974-4843-ae75-c3f9f3024719",
+      "provider": "ashby",
+      "postedAt": "2026-10-20T08:26:44.410Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    },
+    {
+      "id": "greenhouse:avonai:8197361003",
+      "title": "DevOps Engineer",
+      "company": "Avon AI",
+      "location": "Tel Aviv",
+      "url": "https://job-boards.greenhouse.io/avonai/jobs/8197361003",
+      "provider": "ashby",
+      "postedAt": "2026-11-06T04:22:06.000Z",
+      "firstSeenAt": "2026-12-12T06:48:00Z"
+    }
+  ]
+}
