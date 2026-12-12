@@ -17,11 +17,15 @@ const meaningfulNames = new Set([
   "job_opened", "job_saved", "opportunity_saved", "application_created",
   "application_updated", "application_status_updated", "application_action_completed",
   "marked_applied", "interview_recorded", "recommendation_completed", "follow_up_completed",
+  "cv_analysis_completed", "cv_flow_completed", "cv_exported", "interview_answer_checked",
 ]);
 
 export function isMeaningfulJobSearchEvent(event: Pick<IntelligenceEvent, "name" | "properties">) {
-  return meaningfulNames.has(event.name)
-    || (event.name === "search_completed" && event.properties?.usableResult === true);
+  return meaningfulNames.has(event.name);
+}
+
+export function isConcreteIndexedSearch(event: Pick<IntelligenceEvent, "name" | "properties">) {
+  return event.name === "search_completed" && event.properties?.screen === "israel_jobs_index" && event.properties?.usableResult === true;
 }
 
 const dayMs = 86_400_000;
@@ -39,6 +43,7 @@ export function productIntelligence(input: {
   const excluded = new Set(input.excludedUserIds || []);
   const seen = new Set<string>();
   let rejectedEvents = 0;
+  const indexedSearchAccounts = new Set<string>();
   const events: { userId: string; at: number }[] = [];
   for (const event of input.events || []) {
     const at = Date.parse(event.occurredAt);
@@ -49,6 +54,7 @@ export function productIntelligence(input: {
       continue;
     }
     seen.add(key);
+    if (at >= asOf - 7 * dayMs && isConcreteIndexedSearch(event)) indexedSearchAccounts.add(event.userId);
     if (isMeaningfulJobSearchEvent(event)) events.push({ userId: event.userId, at });
   }
   const registrations = new Map<string, number>();
@@ -62,7 +68,7 @@ export function productIntelligence(input: {
     }
     registrations.set(registration.userId, at);
   }
-  const retention = ([1, 3, 7] as const).map((day) => {
+  const retention = ([1, 3, 7, 30] as const).map((day) => {
     if (input.events === null || input.registrations === null) return { day, eligible: null, retained: null, rate: null };
     const eligible = [...registrations].filter(([, at]) => at + (day + 1) * dayMs <= asOf);
     const retained = eligible.filter(([userId, at]) => events.some((event) => event.userId === userId
@@ -73,6 +79,8 @@ export function productIntelligence(input: {
     asOf: new Date(asOf).toISOString(),
     weeklyMeaningfullyActiveJobSeekers: input.events === null ? null
       : new Set(events.filter((event) => event.at >= asOf - 7 * dayMs).map((event) => event.userId)).size,
+    weeklyAccountsWithQualifyingActionOrConcreteSearch: input.events === null ? null
+      : new Set([...indexedSearchAccounts, ...events.filter(event => event.at >= asOf - 7 * dayMs).map(event => event.userId)]).size,
     retention,
     dataQuality: {
       eventsAvailable: input.events !== null,

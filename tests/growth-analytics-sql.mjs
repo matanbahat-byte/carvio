@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite();
+await db.exec(`
+create role anon; create role authenticated;
+create schema auth; create schema extensions;
+create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean not null default false, created_at timestamptz default statement_timestamp());
+create function auth.uid() returns uuid language sql as $$select null::uuid$$;
+create function extensions.digest(text,text) returns bytea language sql as $$select pg_catalog.sha256(pg_catalog.convert_to($1, 'UTF8'))$$;
+create function extensions.hmac(text,text,text) returns bytea language sql as $$select extensions.digest($1 || $2, $3)$$;
+create table public.product_events (id uuid primary key, user_id uuid, event_name text, properties jsonb default '{}'::jsonb, created_at timestamptz default statement_timestamp());
+create schema carvio_telemetry;
+create table carvio_telemetry.config(name text primary key, secret_hash text);
+insert into carvio_telemetry.config values('gateway', encode(extensions.digest(repeat('x',42),'sha256'),'hex'));
+`);
+await db.exec(readFileSync('supabase/migrations/20261129043235_guest_funnel_preview.sql','utf8').replace(/^create table carvio_telemetry.config[^\n]*\n/m,''));
+for(const migration of ['20261204203000_country_activity','20261210190000_growth_analytics']) await db.exec(readFileSync(`supabase/migrations/${migration}.sql`,'utf8'));
+const q=(s,p=[])=>db.query(s,p).then(r=>r.rows);
+const A='aaaaaaaa-0000-4000-8000-000000000001', B='bbbbbbbb-0000-4000-8000-000000000002', C='cccccccc-0000-4000-8000-000000000003';
+const e=(i)=>`eeeeeeee-0000-4000-8000-${String(i).padStart(12,'0')}`;
+const key='x'.repeat(42);
+const r=async(test=true)=>(await q('select carvio_growth_account_report($1,$2) as report',[key,test]))[0].report;
+assert.equal((await r()).weeklyMeaningfullyActiveJobSeekers,null);
+await db.exec("insert into carvio_telemetry.growth_coverage values(true,now()-interval '40 days');");
+await q(`insert into auth.users(id,email,email_confirmed_at) values ($1,'a@example.test',now()-interval '31 days 1 hour'),($2,'carvio.team+qa@gmail.com',now()-interval '8 days 1 hour'),($3,'c@example.test',now()-interval '8 days 1 hour')`,[A,B,C]);
+await q('insert into carvio_telemetry.growth_internal_accounts values($1)',[C]);
+await q(`insert into product_events(id,user_id,event_name) values($1,$4,'cv_exported'),($2,$5,'opportunity_saved'),($3,$6,'marked_applied')`,[e(1),e(2),e(3),A,B,C]);
+for(const [owner,i] of [[A,1],[A,2],[A,1],[B,2],[C,3]]) await q('select carvio_collect_growth_accounts($1,$2,$3,true)',[key,owner,[e(i)]]);
+let report=await r();
+assert.equal(report.weeklyMeaningfullyActiveJobSeekers,1);
+assert.equal(report.weeklyToolCompleters,1);
+assert.equal(report.confirmedEligibleAccounts,1);
+assert.equal(report.weeklyEligibleConfirmations,0);
+assert.equal(report.retention[2].eligible,1);
+assert.equal(report.retention[2].retained,0);
+assert.equal((await r(false)).weeklyMeaningfullyActiveJobSeekers,null);
+assert.equal((await q('select count(*)::int as count from carvio_telemetry.growth_accounts'))[0].count,1);
+await q(`insert into carvio_telemetry.growth_accounts values($1,$2,true,'application_created',now()-interval '30 hours')`,[e(4),A]);
+// Synthetic exact-day offsets, all inside a completed [day,day+1) period.
+await q(`insert into carvio_telemetry.growth_accounts values($1,$2,true,'application_created',now()-interval '25 hours'),($3,$2,true,'cv_exported',now()-interval '24 hours 10 minutes')`,[e(5),A,e(6)]);
+assert.equal((await r()).retention[2].retained,1);
+const D='dddddddd-0000-4000-8000-000000000009';
+await q(`insert into auth.users(id,email,email_confirmed_at) values($1,'d@example.test',now())`,[D]);
+await q(`insert into product_events(id,user_id,event_name,properties) values
+  ($1,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":true}'),
+  ($2,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":false}'),
+  ($3,$4,'search_completed','{"screen":"israel_jobs_index","usableResult":"true"}')`,[e(9),e(10),e(11),D]);
+await q('select carvio_collect_growth_accounts($1,$2,$3,true)',[key,D,[e(9),e(10),e(11),e(9)]]);
+assert.equal((await r()).weeklyObservedIndexedSearches,null);
+await db.exec("update carvio_telemetry.growth_coverage set indexed_search_starts_at=now()-interval '170 hours' where is_test;");
+const searchReport = await r();
+assert.equal(searchReport.weeklyMeaningfullyActiveJobSeekers, 1);
+assert.equal(searchReport.weeklyAccountsWithQualifyingActionOrConcreteSearch, 2);
+assert.equal(searchReport.weeklyObservedIndexedSearches, 2);
+assert.equal(searchReport.weeklyIndexedSearchesWithConcreteResult, 1);
+
+await assert.rejects(q('select carvio_growth_account_report($1,true)',['not-a-valid-key']));
+await db.exec('set role authenticated');
+await assert.rejects(q('select * from carvio_telemetry.growth_accounts'));
+await assert.rejects(q('select carvio_growth_account_report($1,true)',[key]));
+await db.exec('reset role');
+const visitor='dddddddd-0000-4000-8000-000000000004';
+const g=async(eventId,channel)=>q('select carvio_collect_growth_guests($1,$2,$3,$4,true,$5,$6)',[key,visitor,JSON.stringify([{id:eventId,eventName:'guest_visit'}]),'1'.repeat(64),'IL',channel]);
+await assert.rejects(g(e(7),'claim@example.test'));
+await db.exec('set role anon');
+await g(e(7),'linkedin');
+await db.exec('reset role');
+await q(`update carvio_telemetry.visitors set last_seen=now()-interval '35 minutes' where id=$1`,[visitor]);
+await g(e(8),'whatsapp');
+assert.deepEqual((await q('select growth_first_channel, growth_last_channel from carvio_telemetry.visitors where id=$1',[visitor]))[0],{growth_first_channel:'linkedin',growth_last_channel:'whatsapp'});
+const daily=(await q("select carvio_growth_guest_report($1,(now() at time zone 'Asia/Jerusalem')::date,true) as report",[key]))[0].report;
+assert.deepEqual(daily,[{country:'IL',channel:'linkedin',visitors:1,returning:0},{country:'IL',channel:'whatsapp',visitors:1,returning:1}]);
+console.log('SQL integration passed: private role grants, wrong gateway, unowned events, QA and roster exclusions, test isolation, dedup, D30 maturity/return, guest channel validation and first/last/return.');
+await db.close();

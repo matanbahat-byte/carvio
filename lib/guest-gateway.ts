@@ -23,3 +23,16 @@ export function guestGatewayRpc(config: NonNullable<ReturnType<typeof guestGatew
     cache: "no-store",
   });
 }
+
+export function growthGateway(config: NonNullable<ReturnType<typeof guestGateway>>) {
+  if (process.env.CARVIO_GROWTH_ANALYTICS_ENABLED !== "true") return false;
+  // Preview must deliberately point at an isolated telemetry database.
+  if (config.isTest && config.url !== process.env.CARVIO_GROWTH_PREVIEW_DATABASE_URL?.replace(/\/$/, "")) return false;
+  return true;
+}
+
+/** Mount gate for isolated-Preview indexed-search analytics: true only on an explicitly authorized, isolated Preview. Never true in production or local development. */
+export function indexedSearchAnalyticsEnabled(): boolean {
+  const config = guestGateway();
+  return config !== null && config.isTest && growthGateway(config);
+}

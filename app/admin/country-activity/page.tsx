@@ -1,3 +1,4 @@
+import { GrowthOverview } from "./growth-overview";
 import { reportDay } from "@/lib/country-activity";
 import { guestGateway, guestGatewayRpc } from "@/lib/guest-gateway";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -68,6 +69,7 @@ export default async function CountryActivityPage({ searchParams }: { searchPara
             </label>
             <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white">{label("הצג דוח", "Show report")}</button>
           </form>
+          <GrowthOverview day={day} lang={lang} />
           {report === null ? <p>{label("נתוני המדינות אינם זמינים כרגע.", "Country data is currently unavailable.")}</p>
             : !report.length ? <p>{label("לא נקלטו אירועים לדוח בתאריך הזה.", "No reportable events were recorded on this date.")}</p>
             : (
