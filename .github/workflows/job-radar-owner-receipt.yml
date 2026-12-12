@@ -1,0 +1,32 @@
+name: CARVIO Radar owner test (one approved run)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: radar-owner-receipt
+  cancel-in-progress: false
+jobs:
+  owner-proof:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: radar-owner-proof
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Execute isolated owner test
+        run: node scripts/job-radar-github-owner-test.mjs
+        env:
+          OWNER_APPROVED_RUN_ID: ${{ secrets.RADAR_OWNER_APPROVED_RUN_ID }}
+          OWNER_RECIPIENT: ${{ secrets.RADAR_OWNER_FIXED_RECIPIENT }}
+          OWNER_APPROVED_RECIPIENT: ${{ secrets.RADAR_OWNER_APPROVED_RECIPIENT }}
+          OWNER_OPENS_AT: ${{ secrets.RADAR_OWNER_OPENS_AT }}
+          OWNER_CLOSES_AT: ${{ secrets.RADAR_OWNER_CLOSES_AT }}
+          RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
+          RADAR_GMAIL_CLIENT_SECRET: ${{ secrets.RADAR_GMAIL_CLIENT_SECRET }}
+          RADAR_GMAIL_REFRESH_TOKEN: ${{ secrets.RADAR_GMAIL_REFRESH_TOKEN }}
