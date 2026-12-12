@@ -1,11 +1,13 @@
 import snapshot from '../data/israel-jobs-index.json';
 import additions from '../data/israel-jobs-verified-additions.json';
+import additionsBatch2 from '../data/israel-jobs-verified-additions-batch2.json';
 import type { IsraelJobsIndex } from './israel-jobs-index.ts';
 
 const base = snapshot as IsraelJobsIndex;
-// This append was verified against this specific full snapshot. A normal
-// rebuild supersedes it, rather than carrying forward potentially closed jobs.
-const sameBase = base.generatedAt === additions.baseGeneratedAt && base.jobs.length === additions.baseJobCount;
-export const israelJobsIndex: IsraelJobsIndex = sameBase
-  ? { ...base, jobs: [...base.jobs, ...additions.jobs as IsraelJobsIndex['jobs']] }
+// Each append was verified against this specific full snapshot. A normal
+// rebuild supersedes them, rather than carrying forward potentially closed jobs.
+const matchesBase = (delta: { baseGeneratedAt: string; baseJobCount: number }) =>
+  base.generatedAt === delta.baseGeneratedAt && base.jobs.length === delta.baseJobCount;
+export const israelJobsIndex: IsraelJobsIndex = matchesBase(additions) && matchesBase(additionsBatch2)
+  ? { ...base, jobs: [...base.jobs, ...additions.jobs as IsraelJobsIndex['jobs'], ...additionsBatch2.jobs as IsraelJobsIndex['jobs']] }
   : base;
