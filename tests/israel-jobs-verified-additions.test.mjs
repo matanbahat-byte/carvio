@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 const json = (stem) => JSON.parse(readFileSync(new URL(`../data/${stem}.json`, import.meta.url)));
 const base = json('israel-jobs-index');
-const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2'), json('israel-jobs-verified-additions-batch3')];
+const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2'), json('israel-jobs-verified-additions-batch3'), json('israel-jobs-verified-additions-batch4')];
 const canonical = (url) => {
   const parsed = new URL(url);
   // Employer board pages distinguish jobs only by query id (e.g. ?gh_jid=); keep it so distinct roles are not false duplicates.
