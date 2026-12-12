@@ -1,0 +1,120 @@
+{
+  "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
+  "baseJobCount": 1892,
+  "newCompanies": [
+    "Melio",
+    "eToro"
+  ],
+  "jobs": [
+    {
+      "id": "greenhouse:etoroltd:5049545101",
+      "title": "Consumer Behavior Expert / Analyst",
+      "company": "eToro",
+      "location": "Israel",
+      "url": "https://job-boards.eu.greenhouse.io/etoroltd/jobs/5049545101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T03:19:34-05:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "greenhouse:etoroltd:5002876101",
+      "title": "IT Service Specialist ",
+      "company": "eToro",
+      "location": "Israel ",
+      "url": "https://job-boards.eu.greenhouse.io/etoroltd/jobs/5002876101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T03:19:34-05:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "greenhouse:etoroltd:5015448101",
+      "title": "Trading System Specialist ",
+      "company": "eToro",
+      "location": "Israel",
+      "url": "https://job-boards.eu.greenhouse.io/etoroltd/jobs/5015448101",
+      "provider": "greenhouse",
+      "postedAt": "2026-12-10T03:19:34-05:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:b199810f-efc5-4b1e-a9bf-5ad15e4aa4c8",
+      "title": "Senior Full Stack Engineer",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/b199810f-efc5-4b1e-a9bf-5ad15e4aa4c8",
+      "provider": "ashby",
+      "postedAt": "2026-11-01T07:25:10.068+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:1203e6eb-5467-445e-a766-efacc11543b8",
+      "title": "Senior Backend Engineer",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/1203e6eb-5467-445e-a766-efacc11543b8",
+      "provider": "ashby",
+      "postedAt": "2026-10-28T13:22:00.695+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:42f6ab45-44da-4c2c-96ca-bdf97c15146a",
+      "title": "Product Manager, Melio.com",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/42f6ab45-44da-4c2c-96ca-bdf97c15146a",
+      "provider": "ashby",
+      "postedAt": "2026-10-29T16:23:04.365+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:e1a367fd-70ae-42f8-a9fc-d0cbc3df3ba8",
+      "title": "Senior Data Analyst",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/e1a367fd-70ae-42f8-a9fc-d0cbc3df3ba8",
+      "provider": "ashby",
+      "postedAt": "2026-10-29T16:20:17.964+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:e1e6a353-ec60-4645-993d-f720db718b2f",
+      "title": "Backend Engineer",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/e1e6a353-ec60-4645-993d-f720db718b2f",
+      "provider": "ashby",
+      "postedAt": "2026-11-01T07:25:23.647+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:7fe543c0-1361-4ee0-a483-a52fdda2879e",
+      "title": "Bookkeeper – Temporary Position (Maternity Leave Replacement)",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/7fe543c0-1361-4ee0-a483-a52fdda2879e",
+      "provider": "ashby",
+      "postedAt": "2026-11-26T10:39:01.704+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:cc552433-47af-4e6c-a1ac-2567e99ba53e",
+      "title": "IT Expert ",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/cc552433-47af-4e6c-a1ac-2567e99ba53e",
+      "provider": "ashby",
+      "postedAt": "2026-12-03T13:05:17.033+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    },
+    {
+      "id": "ashby:melio-payments:4bd60936-6224-40a9-b2c7-98c0ad453057",
+      "title": "Senior Data Analyst - Fraud Risk",
+      "company": "Melio",
+      "location": "IL: Tel Aviv (HaArba'a St 28)",
+      "url": "https://jobs.ashbyhq.com/Melio-payments/4bd60936-6224-40a9-b2c7-98c0ad453057",
+      "provider": "ashby",
+      "postedAt": "2026-11-30T12:44:45.165+00:00",
+      "firstSeenAt": "2026-12-12T10:44:00Z"
+    }
+  ]
+}
