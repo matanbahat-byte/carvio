@@ -1,0 +1,11 @@
+name: CARVIO Radar timer receipt (no sends)
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Record inert timer receipt
+        run: echo 'Radar timer receipt only. No subscriber or mail access.'
