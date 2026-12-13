@@ -2,8 +2,13 @@
   "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
   "baseJobCount": 1892,
   "newCompanies": [
+    "Anyword",
+    "Au10tix",
+    "AudioCodes",
     "Earnix",
     "Incredibuild",
+    "K Health",
+    "NimbleWay",
     "Papaya Global"
   ],
   "jobs": [
@@ -176,6 +181,126 @@
       "provider": "comeet",
       "postedAt": null,
       "firstSeenAt": "2026-12-12T18:10:25Z"
+    },
+    {
+      "id": "comeet:au10tix:17.473",
+      "title": "Automation Engineer",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/automation-engineer/17.473",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:2E.578",
+      "title": "Marketing Operations Manager",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/marketing-operations-manager/2E.578",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:D2.672",
+      "title": "Senior Fraud Analyst",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/senior-fraud-analyst/D2.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:5E.474",
+      "title": "Senior Legal Counsel - Commercial & Privacy",
+      "company": "Au10tix",
+      "location": "Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/senior-legal-counsel---commercial--privacy/5E.474",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:D2.475",
+      "title": "Software Team Lead",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/software-team-lead/D2.475",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:nimbleway:FB.F67",
+      "title": "Head of DevOps & Cloud Infrastructure",
+      "company": "NimbleWay",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/nimbleway/09.00F/head-of-devops--cloud-infrastructure/FB.F67",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:3E.571",
+      "title": "Assistant Administrator",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/assistant-administrator/3E.571",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:F1.672",
+      "title": "Global Product Marketing Manager, Meeting Insights Edge",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/global-product-marketing-manager-meeting-insights-edge/F1.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:10.675",
+      "title": "Senior Systems & Cloud Infrastructure Engineer",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/senior-systems--cloud-infrastructure-engineer/10.675",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:anyword:FA.B6C",
+      "title": "Publisher BD - Keywee",
+      "company": "Anyword",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/anyword/30.00B/publisher-bd---keywee/FA.B6C",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:19:01Z"
+    },
+    {
+      "id": "greenhouse:khealthcareers:6270001004",
+      "title": "Senior AI Researcher",
+      "company": "K Health",
+      "location": "Tel-Aviv, IL",
+      "url": "https://job-boards.greenhouse.io/khealthcareers/jobs/6270001004",
+      "provider": "greenhouse",
+      "postedAt": "2026-11-24T11:46:48.000Z",
+      "firstSeenAt": "2026-12-13T10:19:01Z"
+    },
+    {
+      "id": "greenhouse:khealthcareers:6194444004",
+      "title": "Senior DevOps Engineer",
+      "company": "K Health",
+      "location": "Tel-Aviv, IL",
+      "url": "https://job-boards.greenhouse.io/khealthcareers/jobs/6194444004",
+      "provider": "greenhouse",
+      "postedAt": "2026-09-16T12:58:34.000Z",
+      "firstSeenAt": "2026-12-13T10:19:01Z"
     }
   ]
 }
