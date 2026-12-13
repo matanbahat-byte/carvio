@@ -1,9 +1,23 @@
 name: CARVIO Job Radar production sender
 on:
-  workflow_run:
-    workflows: ['CARVIO Job Radar daily report']
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      fallback_mode:
+        required: true
+        type: string
+    secrets:
+      RADAR_PROD_SUPABASE_URL:
+        required: true
+      RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY:
+        required: true
+      RADAR_GMAIL_CLIENT_ID:
+        required: false
+      RADAR_GMAIL_CLIENT_SECRET:
+        required: false
+      RADAR_GMAIL_REFRESH_TOKEN:
+        required: false
+      RADAR_POSTAL_ADDRESS:
+        required: false
   workflow_dispatch:
     inputs:
       mode:
@@ -58,14 +72,10 @@ jobs:
     # The repo owner sets the CARVIO_RADAR_LIVE_ENABLED variable to 'true' only after
     # the OAuth consent, production secrets and board permissions are in place.
     if: >-
-      vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && !github.event.deleted && (
+      vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && github.ref == 'refs/heads/main' && (
         (github.event_name == 'workflow_dispatch' && inputs.mode == 'live') ||
-        (github.event_name == 'schedule' && github.event.schedule != '40 10 * * *') ||
-        (github.event_name == 'workflow_run' &&
-          github.event.workflow_run.event == 'schedule' &&
-          github.event.workflow_run.head_branch == 'main' &&
-          github.event.workflow_run.head_repository.full_name == github.repository &&
-          github.event.workflow_run.path == '.github/workflows/job-radar-report.yml')
+        (github.event_name == 'schedule' && github.workflow == 'CARVIO Job Radar production sender' && github.event.schedule != '40 10 * * *') ||
+        (github.event_name == 'schedule' && github.workflow == 'CARVIO Job Radar daily report' && inputs.fallback_mode == 'live')
       )
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -91,7 +101,7 @@ jobs:
           RADAR_THROTTLE_MS: '3000'
   watchdog:
     # Read-only. Never touches Gmail, OAuth or the catalog and sends nothing.
-    if: github.event.schedule == '40 10 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
+    if: inputs.fallback_mode == 'watchdog' || github.event.schedule == '40 10 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
