@@ -1,0 +1,15 @@
+name: CARVIO Job Radar fallback check
+on:
+  push:
+    branches: [verify/job-radar-daily-fallback]
+    paths: ['.github/workflows/job-radar-fallback-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/job-radar-live.yml
+    with:
+      fallback_mode: watchdog
+    secrets:
+      RADAR_PROD_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+      RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
