@@ -76,7 +76,7 @@ test('owner-requested role families: legal counsel, researcher, ML engineer matc
  const legal={subscription:{...base.subscription,preferences:{role:'יועץ משפטי',country:'ישראל',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Legal Counsel'}),job(2,{title:'Legal & Compliance Counsel'}),job(3,{title:'Product Manager'})],legal).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2']);
  const researcher={subscription:{...base.subscription,preferences:{role:'חוקר ראייה וקוגניציה',country:'Israel',city:'',seniority:''}}};
- assert.deepEqual(run([job(1,{title:'Threat Researcher',first_published:'2026-09-15T00:00:00Z'}),job(2,{title:'Product Manager'})],researcher).jobs.map(j=>j.id),['greenhouse:fixture:1']);
+ assert.deepEqual(run([job(1,{title:'Threat Researcher'}),job(2,{title:'Product Manager'}),job(3,{title:'Computer Vision Researcher'})],researcher).jobs.map(j=>j.id),['greenhouse:fixture:3']);
  const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Machine Learning Engineer'}),job(2,{title:'Legal Counsel'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
 });
@@ -102,4 +102,18 @@ test('project manager seekers match project and program titles across languages,
   const pm={subscription:{...base.subscription,preferences:{role:'מנהל פרויקט',country:'ישראל',city:'',seniority:''}}};
   const result=run([job(1,{title:'Technical Project Manager'}),job(2,{title:'Program Manager, Engineering Operations'}),job(3,{title:'Product Manager'}),job(4,{title:'מנהל פרויקטים'})],pm);
   assert.deepEqual(result.jobs.map(j=>j.id).sort(),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:4']);
+});
+
+test('ranks exact, equivalent, skill-supported and adjacent roles and drops closed postings',()=>{
+ const profile={subscription:{...base.subscription,preferences:{role:'User Acquisition Manager',country:'Israel',city:'',seniority:''}},limit:6};
+ const matches=run([
+  job(1,{title:'User Acquisition Manager'}),
+  job(2,{title:'Paid User Acquisition Lead'}),
+  job(3,{title:'Performance Marketing Lead',content:'<p>Mobile attribution and campaign optimization</p>'}),
+  job(4,{title:'Growth Marketing Manager'}),
+  job(5,{title:'Customer Success Manager',content:'mobile attribution and campaign optimization'}),
+  job(6,{title:'User Acquisition Manager',application_deadline:'2026-11-27T08:00:00Z'}),
+  job(7,{title:'User Acquisition Manager',internal_job_id:null})
+ ],profile);
+ assert.deepEqual(matches.jobs.map(({id})=>id),[1,2,3,4].map(id=>`greenhouse:fixture:${id}`));
 });

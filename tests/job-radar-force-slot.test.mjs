@@ -39,6 +39,16 @@ test('a malformed override value is ignored',async()=>{
  }finally{clean();}
 });
 
+test('a manual override cannot create a second slot by using another date',async()=>{
+ process.env.RADAR_FORCE_SLOT_DATE='2026-11-28';
+ try{
+  const f=radarDispatchFixture({now:LATE});
+  const claims=captureClaim(f);
+  assert.deepEqual(await f.run('dry-run'),{status:'skipped',code:'outside_schedule'});
+  assert.equal(claims.length,0);
+ }finally{clean();}
+});
+
 test('the override never dispatches on a day the user is not due',async()=>{
  process.env.RADAR_FORCE_SLOT_DATE='2026-11-30';
  try{

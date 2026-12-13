@@ -27,20 +27,21 @@ for(let offset=0;offset<2000;offset+=100){
  prefs.push(...r.data);if(r.data.length<100)break;
 }
 const ids=prefs.map(x=>x.user_id);
-const dueToday=prefs.filter(x=>radarDueToday(now,x.frequency_per_week)).length;
+const dueIds=new Set(prefs.filter(x=>radarDueToday(now,x.frequency_per_week)).map(x=>x.user_id));
+const dueToday=dueIds.size;
 const windowState=radarWindowState(now);
 if(watchdog){
  const today=radarJerusalemDate(now);
- const d=await client.from('job_radar_dispatches').select('state').eq('slot_date',today).eq('mode','live').abortSignal(AbortSignal.timeout(10000));
+ const d=await client.from('job_radar_dispatches').select('user_id,state,provider_id').eq('slot_date',today).eq('mode','live').abortSignal(AbortSignal.timeout(10000));
  if(d.error)blocked('dispatch_read_unavailable');
  const states={};for(const x of d.data)states[x.state]=(states[x.state]||0)+1;
- // A due user with no live dispatch row for today means the morning trigger never ran in the window. No-match days still leave a skipped row.
- const outcome=dueToday===0?'nothing_due_today':windowState==='before'?'too_early_to_judge':d.data.length>0?'trigger_ran':'missed_trigger';
- console.log(JSON.stringify({mode:'watchdog',day:today,eligible:ids.length,dueToday,windowState,liveDispatchRows:d.data.length,states,outcome}));
- process.exit(outcome==='missed_trigger'?1:0);
+ const delivered=d.data.filter(x=>dueIds.has(x.user_id)&&x.state==='sent'&&x.provider_id).length;
+ const outcome=dueToday===0?'nothing_due_today':windowState!=='after'?'too_early_to_judge':d.data.length===0?'missed_trigger':delivered<dueToday?'delivery_incomplete':'delivery_confirmed';
+ console.log(JSON.stringify({mode:'watchdog',day:today,eligible:ids.length,dueToday,delivered,windowState,liveDispatchRows:d.data.length,states,outcome}));
+ process.exit(['missed_trigger','delivery_incomplete'].includes(outcome)?1:0);
 }
 // Dry run never instantiates Gmail transport, never refreshes OAuth and never publishes catalog rows.
-const worker=dryRun?createRadarWorker(client):createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress});
+const worker=dryRun?createRadarWorker(client,{verifyApplications:true}):createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress,verifyApplications:true});
 const summary=await runRadarBatch({userIds:ids,dispatch:id=>worker.dispatch(id,dryRun?'dry-run':'live'),maxSends:Number(process.env.RADAR_MAX_SENDS_PER_RUN)||25,throttleMs:Number(process.env.RADAR_THROTTLE_MS)||3000});
 const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,summary});
 // No recipient, account ID, subject, body or token is logged.

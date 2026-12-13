@@ -11,7 +11,7 @@ import {classifyRadarRun} from './job-radar-run-outcome.ts';
 export function createEdgeRun(
   makeClient: (url: string, key: string) => SupabaseClient,
   env: (key: string) => string | undefined,
-  opts: {now?: () => Date; request?: typeof fetch; approvedBoards?: readonly import('./job-radar-selection.ts').ApprovedRadarBoard[]} = {},
+  opts: {now?: () => Date; request?: typeof fetch; approvedBoards?: readonly import('./job-radar-selection.ts').ApprovedRadarBoard[]; verifyApplications?: boolean} = {},
 ) {
   const nowFn = opts.now ?? (() => new Date());
   return async function run(mode: EdgeRunMode): Promise<EdgeRunSummary> {
@@ -79,10 +79,11 @@ export function createEdgeRun(
     }
     const dryRun = mode === 'dry-run';
     const worker = dryRun
-      ? createRadarWorker(client, {request: opts.request, probeEmailPrefix: env('RADAR_PROBE_EMAIL_PREFIX'), approvedBoards: opts.approvedBoards, now: opts.now})
+      ? createRadarWorker(client, {request: opts.request, probeEmailPrefix: env('RADAR_PROBE_EMAIL_PREFIX'), approvedBoards: opts.approvedBoards, now: opts.now, verifyApplications: opts.verifyApplications})
       : createRadarWorker(client, {
           credentials: {clientId: env('RADAR_GMAIL_CLIENT_ID')!, clientSecret: env('RADAR_GMAIL_CLIENT_SECRET')!, refreshToken: env('RADAR_GMAIL_REFRESH_TOKEN')!},
           liveEnabled: true,
+          verifyApplications: opts.verifyApplications,
           postalAddress: env('RADAR_POSTAL_ADDRESS'),
           request: opts.request,
           approvedBoards: opts.approvedBoards,
