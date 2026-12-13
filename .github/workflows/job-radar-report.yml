@@ -26,3 +26,16 @@ jobs:
         env:
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_DEV_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_DEV_SUPABASE_SERVICE_ROLE_KEY }}
+  radar-fallback:
+    # Start alongside the report, even if the report job is disabled or slow.
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/job-radar-live.yml
+    with:
+      fallback_mode: live
+    secrets:
+      RADAR_PROD_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
+      RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
+      RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}
+      RADAR_GMAIL_CLIENT_SECRET: ${{ secrets.RADAR_GMAIL_CLIENT_SECRET }}
+      RADAR_GMAIL_REFRESH_TOKEN: ${{ secrets.RADAR_GMAIL_REFRESH_TOKEN }}
+      RADAR_POSTAL_ADDRESS: ${{ secrets.RADAR_POSTAL_ADDRESS }}
