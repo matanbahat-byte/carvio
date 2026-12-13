@@ -1,5 +1,12 @@
 name: CARVIO Job Radar production sender
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/job-radar-live.yml']
+  workflow_run:
+    workflows: ['CARVIO Job Radar daily report']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -53,7 +60,17 @@ jobs:
     # Intentionally unset: merging this file does not activate sending.
     # The repo owner sets the CARVIO_RADAR_LIVE_ENABLED variable to 'true' only after
     # the OAuth consent, production secrets and board permissions are in place.
-    if: vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'live' || github.event_name == 'schedule' && github.event.schedule != '40 10 * * *')
+    if: >-
+      vars.CARVIO_RADAR_LIVE_ENABLED == 'true' && !github.event.deleted && (
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'live') ||
+        (github.event_name == 'schedule' && github.event.schedule != '40 10 * * *') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == '1') ||
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'schedule' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.path == '.github/workflows/job-radar-report.yml')
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -67,7 +84,8 @@ jobs:
         run: node scripts/job-radar-live-prod.mjs --live
         env:
           RADAR_LIVE_ENABLED: 'yes-send-real-email'
-          RADAR_FORCE_SLOT_DATE: ${{ inputs.force_slot_date || '' }}
+          # The push recovery expires at midnight in Jerusalem, enforced by the sender before any database access.
+          RADAR_FORCE_SLOT_DATE: ${{ github.event_name == 'push' && '2026-12-13' || inputs.force_slot_date || '' }}
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_PROD_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_PROD_SUPABASE_SERVICE_ROLE_KEY }}
           RADAR_GMAIL_CLIENT_ID: ${{ secrets.RADAR_GMAIL_CLIENT_ID }}

@@ -2,7 +2,7 @@ import process from 'node:process';
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs} from './job-radar-selection.ts';
-import {radarScheduleSlot,radarDueToday,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
+import {radarScheduleSlot,radarDueToday,radarJerusalemDate,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
 export type DispatchMode='dry-run'|'live';
@@ -18,9 +18,9 @@ export type RadarDispatchStore={
 type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
 function radarDispatchSlot(now:Date,frequency:number):string|null {
   // One-off override for an owner-approved late manual run: RADAR_FORCE_SLOT_DATE (YYYY-MM-DD) replaces the
-  // windowed 09:00-10:29 slot for users due today. Only the manual workflow_dispatch path can set it.
+  // windowed 09:00-10:29 slot for users due on the authorised Jerusalem date.
   const forced=process.env.RADAR_FORCE_SLOT_DATE;
-  if(forced&&/^\d{4}-\d{2}-\d{2}$/.test(forced))return radarDueToday(now,frequency)?forced:null;
+  if(forced&&/^\d{4}-\d{2}-\d{2}$/.test(forced))return forced===radarJerusalemDate(now)&&radarDueToday(now,frequency)?forced:null;
   return radarScheduleSlot(now,frequency);
 }
 export async function runRadarDispatch(userId:string,deps:Dependencies,mode:DispatchMode='dry-run') {
