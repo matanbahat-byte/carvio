@@ -16,10 +16,15 @@ export const ISRAEL_APPLY_ASHBY_BOARDS: readonly AshbyBoard[] = [
 ];
 export const ISRAEL_APPLY_PUBLIC_BOARDS: readonly PublicBoard[] = [
   { provider: "greenhouse", token: "avonai", company: "Avon AI" },
+  { provider: "greenhouse", token: "khealthcareers", company: "K Health" },
 ];
 
 export const ISRAEL_APPLY_COMEET_BOARDS: readonly ComeetBoard[] = [
   { slug: "earnix", uid: "93.00B" },
   { slug: "papayaglobal", uid: "16.005" },
   { slug: "incredibuild", uid: "66.00F" },
+  { slug: "au10tix", uid: "3A.00C" },
+  { slug: "nimbleway", uid: "09.00F" },
+  { slug: "audiocodes", uid: "85.004" },
+  { slug: "anyword", uid: "30.00B" },
 ];
