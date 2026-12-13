@@ -1,0 +1,306 @@
+{
+  "baseGeneratedAt": "2026-12-10T03:28:56.635Z",
+  "baseJobCount": 1892,
+  "newCompanies": [
+    "Anyword",
+    "Au10tix",
+    "AudioCodes",
+    "Earnix",
+    "Incredibuild",
+    "K Health",
+    "NimbleWay",
+    "Papaya Global"
+  ],
+  "jobs": [
+    {
+      "id": "comeet:earnix:6C.479",
+      "title": "AI Builder - Senior Software Engineer",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/ai-builder---senior-software-engineer/6C.479",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:36.57C",
+      "title": "Automation Engineer - Student Position",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/automation-engineer---student-position/36.57C",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:F5.57B",
+      "title": "Backend Team Leader",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/backend-team-leader/F5.57B",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:D7.375",
+      "title": "DevOps Team Leader",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/devops-team-leader/D7.375",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:E5.470",
+      "title": "Full-Stack Developer  - Maternity Leave Replacement (8 months)",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/full-stack-developer----maternity-leave-replacement-8-months/E5.470",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:B7.372",
+      "title": "Junior Automation and Frontend  Developer - Maternity Leave Replacement (6 months)",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/junior-automation-and-frontend--developer---maternity-leave-replacement-6-months/B7.372",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:F5.571",
+      "title": "Senior Backend Engineer",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/senior-backend-engineer/F5.571",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:41.F60",
+      "title": "Senior Backend Engineer — GenAI Group",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/senior-backend-engineer--genai-group/41.F60",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:ED.57C",
+      "title": "Senior DevOps - Cloud Platform Engineer",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/senior-devops---cloud-platform-engineer/ED.57C",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:earnix:5C.471",
+      "title": "Software Development Team Leader",
+      "company": "Earnix",
+      "location": "Ramat Gan, Israel",
+      "url": "https://www.comeet.com/jobs/earnix/93.00B/software-development-team-leader/5C.471",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:papayaglobal:4E.57B",
+      "title": "Global Payroll Expert",
+      "company": "Papaya Global",
+      "location": "Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/papayaglobal/16.005/global-payroll-expert/4E.57B",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:papayaglobal:6F.273",
+      "title": "Implementation Manager",
+      "company": "Papaya Global",
+      "location": "Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/papayaglobal/16.005/implementation-manager/6F.273",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:papayaglobal:0C.479",
+      "title": "IT Service Desk Specialist",
+      "company": "Papaya Global",
+      "location": "Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/papayaglobal/16.005/it-service-desk-specialist/0C.479",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:papayaglobal:4C.373",
+      "title": "Product Manager",
+      "company": "Papaya Global",
+      "location": "Herzliya, Israel",
+      "url": "https://www.comeet.com/jobs/papayaglobal/16.005/product-manager/4C.373",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:03:22Z"
+    },
+    {
+      "id": "comeet:incredibuild:BD.C6B",
+      "title": "DevOps Engineer",
+      "company": "Incredibuild",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/incredibuild/66.00F/devops-engineer/BD.C6B",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:10:25Z"
+    },
+    {
+      "id": "comeet:incredibuild:75.27D",
+      "title": "Member of Technical Staff - Islo",
+      "company": "Incredibuild",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/incredibuild/66.00F/member-of-technical-staff---islo/75.27D",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:10:25Z"
+    },
+    {
+      "id": "comeet:incredibuild:B2.360",
+      "title": "Sales Engineer",
+      "company": "Incredibuild",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/incredibuild/66.00F/sales-engineer/B2.360",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-12T18:10:25Z"
+    },
+    {
+      "id": "comeet:au10tix:17.473",
+      "title": "Automation Engineer",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/automation-engineer/17.473",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:2E.578",
+      "title": "Marketing Operations Manager",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/marketing-operations-manager/2E.578",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:D2.672",
+      "title": "Senior Fraud Analyst",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/senior-fraud-analyst/D2.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:5E.474",
+      "title": "Senior Legal Counsel - Commercial & Privacy",
+      "company": "Au10tix",
+      "location": "Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/senior-legal-counsel---commercial--privacy/5E.474",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:au10tix:D2.475",
+      "title": "Software Team Lead",
+      "company": "Au10tix",
+      "location": "Hod Hasharon, Israel",
+      "url": "https://www.comeet.com/jobs/au10tix/3A.00C/software-team-lead/D2.475",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:nimbleway:FB.F67",
+      "title": "Head of DevOps & Cloud Infrastructure",
+      "company": "NimbleWay",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/nimbleway/09.00F/head-of-devops--cloud-infrastructure/FB.F67",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:3E.571",
+      "title": "Assistant Administrator",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/assistant-administrator/3E.571",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:F1.672",
+      "title": "Global Product Marketing Manager, Meeting Insights Edge",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/global-product-marketing-manager-meeting-insights-edge/F1.672",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:audiocodes:10.675",
+      "title": "Senior Systems & Cloud Infrastructure Engineer",
+      "company": "AudioCodes",
+      "location": "Naimi Park, Or Yehuda, Israel",
+      "url": "https://www.comeet.com/jobs/audiocodes/85.004/senior-systems--cloud-infrastructure-engineer/10.675",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:15:02Z"
+    },
+    {
+      "id": "comeet:anyword:FA.B6C",
+      "title": "Publisher BD - Keywee",
+      "company": "Anyword",
+      "location": "Tel Aviv, Israel",
+      "url": "https://www.comeet.com/jobs/anyword/30.00B/publisher-bd---keywee/FA.B6C",
+      "provider": "comeet",
+      "postedAt": null,
+      "firstSeenAt": "2026-12-13T10:19:01Z"
+    },
+    {
+      "id": "greenhouse:khealthcareers:6270001004",
+      "title": "Senior AI Researcher",
+      "company": "K Health",
+      "location": "Tel-Aviv, IL",
+      "url": "https://job-boards.greenhouse.io/khealthcareers/jobs/6270001004",
+      "provider": "greenhouse",
+      "postedAt": "2026-11-24T11:46:48.000Z",
+      "firstSeenAt": "2026-12-13T10:19:01Z"
+    },
+    {
+      "id": "greenhouse:khealthcareers:6194444004",
+      "title": "Senior DevOps Engineer",
+      "company": "K Health",
+      "location": "Tel-Aviv, IL",
+      "url": "https://job-boards.greenhouse.io/khealthcareers/jobs/6194444004",
+      "provider": "greenhouse",
+      "postedAt": "2026-09-16T12:58:34.000Z",
+      "firstSeenAt": "2026-12-13T10:19:01Z"
+    }
+  ]
+}

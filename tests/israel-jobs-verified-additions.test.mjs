@@ -4,10 +4,10 @@ import test from 'node:test';
 import { ISRAEL_JOB_BOARDS } from '../lib/israel-job-registry.ts';
 import { ISRAEL_COMEET_BOARDS } from '../lib/israel-comeet-registry.ts';
 import { ISRAEL_ASHBY_BOARDS } from '../lib/israel-ashby-registry.ts';
-import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '../lib/israel-apply-board-registry.ts';
+import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_COMEET_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '../lib/israel-apply-board-registry.ts';
 const json = (stem) => JSON.parse(readFileSync(new URL(`../data/${stem}.json`, import.meta.url)));
 const base = json('israel-jobs-index');
-const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2'), json('israel-jobs-verified-additions-batch3')];
+const deltas = [json('israel-jobs-verified-additions'), json('israel-jobs-verified-additions-batch2'), json('israel-jobs-verified-additions-batch3'), json('israel-jobs-verified-additions-screenshot')];
 const canonical = (url) => {
   const parsed = new URL(url);
   // Employer board pages distinguish jobs only by query id (e.g. ?gh_jid=); keep it so distinct roles are not false duplicates.
@@ -51,7 +51,7 @@ test('the matching snapshot gets additive, duplicate-free batches from registere
 test('every indexed job has a board supported by the employer-open route', () => {
   const prefixes = [
     ...[...ISRAEL_JOB_BOARDS, ...ISRAEL_APPLY_PUBLIC_BOARDS].map(board => `${board.provider}:${board.token}:`),
-    ...ISRAEL_COMEET_BOARDS.map(board => `comeet:${board.slug}:`),
+    ...[...ISRAEL_COMEET_BOARDS, ...ISRAEL_APPLY_COMEET_BOARDS].map(board => `comeet:${board.slug}:`),
     ...[...ISRAEL_ASHBY_BOARDS, ...ISRAEL_APPLY_ASHBY_BOARDS].map(board => `ashby:${board.token}:`),
   ];
   for (const job of [base, ...deltas].flatMap(data => data.jobs)) {

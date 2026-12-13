@@ -1,4 +1,4 @@
-import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '@/lib/israel-apply-board-registry';
+import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_COMEET_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '@/lib/israel-apply-board-registry';
 import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
 import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
 import { ISRAEL_ASHBY_BOARDS } from '@/lib/israel-ashby-registry';
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const he = data.get('lang') !== 'en';
   const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
   const known = israelJobsIndex.jobs.find(j => j.id === id);
-  const comeet = known && id.startsWith('comeet:') ? ISRAEL_COMEET_BOARDS.find(b => id.startsWith(`comeet:${b.slug}:`)) : undefined;
+  const comeet = known && id.startsWith('comeet:') ? [...ISRAEL_COMEET_BOARDS, ...ISRAEL_APPLY_COMEET_BOARDS].find(b => id.startsWith(`comeet:${b.slug}:`)) : undefined;
   if (comeet) {
     try {
       const res = await fetch(comeetCareersUrl(comeet), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
