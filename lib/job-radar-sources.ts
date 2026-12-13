@@ -8,24 +8,16 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
   // Large approved boards need headroom: Welo Global's Lever feed is ~7.3MB (2026-12-09)
   // and a fast runner still needs more than 5s to stream it. Fail closed above 12MB.
   const MAX_SOURCE_BYTES = 12_000_000;
-  const SOURCE_TIMEOUT_MS = 20_000;
-  return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
-    const snapshots: RadarSnapshot[] = [];
-    const blockers: string[] = [];
-    if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
-    // Hard per-run budget, sized above the approved board list (12 today) so every approved
-    // board is fetched; repeated users reuse snapshots and in-flight requests.
-    for (const source of approved.slice(0, 20)) {
-      if (!source.permissionReference.trim()) { blockers.push('permission_reference_required'); continue; }
+  const SOURCE_TIMEOUT_MS = 8_000;
+  const MAX_BOARDS = Math.max(20, APPROVED_RADAR_BOARDS.length);
+  async function readBoard(source: ApprovedRadarBoard): Promise<RadarSnapshot | string> {
+      if (!source.permissionReference.trim()) return 'permission_reference_required';
       let endpoint: string;
-      try { endpoint = publicBoardEndpoint(source.board); } catch { blockers.push('invalid_board'); continue; }
+      try { endpoint = publicBoardEndpoint(source.board); } catch { return 'invalid_board'; }
+      if (source.board.provider === 'greenhouse') endpoint += '?content=true';
       const now = Date.now();
       const cached = cache.get(endpoint);
-      if (cached && cached.retryAt > now) {
-        if (cached.snapshot) snapshots.push(cached.snapshot);
-        else blockers.push(`source_backoff:${source.board.token}`);
-        continue;
-      }
+      if (cached && cached.retryAt > now) return cached.snapshot ?? `source_backoff:${source.board.token}`;
       let task = pending.get(endpoint);
       if (!task) {
         task = (async () => {
@@ -52,7 +44,7 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
             const records = source.board.provider === 'greenhouse' ? (payload as {jobs?:unknown})?.jobs : payload;
             if (!Array.isArray(records)) throw new Error('Invalid source payload');
             const snapshot: RadarSnapshot = { board: source.board, fetchedAt: new Date().toISOString(), payload };
-            cache.set(endpoint, { snapshot, retryAt: Date.now() + 5 * 60_000 });
+            cache.set(endpoint, { snapshot, retryAt: Date.now() + 35_000 });
             return snapshot;
           } catch {
             cache.set(endpoint, { retryAt: Date.now() + 5 * 60_000 });
@@ -61,9 +53,20 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
         })();
         pending.set(endpoint, task);
       }
-      const snapshot = await task;
-      if (snapshot) snapshots.push(snapshot);
-      else blockers.push(`source_unavailable:${source.board.token}`);
+      return (await task) ?? `source_unavailable:${source.board.token}`;
+  }
+
+  return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
+    const snapshots: RadarSnapshot[] = [];
+    const blockers: string[] = [];
+    if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
+    const limit = approved === APPROVED_RADAR_BOARDS ? MAX_BOARDS : 20;
+    const sources = approved.slice(0, limit);
+    for (let start = 0; start < sources.length; start += 6) {
+      for (const result of await Promise.all(sources.slice(start, start + 6).map(readBoard))) {
+        if (typeof result === 'string') blockers.push(result);
+        else snapshots.push(result);
+      }
     }
     return { snapshots, blockers };
   };
