@@ -50,6 +50,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const allowed=new Set(picked.jobs.map(j=>j.id));
     const selected=selection(fresh.snapshots,initial.sent);
     picked={...selected,jobs:selected.jobs.filter(j=>allowed.has(j.id))};
+    if(mode==='live')picked.jobs=picked.jobs.slice(0,3);
     if(!picked.jobs.length){await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');return {status:'skipped',code:'no_active_relevant_jobs'};}
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
     const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
