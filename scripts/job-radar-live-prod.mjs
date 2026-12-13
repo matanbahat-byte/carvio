@@ -13,13 +13,14 @@ const watchdog=process.argv.includes('--watchdog');
 const blocked=(code)=>{console.log(JSON.stringify({mode:dryRun?'dry-run':'live',blocked:code,sent:0}));process.exit(2);};
 const known=['--live','--dry-run','--watchdog'];
 if(process.argv.slice(2).some(a=>!known.includes(a))||(!dryRun&&!watchdog&&!process.argv.includes('--live')))blocked(dryRun||watchdog?'invalid_arguments':'live_switches_off');
+const now=new Date();
 if(!dryRun&&!watchdog&&process.env.RADAR_LIVE_ENABLED!=='yes-send-real-email')blocked('live_switches_off');
+if(!dryRun&&!watchdog&&process.env.RADAR_FORCE_SLOT_DATE&&process.env.RADAR_FORCE_SLOT_DATE!==radarJerusalemDate(now))blocked('force_slot_date_not_today');
 const {RADAR_SUPABASE_URL:url,RADAR_SUPABASE_SERVICE_ROLE_KEY:key,RADAR_GMAIL_CLIENT_ID:clientId,RADAR_GMAIL_CLIENT_SECRET:clientSecret,RADAR_GMAIL_REFRESH_TOKEN:refreshToken,RADAR_POSTAL_ADDRESS:postalAddress}=process.env;
 if(url!==PROD_URL||!key)blocked('production_database_credentials_required');
 if(!dryRun&&!watchdog&&(!clientId||!clientSecret||!refreshToken))blocked('gmail_oauth_missing');
 const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 // Watchdog is read-only: it reads preferences and dispatch rows, never touches Gmail, OAuth or the catalog, and sends nothing.
-const now=new Date();
 const prefs=[];
 for(let offset=0;offset<2000;offset+=100){
  const r=await client.from('job_radar_preferences').select('user_id,frequency_per_week').eq('enabled',true).order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
