@@ -10,14 +10,14 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
   const MAX_SOURCE_BYTES = 12_000_000;
   const SOURCE_TIMEOUT_MS = 8_000;
   const MAX_BOARDS = Math.max(20, APPROVED_RADAR_BOARDS.length);
-  async function readBoard(source: ApprovedRadarBoard): Promise<RadarSnapshot | string> {
+  async function readBoard(source: ApprovedRadarBoard, revalidate: boolean): Promise<RadarSnapshot | string> {
       if (!source.permissionReference.trim()) return 'permission_reference_required';
       let endpoint: string;
       try { endpoint = publicBoardEndpoint(source.board); } catch { return 'invalid_board'; }
       if (source.board.provider === 'greenhouse') endpoint += '?content=true';
       const now = Date.now();
       const cached = cache.get(endpoint);
-      if (cached && cached.retryAt > now) return cached.snapshot ?? `source_backoff:${source.board.token}`;
+      if (cached && cached.retryAt > now && (!revalidate || !cached.snapshot)) return cached.snapshot ?? `source_backoff:${source.board.token}`;
       let task = pending.get(endpoint);
       if (!task) {
         task = (async () => {
@@ -56,14 +56,15 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
       return (await task) ?? `source_unavailable:${source.board.token}`;
   }
 
-  return async function collect(): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
+  return async function collect(jobIds?: readonly string[]): Promise<{ snapshots: RadarSnapshot[]; blockers: string[] }> {
     const snapshots: RadarSnapshot[] = [];
     const blockers: string[] = [];
     if (!approved.length) return { snapshots, blockers: ['no_authorized_source'] };
     const limit = approved === APPROVED_RADAR_BOARDS ? MAX_BOARDS : 20;
-    const sources = approved.slice(0, limit);
+    const selectedBoards = jobIds && new Set(jobIds.map(id => id.split(':', 2).join(':')));
+    const sources = approved.slice(0, limit).filter(({ board }) => !selectedBoards || selectedBoards.has(`${board.provider}:${board.token}`));
     for (let start = 0; start < sources.length; start += 6) {
-      for (const result of await Promise.all(sources.slice(start, start + 6).map(readBoard))) {
+      for (const result of await Promise.all(sources.slice(start, start + 6).map(source => readBoard(source, Boolean(selectedBoards))))) {
         if (typeof result === 'string') blockers.push(result);
         else snapshots.push(result);
       }
