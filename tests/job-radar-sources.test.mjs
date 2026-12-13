@@ -29,3 +29,16 @@ test('missing permissions are skipped and per-run request budget is bounded',asy
  assert.equal((await wide()).snapshots.length,20);assert.equal(wideCalls,20);
  assert.equal((await createRadarSourceCollector(async()=>{throw Error('must not fetch');},[{...source,permissionReference:''}])()).snapshots.length,0);
 });
+test('refreshes only the selected boards and excludes jobs that disappeared',async()=>{
+ const other={...source,board:{...source.board,token:'other'}};
+ const calls=[];
+ const collect=createRadarSourceCollector(async url=>{
+  const token=new URL(url).pathname.split('/').at(-1);
+  calls.push(token);
+  return response(calls.length<=2?[{id:'open-at-first'}]:[]);
+ },[source,other]);
+ assert.equal((await collect()).snapshots.length,2);
+ const refreshed=await collect(['lever:fixture:open-at-first']);
+ assert.deepEqual(calls,['fixture','other','fixture']);
+ assert.deepEqual(refreshed.snapshots.map(snapshot=>snapshot.payload),[[]]);
+});

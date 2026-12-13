@@ -6,6 +6,17 @@ const board = {provider:'greenhouse',token:'fixture',company:'Fixture only'};
 const job = (id, patch={}) => ({id,title:'Recruitment Manager',location:{name:'Tel Aviv, Israel'},absolute_url:`https://boards.greenhouse.io/fixture/jobs/${id}`,first_published:'2026-11-26T00:00:00Z',...patch});
 const base = {subscription:{enabled:true,consentVersion:'job-radar-v1',preferences:{role:'מנהלת גיוס',country:'ישראל',city:'תל אביב',seniority:''}},sent:[],now,approvedBoards:[{board,permissionReference:'fixture-only'}]};
 const run = (jobs, patch={}) => selectRadarJobs({...base,snapshots:[{board,fetchedAt:now.toISOString(),payload:{jobs}}],...patch});
+test('a combined data and BI search treats each title as an alternative',()=>{
+ const p={...base.subscription,preferences:{...base.subscription.preferences,role:'Data Engineer, BI Developer'}};
+ const result=run([job(1,{title:'Data Engineer'}),job(2,{title:'BI Engineer'}),job(3,{title:'Data Scientist'})],{subscription:p});
+ assert.deepEqual(result.jobs.map(x=>x.title),['Data Engineer','BI Engineer']);
+});
+test('explicit hybrid and senior preferences require matching employer evidence',()=>{
+ const hybrid={...base.subscription,preferences:{...base.subscription.preferences,role:'HRBP',workModel:'היברידי'}};
+ assert.deepEqual(run([job(1,{title:'HR Business Partner',workplaceType:'Hybrid'}),job(2,{title:'HR Business Partner',workplaceType:'OnSite'}),job(3,{title:'HR Business Partner'})],{subscription:hybrid}).jobs.map(x=>x.id),['greenhouse:fixture:1']);
+ const senior={...base.subscription,preferences:{...base.subscription.preferences,role:'User Acquisition',seniority:'Senior'}};
+ assert.deepEqual(run([job(1,{title:'User Acquisition Manager',content:'5+ years of experience in user acquisition'}),job(2,{title:'User Acquisition Director'}),job(3,{title:'User Acquisition Manager',content:'2–4 years of experience'})],{subscription:senior}).jobs.map(x=>x.id),['greenhouse:fixture:1']);
+});
 test('production defaults block unapproved sources and never return search links',()=>{
  assert.deepEqual(run([job(1)],{approvedBoards:[]}).blockers,['no_authorized_source']);
  assert.equal(run([job(1,{absolute_url:'https://linkedin.com/jobs/search/?keywords=HR'})]).jobs.length,0);

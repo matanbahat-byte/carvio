@@ -15,7 +15,7 @@ export type RadarDispatchStore={
  gate(id:string,version:string):Promise<boolean>;
  finish(id:string,state:DispatchOutcome,code:string,providerId?:string):Promise<void>;
 };
-type Dependencies={store:RadarDispatchStore;collectFresh:()=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
+type Dependencies={store:RadarDispatchStore;collectFresh:(jobIds?:readonly string[])=>Promise<{snapshots:RadarSnapshot[];blockers:string[]}>;publish:(input:RadarEmailInput)=>Promise<RadarMessage|null>;transport?:{verifySender:()=>Promise<string>;send:(to:string,message:RadarMessage,id:string)=>Promise<string>};approvedBoards?:readonly ApprovedRadarBoard[];now?:()=>Date;liveEnabled?:boolean;postalAddress?:string;probeEmailPrefix?:string};
 function radarDispatchSlot(now:Date,frequency:number):string|null {
   // One-off override for an owner-approved late manual run: RADAR_FORCE_SLOT_DATE (YYYY-MM-DD) replaces the
   // windowed 09:00-10:29 slot for users due on the authorised Jerusalem date.
@@ -46,10 +46,11 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     let picked=selection(collected.snapshots,initial.sent);
     if(!picked.jobs.length){const code=picked.blockers[0]||collected.blockers[0]||'no_new_jobs';await deps.store.finish(dispatchId,'skipped',code);return {status:'skipped',code};}
     // Fresh API-only snapshot revalidation. Do not call the existing HTML fallback.
-    const fresh=await deps.collectFresh();
+    const fresh=await deps.collectFresh(picked.jobs.map(job=>job.id));
     const allowed=new Set(picked.jobs.map(j=>j.id));
     const selected=selection(fresh.snapshots,initial.sent);
     picked={...selected,jobs:selected.jobs.filter(j=>allowed.has(j.id))};
+    if(mode==='live')picked.jobs=picked.jobs.slice(0,3);
     if(!picked.jobs.length){await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');return {status:'skipped',code:'no_active_relevant_jobs'};}
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
     const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
