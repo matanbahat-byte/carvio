@@ -1,5 +1,4 @@
-// Boards for already indexed, manually reviewed additions. These are only used
-// for click-time verification, not by the scheduled index builder.
+// Reviewed boards shared by the scheduled refresh and click-time verification.
 import type { AshbyBoard } from './ashby-jobs.ts';
 import type { PublicBoard } from './free-job-sources.ts';
 
