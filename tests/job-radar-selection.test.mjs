@@ -114,3 +114,12 @@ test('project manager seekers match project and program titles across languages,
   const result=run([job(1,{title:'Technical Project Manager'}),job(2,{title:'Program Manager, Engineering Operations'}),job(3,{title:'Product Manager'}),job(4,{title:'מנהל פרויקטים'})],pm);
   assert.deepEqual(result.jobs.map(j=>j.id).sort(),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:4']);
 });
+
+
+test('manual receipt canonical keys keep employer posting selectors', async () => {
+  const {radarJobUrlKey}=await import('../lib/job-radar-selection.ts');
+  const base='https://careers.example.invalid/apply';
+  assert.equal(radarJobUrlKey(base+'/?utm_campaign=old&jobId=B6.86B#top'),radarJobUrlKey(base+'?jobId=B6.86B'));
+  assert.notEqual(radarJobUrlKey(base+'?jobId=B6.86B'),radarJobUrlKey(base+'?jobId=B6.86C'));
+  assert.notEqual(radarJobUrlKey(base+'?gh_jid=1'),radarJobUrlKey(base+'?gh_jid=2'));
+});
