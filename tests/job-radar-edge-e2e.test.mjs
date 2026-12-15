@@ -88,7 +88,7 @@ function fakeClient(state) {
     }
     return null;
   }
-  const TABLES = {job_radar_preferences: 'prefs', job_radar_dispatches: 'dispatches', job_radar_deliveries: 'deliveries', job_radar_reservations: 'reservations', job_radar_listings: 'listings'};
+  const TABLES = {job_radar_preferences: 'prefs', job_radar_dispatches: 'dispatches', job_radar_deliveries: 'deliveries', job_radar_reservations: 'reservations', job_radar_listings: 'listings', job_radar_manual_cards: 'manualCards'};
   function table(name) {
     const key = TABLES[name];
     const q = {
@@ -101,6 +101,7 @@ function fakeClient(state) {
       abortSignal() { return q; },
       upsert(recs) { state[key].push(...recs); return q; },
       exec() {
+        if (key === 'manualCards' && state.manualHistoryError) return {data: null, error: {message: 'fixture failure'}, count: null};
         let rows = (state[key] || []).filter(r => q.filters.every(f => f(r)));
         const count = rows.length;
         if (q.rangeN) rows = rows.slice(q.rangeN[0], q.rangeN[1] + 1);
@@ -125,7 +126,7 @@ function freshState(users) {
   return {
     prefs: users,
     accounts: Object.fromEntries(users.map(u => [u.user_id, {email: u.email_addr, email_confirmed_at: u.verified ? 'yes' : null, is_anonymous: false}])),
-    deliveries: [], reservations: [], dispatches: [], listings: [],
+    deliveries: [], reservations: [], dispatches: [], listings: [], manualCards: [],
   };
 }
 
@@ -304,4 +305,32 @@ test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok',
   } finally {
     globalThis.fetch = realFetch;
   }
+}));
+
+
+test('e2e manual receipt history suppresses ID OR URL and keeps new jobs', withFakeTime('2026-11-29T07:30:00Z', async () => {
+  const user = qa(uid(71), {frequency_per_week:7, consent_version:'job-radar-v2'});
+  const state = freshState([user]);
+  state.manualCards.push(
+    {user_id:user.user_id, job_id:null, canonical_url:JOBS[0].absolute_url + '?utm_source=manual'},
+    {user_id:user.user_id, job_id:'greenhouse:fixture:2', canonical_url:'https://employer.invalid/previous-url'},
+  );
+  const env=envOf({RADAR_PROBE_USER_IDS:user.user_id,RADAR_PROBE_EMAIL_PREFIX:'carvio.team+qa',RADAR_THROTTLE_MS:'0'});
+  const run=createEdgeRun(()=>fakeClient(state),env,{now:()=>new Date(),request:boardFetch,approvedBoards:boards});
+  const summary=await (await radarEdgeHandle(new Request('https://fn.test/radar-live',{headers:auth}),env,run)).json();
+  assert.equal(summary.results.dry_run_ready,1);
+  assert.equal(summary.sent,0);
+  assert.equal(state.reservations.length,4);
+  assert.deepEqual(state.reservations.map(j=>j.job_id).sort(), [3,4,5,6].map(n=>`greenhouse:fixture:${n}`));
+}));
+
+test('e2e unreadable manual receipt history fails closed', withFakeTime('2026-11-29T07:30:00Z', async () => {
+  const user=qa(uid(72),{frequency_per_week:7,consent_version:'job-radar-v2'});
+  const state=freshState([user]); state.manualHistoryError=true;
+  const env=envOf({RADAR_PROBE_USER_IDS:user.user_id,RADAR_PROBE_EMAIL_PREFIX:'carvio.team+qa',RADAR_THROTTLE_MS:'0'});
+  const run=createEdgeRun(()=>fakeClient(state),env,{now:()=>new Date(),request:boardFetch,approvedBoards:boards});
+  const summary=await (await radarEdgeHandle(new Request('https://fn.test/radar-live',{headers:auth}),env,run)).json();
+  assert.equal(summary.codes.sent_history_unavailable,1);
+  assert.equal(summary.sent,0);
+  assert.equal(state.reservations.length,0);
 }));
