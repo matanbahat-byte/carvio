@@ -13,7 +13,7 @@ export function PublicJobTrack({ language, workspaceUrl }: { language: "he" | "e
     event.preventDefault();
     if (!(value.role.trim() && value.company.trim())) { setError(he ? "מלאו תפקיד וחברה." : "Fill in the role and company."); return; }
     try {
-      sessionStorage.setItem("carvio.capture-handoff.v1", JSON.stringify({ quick: true, commit: true, role: value.role.trim(), company: value.company.trim(), status: value.status, language }));
+      sessionStorage.setItem("carvio.capture-handoff.v1", JSON.stringify({ quick: true, commit: true, firstUse: true, role: value.role.trim(), company: value.company.trim(), status: value.status, language }));
       emitProductEvent("job_link_review_started", { method: "public_search" });
       window.location.assign(workspaceUrl + "&captureReview=1");
     } catch { setError(he ? "לא ניתן לשמור במכשיר הזה. אפשרו אחסון בדפדפן ונסו שוב." : "Could not save on this device. Allow browser storage and try again."); }

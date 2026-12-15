@@ -23,10 +23,10 @@ try{
   const sources=page.locator('a[data-search-provider]');
   assert.equal(await sources.first().getAttribute('data-search-provider'),'linkedin');
   assert.equal(await sources.first().getAttribute('target'),'_blank');
-  const box=await sources.first().boundingBox();assert.ok(box.y<500&&box.height>=44,'LinkedIn above the fold');
+  const box=await sources.first().boundingBox();assert.ok(box.height>=44,'External fallback remains usable');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
   assert.equal(await page.locator('input[name=q]').inputValue(),role,'role shown in the search form');
-  console.log(`PASS home search entry ${lang} ${width}: same /find flow, query, city and language preserved, top, sources above fold`);
+  console.log(`PASS home search entry ${lang} ${width}: same /find flow, query, city and language preserved, top, external fallback`);
   await context.close();
  }
 }finally{await browser.close();}

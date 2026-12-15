@@ -86,7 +86,7 @@ try{
   {
    const {ctx}=await newCtx(lang,false);let page=await ctx.newPage();
    await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel`);
-   await page.locator('#public-track-role').fill('Product Manager');await page.locator('#public-track-company').fill('Acme');
+   await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('Product Manager');await page.locator('#public-track-company').fill('Acme');
    await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
    await page.locator('form[data-public-job-track] button[type=submit]').click();await page.getByTestId('capture-saved-status').waitFor();
    await page.close();page=await ctx.newPage();await page.goto(`${base}/`);// leave and come back as a new visit
@@ -132,7 +132,7 @@ try{
    await ctx.close();
    const r=await newCtx(lang,false);page=await r.ctx.newPage();
    await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel`);
-   await page.locator('#public-track-role').fill('Product Manager');await page.locator('#public-track-company').fill('Acme');
+   await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('Product Manager');await page.locator('#public-track-company').fill('Acme');
    await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
    await page.locator('form[data-public-job-track] button[type=submit]').click();await page.getByTestId('capture-saved-status').waitFor();
    await page.close();page=await r.ctx.newPage();await page.goto(`${base}/`);
@@ -155,7 +155,7 @@ try{
    const seed=extra=>page.evaluate(x=>{const base=JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]');localStorage.setItem('carvio.applications.v1',JSON.stringify(x));},extra);
    // Reuse a real saved record as the template so every required field exists.
    await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel`);
-   await page.locator('#public-track-role').fill('Designer');await page.locator('#public-track-company').fill('Beta');
+   await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('Designer');await page.locator('#public-track-company').fill('Beta');
    await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
    await page.locator('form[data-public-job-track] button[type=submit]').click();await page.getByTestId('capture-saved-status').waitFor();
    await page.evaluate(()=>{const a=JSON.parse(localStorage.getItem('carvio.applications.v1'));a[0].nextStep='';a[0].nextStepDue='';a[0].eventDateTime='';localStorage.setItem('carvio.applications.v1',JSON.stringify(a));});

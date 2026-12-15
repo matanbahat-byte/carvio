@@ -17,9 +17,9 @@ for(const lang of ['he','en']){
  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]').some(e=>e.eventName==='search_submitted'));
  await page.reload();await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
  const [external]=await Promise.all([context.waitForEvent('page'),page.locator('[data-search-provider=linkedin]').click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
- await page.locator('#public-track-role').fill('QA role');await page.locator('#public-track-company').fill('QA company');
+ await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('QA role');await page.locator('#public-track-company').fill('QA company');
  await page.locator('form[data-public-job-track] button[type=submit]').click();
- await page.getByTestId('capture-career-tools').waitFor();
+ await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();await page.getByTestId('capture-career-tools').waitFor();
  await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
  const events=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')));
  for(const name of ['search_submitted','search_opened_by_source','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened'])assert.equal(events.filter(e=>e.eventName===name).length,1,name);
