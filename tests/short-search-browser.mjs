@@ -18,7 +18,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  // Explicit network fixture, never presented as live results or saved to a customer account.
  await context.route('https://www.linkedin.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>External source test boundary</title>'}));
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA source role',company:'QA source company',location:'Tel Aviv',jobDescription:'Requirements\nSQL\n3 years of experience',descriptionStatus:'available'}}}));
- await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill(lang==='he'?'מנהל משאבי אנוש':'VP HR');await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
+ await page.goto(`${base}/find?lang=${lang}`);await page.locator('input[name=q]').fill('qa-fixture-unmatched-role-8432');await page.locator('select[name=country]').selectOption('Israel');await page.locator('input[name=city]').fill(lang==='he'?'תל אביב':'Tel Aviv');
  await Promise.all([page.waitForURL(u=>u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  await page.locator('form[data-public-job-track]').waitFor({state:'attached'});await page.waitForTimeout(500);
  assert.equal(await page.evaluate(()=>scrollY),0,'Search starts at top');
@@ -32,22 +32,23 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  const violations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
  assert.deepEqual(violations.map(v=>({id:v.id,nodes:v.nodes.length})),[],'Public search accessibility');
  if([390,1440].includes(width))await page.screenshot({path:`${artifactDir}/after-${lang}-${width}.png`,fullPage:true,caret:'initial'});
- await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),lang==='he'?'מנהל משאבי אנוש':'VP HR');
+ await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),'qa-fixture-unmatched-role-8432');
  const [external]=await Promise.all([context.waitForEvent('page'),sources.first().click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
  const manualRole=lang==='he'?'תפקיד בדיקה ידני':'QA manual role';
- await page.locator('#public-track-role').fill(manualRole);
+ await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill(manualRole);
  await page.locator('#public-track-company').fill(lang==='he'?'חברת בדיקה':'QA company');
  await page.locator('[data-track-status="Applied"]').click();
  await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
  await page.locator('form[data-public-job-track] button[type=submit]').click();
  await page.getByTestId('capture-saved-status').waitFor();
  await page.addScriptTag({content:axeSource});
- const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[role=dialog]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
+ const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[data-first-use-saved]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
  assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Saved application accessibility');
- for(const control of await page.getByRole('dialog').locator('button,input,select,summary').all()){
+ for(const control of await page.locator('[data-first-use-saved]').locator('button,input,select,summary').all()){
   const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Saved dialog control touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Saved dialog control not horizontally clipped');
  }
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')));assert.equal(saved.length,1);assert.equal(saved[0].role,manualRole);assert.equal(saved[0].status,'Applied');
+ await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();
  await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
  await page.locator('#cv-lab').waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`No overflow ${lang} ${width}`);
