@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Briefcase, MapPin, ArrowLeft, Building2 } from 'lucide-react';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { getIsraelJobsIndex } from '@/lib/israel-jobs-data';
+import { JOA15_ATTRIBUTION } from '@/lib/israel-joa-dec15';
 import { searchIsraelJobs, jobFreshAt, type IndexSince } from '@/lib/israel-jobs-index';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { FollowCompany } from '@/components/follow-company';
@@ -14,7 +15,8 @@ export default async function IsraelJobs({ searchParams }: { searchParams: Promi
   const t = (a: string, b: string) => (he ? a : b);
   const q = value('q'); const city = value('city');
   const since: IndexSince | undefined = value('since') === '24h' ? '24h' : value('since') === '7d' ? '7d' : undefined;
-  const result = searchIsraelJobs(israelJobsIndex, { role: q, city, limit: 30, since });
+  const israelJobsIndex = getIsraelJobsIndex();
+  const result = searchIsraelJobs(israelJobsIndex, { role: q, city: city, limit: 30, since });
   const chip = (s: IndexSince | '', label: string) => <Link key={s} href={`/israel-jobs?${new URLSearchParams({ lang: language, ...(q ? { q } : {}), ...(city ? { city } : {}), ...(s ? { since: s } : {}) })}`} aria-current={(since || '') === s ? 'true' : undefined} className={`rounded-full border px-3 py-2 text-sm font-bold ${(since || '') === s ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-[#99f6e4] bg-white text-[#0f766e]'}`}>{label}</Link>;
   const dateLabel = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
@@ -36,7 +38,8 @@ export default async function IsraelJobs({ searchParams }: { searchParams: Promi
       <ul className="grid gap-3">{result.jobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
         <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link></h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
-        <p className="mt-1 text-xs text-[#526b63]" data-job-dates>{job.postedAt ? t(`פורסמה ${dateLabel(job.postedAt)}`, `Posted ${dateLabel(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${dateLabel(job.firstSeenAt)}`, `First seen ${dateLabel(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`אומתה ${dateLabel(israelJobsIndex.generatedAt)}`, `Verified ${dateLabel(israelJobsIndex.generatedAt)}`)}</p>
+        <p className="mt-1 text-xs text-[#526b63]" data-job-dates>{job.postedAt ? t(`פורסמה ${dateLabel(job.postedAt)}`, `Posted ${dateLabel(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${dateLabel(job.firstSeenAt)}`, `First seen ${dateLabel(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`אומתה ${dateLabel(job.verifiedAt ?? israelJobsIndex.generatedAt)}`, `Verified ${dateLabel(job.verifiedAt ?? israelJobsIndex.generatedAt)}`)}</p>
+        {job.dataSource === 'joa' && <a className="mt-1 inline-block text-xs text-[#526b63] underline" href={JOA15_ATTRIBUTION.url}>{JOA15_ATTRIBUTION.label}</a>}
         <div className="mt-3 flex flex-wrap gap-2">
           <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={q} /><input type="hidden" name="city" value={city} /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-bold text-white">{t('פתיחת המשרה באתר החברה', 'Open at the employer')}</button></form>
           <SaveIndexedJob url={job.url} language={language} />
