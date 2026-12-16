@@ -42,3 +42,29 @@ test('dry-run probe accounts must match the QA-alias email prefix, not just an i
  const bad=radarDispatchFixture({subscription:{email:'someone@gmail.com'}});bad.deps.probeEmailPrefix='carvio.team+qa';
  assert.equal((await bad.run()).code,'probe_domain_required');assert.equal(bad.counts().sends,0);
 });
+
+
+test('live with only one reachable match skips without publishing or sending',async()=>{
+  const f=radarDispatchFixture({liveEnabled:true,verifyApplication:job=>job.id.endsWith(':1')?job.url:null});
+  assert.deepEqual(await f.run('live'),{status:'skipped',code:'no_active_relevant_jobs'});
+  assert.deepEqual(f.counts(),{collections:2,sends:0,publishes:0,verifyCalls:0});
+});
+
+test('live rechecks verified ATS URL against sent history before reserving',async()=>{
+  const f=radarDispatchFixture({liveEnabled:true,sent:[{id:'alternate-fixture',url:'https://job-boards.greenhouse.io/fixture/jobs/1?utm_source=old'}],
+    verifyApplication:job=>job.id.endsWith(':1')?'https://job-boards.greenhouse.io/fixture/jobs/1':job.id.endsWith(':2')?job.url:null});
+  assert.deepEqual(await f.run('live'),{status:'skipped',code:'no_active_relevant_jobs'});
+  assert.equal(f.counts().sends,0);
+});
+
+test('live searches the bounded ranked backup pool and releases exactly two after closures',async()=>{
+  const jobs=Array.from({length:10},(_,i)=>({id:i+1,title:'Recruitment Manager',location:{name:'Tel Aviv, Israel'},
+    absolute_url:`https://boards.greenhouse.io/fixture/jobs/${i+1}`,first_published:new Date(Date.UTC(2026,10,28-i)).toISOString()}));
+  const checked=[];
+  const f=radarDispatchFixture({jobs,liveEnabled:true,verifyApplication:job=>{
+    const n=Number(job.id.split(':').at(-1));checked.push(n);return [6,7].includes(n)?job.url:null;
+  }});
+  assert.deepEqual(await f.run('live'),{status:'sent',jobs:2});
+  assert.deepEqual(checked,[1,2,3,4,5,6,7,8]);
+  assert.equal(f.counts().sends,1);
+});
