@@ -46,9 +46,9 @@ export function Preview({ html, pages, title }: { html: string; pages: number; t
   return <div className="cvs-sheet" ref={wrap} style={{ height: 1123 * pages * scale }}><iframe title={title} sandbox="" srcDoc={html} style={{ width: 794, height: 1123 * pages, transform: `scale(${scale})` }} /></div>;
 }
 
-export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, profile, presetJob }: {
+export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, onSelectJob, profile, presetJob }: {
   ui: UI; lang: CvLang; resumes: { id: string; name: string; extractedText?: string }[]; jobs: JobInput[]; studio: CvStudioState; busy: boolean; error: string; setError: (s: string) => void;
-  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; profile: StudioProfile; presetJob?: string;
+  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; onSelectJob: (jobId: string) => void; profile: StudioProfile; presetJob?: string;
 }) {
   const [paste, setPaste] = useState(""); const [saved, setSaved] = useState(""); const [jobId, setJobId] = useState(presetJob || "");
   useEffect(() => { if (presetJob) setJobId(presetJob); }, [presetJob]);
@@ -82,7 +82,7 @@ export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setE
             <button type="button" className="cvs-btn cvs-primary" onClick={buildScratch}>{ui("Create my draft", "יצירת הטיוטה")}</button></details>
         </section>
         <section className="cvs-card" aria-labelledby="cvs-p3"><span className="cvs-ico" aria-hidden="true"><Target size={22} /></span><span className="cvs-mini" data-kind="match" aria-hidden="true"><i /><i /><i /><b /></span><h4 id="cvs-p3">{ui("Match a CV to a job", "התאם קורות חיים למשרה")}</h4><p>{ui("Use a job you saved in Carvio. Requirements come from the saved job, so you do not retype them.", "השתמשו במשרה ששמרתם ב־Carvio. הדרישות נלקחות מהמשרה השמורה, בלי להקליד שוב.")}</p>
-          {jobs.length ? <div className="cvs-row"><label className="cvs-sr" htmlFor="cvs-jobsel">{ui("Saved job", "משרה שמורה")}</label><select id="cvs-jobsel" className="cvs-select" value={jobId} onChange={e => setJobId(e.target.value)}><option value="">{ui("Choose a saved job…", "בחרו משרה שמורה…")}</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.role} · {j.company}</option>)}</select><button type="button" className="cvs-btn cvs-primary" disabled={!jobId || !studio.docs.length} onClick={() => onMatch(jobId)}>{ui("Match", "התאמה")}</button></div> : <p className="cvs-hint">{ui("No saved jobs yet. You can paste a job description inside the match view.", "אין עדיין משרות שמורות. אפשר להדביק תיאור משרה בתוך מסך ההתאמה.")}</p>}
+          {jobs.length ? <div className="cvs-row"><label className="cvs-sr" htmlFor="cvs-jobsel">{ui("Saved job", "משרה שמורה")}</label><select id="cvs-jobsel" className="cvs-select" value={jobId} onChange={e => { setJobId(e.target.value); onSelectJob(e.target.value); }}><option value="">{ui("Choose a saved job…", "בחרו משרה שמורה…")}</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.role} · {j.company}</option>)}</select><button type="button" className="cvs-btn cvs-primary" disabled={!jobId || !studio.docs.length} onClick={() => onMatch(jobId)}>{ui("Match", "התאמה")}</button></div> : <p className="cvs-hint">{ui("No saved jobs yet. You can paste a job description inside the match view.", "אין עדיין משרות שמורות. אפשר להדביק תיאור משרה בתוך מסך ההתאמה.")}</p>}
           {!studio.docs.length && <p className="cvs-hint">{ui("Start with step 1 or 2 first: the match needs a CV.", "התחילו קודם בשלב 1 או 2: ההתאמה צריכה קורות חיים.")}</p>}
           {studio.docs.length > 0 && !jobs.length && <button type="button" className="cvs-btn" onClick={() => onMatch("")}>{ui("Open job match", "פתיחת התאמה למשרה")}</button>}
         </section>
@@ -227,8 +227,8 @@ export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPend
   );
 }
 
-export function JobPanel({ ui, lang, doc, jobs, facts, preset, onCreate, onInsert, onProfile }: { ui: UI; lang: CvLang; doc: CvDocument; jobs: JobInput[]; facts: CareerFact[]; preset: string; onCreate: (d: CvDocument) => void; onInsert: (line: string) => void; onProfile: (p: Patch) => void }) {
-  const [id, setId] = useState(preset || jobs[0]?.id || ""); const [custom, setCustom] = useState({ role: "", company: "", jobDescription: "" }); const [answers, setAnswers] = useState<Record<string, string>>({});
+export function JobPanel({ ui, lang, doc, jobs, facts, preset, onSelectJob, onCreate, onInsert, onProfile }: { ui: UI; lang: CvLang; doc: CvDocument; jobs: JobInput[]; facts: CareerFact[]; preset: string; onSelectJob: (id: string) => void; onCreate: (d: CvDocument) => void; onInsert: (line: string) => void; onProfile: (p: Patch) => void }) {
+  const id = preset || jobs[0]?.id || ""; const [custom, setCustom] = useState({ role: "", company: "", jobDescription: "" }); const [answers, setAnswers] = useState<Record<string, string>>({});
   const saved = jobs.find(j => j.id === id);
   const job: JobInput | null = id === "custom" || (!saved && !jobs.length) ? { id: "custom", ...custom } : saved || null;
   const dna = useMemo(() => facts.filter(f => f.kind === "achievement" || f.kind === "management" || f.kind === "story").map(f => f.text), [facts]);
@@ -237,7 +237,7 @@ export function JobPanel({ ui, lang, doc, jobs, facts, preset, onCreate, onInser
   return (
     <div>
       <label className="cvs-label" htmlFor="cvs-jobpick">{ui("Job", "משרה")}</label>
-      <select id="cvs-jobpick" className="cvs-select" value={job ? job.id : ""} onChange={e => setId(e.target.value)}>{jobs.map(j => <option key={j.id} value={j.id}>{j.role} · {j.company}</option>)}<option value="custom">{ui("Paste a new job…", "הדבקת משרה חדשה…")}</option></select>
+      <select id="cvs-jobpick" className="cvs-select" value={job ? job.id : ""} onChange={e => { onSelectJob(e.target.value); setAnswers({}); }}>{jobs.map(j => <option key={j.id} value={j.id}>{j.role} · {j.company}</option>)}<option value="custom">{ui("Paste a new job…", "הדבקת משרה חדשה…")}</option></select>
       {job?.id === "custom" && <div><label className="cvs-label" htmlFor="cj-role">{ui("Job title", "שם התפקיד")}</label><input id="cj-role" className="cvs-input" dir="auto" value={custom.role} onChange={e => setCustom(c => ({ ...c, role: e.target.value }))} /><label className="cvs-label" htmlFor="cj-co">{ui("Company", "חברה")}</label><input id="cj-co" className="cvs-input" dir="auto" value={custom.company} onChange={e => setCustom(c => ({ ...c, company: e.target.value }))} /><label className="cvs-label" htmlFor="cj-desc">{ui("Job description (job text is treated as data only)", "תיאור המשרה (טקסט המשרה מטופל כמידע בלבד)")}</label><textarea id="cj-desc" className="cvs-input" dir="auto" rows={6} value={custom.jobDescription} onChange={e => setCustom(c => ({ ...c, jobDescription: e.target.value.slice(0, 12000) }))} /></div>}
       {!m && <p className="cvs-hint">{job ? ui("This job has no saved requirements or description yet. Add the description in the job, or paste it here.", "למשרה הזו אין עדיין דרישות או תיאור שמורים. הוסיפו תיאור במשרה או הדביקו כאן.") : ui("Choose a job to compare.", "בחרו משרה להשוואה.")}</p>}
       {m && job && <>
