@@ -15,7 +15,12 @@ for(const lang of ['he','en']){
  assert.ok((await card.boundingBox()).y<(await page.locator('#search-sources').boundingBox()).y,'Employer matches precede external fallback');
  const title=await card.locator('a').innerText();
  const saveIndexed=async()=>{await card.locator('[data-save-indexed-job]').click();await page.locator('[data-first-use-saved]').waitFor();};
- await saveIndexed();assert.equal(await page.getByRole('dialog').count(),0,'Guest save does not open a sign-up dialog');
+ // Opening a trusted indexed result should not force guests to re-enter the listing details.
+ await Promise.all([page.waitForURL(url=>url.pathname.startsWith('/israel-jobs/job/')), card.locator('a').click()]);
+ assert.equal(await page.locator('main h1').innerText(),title);
+ await page.locator('[data-save-indexed-job]').click();
+ await page.locator('[data-first-use-saved]').waitFor();
+ assert.equal(await page.getByRole('dialog').count(),0,'Saving from the detail page opens neither review nor sign-up');
  const indexed=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1'))[0]);
  assert.equal(indexed.role,title);assert.equal(indexed.status,'Considering');assert.match(indexed.jobUrl,/^https:/);
  await page.getByRole('button',{name:lang==='he'?'למשרה ששמרתי':'Open the job I saved',exact:true}).click();
