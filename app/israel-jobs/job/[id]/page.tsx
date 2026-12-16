@@ -2,14 +2,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Building2, MapPin, Bookmark, ExternalLink } from 'lucide-react';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { getIsraelJobsIndex } from '@/lib/israel-jobs-data';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { MarkJobApplied } from '@/components/mark-job-applied';
 import { TailorCvForJob } from '@/components/tailor-cv-for-job';
 import { FollowCompany } from '@/components/follow-company';
 
+export const dynamic = 'force-dynamic';
+
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
-const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
+const findJob = (id: string) => getIsraelJobsIndex().jobs.find(j => j.id === decodeURIComponent(id));
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const job = findJob((await params).id);
@@ -20,6 +22,13 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
   const job = findJob((await params).id); if (!job) notFound();
   const language = langOf((await searchParams).lang); const he = language === 'he';
   const t = (a: string, b: string) => (he ? a : b);
+  if (job.provider === 'workable') return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="mx-auto grid max-w-2xl gap-4 p-6">
+    <Link href={`/israel-jobs?lang=${language}`}>{t('כל המשרות', 'All jobs')}</Link>
+    <h1 className="text-2xl font-black"><bdi>{job.title}</bdi></h1>
+    <p><bdi>{job.company} · {job.location}</bdi></p>
+    <p>{t('מקור: Workable · בדיקת תצוגה מוקדמת', 'Source: Workable · Preview check')}</p>
+    <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="lang" value={language} /><button type="submit" className="rounded-md bg-[#0f766e] px-4 py-2 font-bold text-white">{t('הגשה באתר החברה', 'Apply at the employer')}</button></form>
+  </main>;
   const step = 'flex items-start gap-3 rounded-2xl border border-[#ccfbf1] bg-white p-4';
   const num = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-sm font-black text-white';
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8">

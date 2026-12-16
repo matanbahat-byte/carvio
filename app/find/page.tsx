@@ -1,4 +1,4 @@
-import { israelJobsIndex } from "@/lib/israel-jobs-data";
+import { getIsraelJobsIndex } from "@/lib/israel-jobs-data";
 import { searchIsraelJobs } from "@/lib/israel-jobs-index";
 import { SaveIndexedJob } from "@/components/save-indexed-job";
 import { PublicJobCapture } from "@/components/public-job-capture";
@@ -33,13 +33,13 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const searchedAt = typeof p.searchedAt === "string" && Number.isFinite(Date.parse(p.searchedAt)) ? new Date(p.searchedAt).toISOString() : "";
  const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
  const useIsraelIndex = Boolean(q) && providerCountry(country) === "Israel";
- const matches = useIsraelIndex ? searchIsraelJobs(israelJobsIndex, { role: q, city: cities[city] || city, exact: true, limit: 3 }) : null;
+ const matches = useIsraelIndex ? searchIsraelJobs(getIsraelJobsIndex(), { role: q, city: cities[city] || city, exact: true, limit: 3 }) : null;
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
-       <Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
+       <Link prefetch={job.provider === "workable" ? false : undefined} href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
-       <SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} />
+       {job.provider === "workable" ? <p className="text-xs text-[#526b63]">{t("מקור: Workable · בדיקת תצוגה מוקדמת", "Source: Workable · Preview check")}</p> : <SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} />}
      </li>;
  const indexParams = new URLSearchParams({ lang: language, q, ...(city ? { city: cities[city] || city } : {}) });
  const pasteJob = <section id="paste-job" className="scroll-mt-4 rounded-2xl border border-teal-200 bg-teal-50 p-4"><PublicJobCapture workspaceUrl={workspaceUrl} language={language} firstUse /></section>;

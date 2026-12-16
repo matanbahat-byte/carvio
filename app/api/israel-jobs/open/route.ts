@@ -4,7 +4,7 @@ import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
 import { ISRAEL_ASHBY_BOARDS } from '@/lib/israel-ashby-registry';
 import { ashbyEndpoint, parseAshbyJobs } from '@/lib/ashby-jobs';
 import { comeetCareersUrl, parseComeetJobs } from '@/lib/comeet-jobs';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { getIsraelJobsIndex } from '@/lib/israel-jobs-data';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '@/lib/free-job-sources';
 export const maxDuration = 15;
 // Opens an indexed job only after the employer board still lists it. The destination always comes
@@ -17,7 +17,13 @@ export async function POST(request: Request) {
   const id = (data.get('id') || '').trim().slice(0, 200);
   const he = data.get('lang') !== 'en';
   const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
-  const known = israelJobsIndex.jobs.find(j => j.id === id);
+  const known = getIsraelJobsIndex().jobs.find(j => j.id === id);
+  // The licensed full XML is deliberately not downloaded per request. An already expired, absent,
+  // or removed proof row cannot redirect. On the exact employer form, its current status controls submission.
+  if (id.startsWith('workable:')) {
+    if (known?.provider !== 'workable') return new Response('Not found', { status: 404, headers });
+    return new Response(null, { status: 303, headers: { ...headers, Location: known.url } });
+  }
   const comeet = known && id.startsWith('comeet:') ? ISRAEL_COMEET_BOARDS.find(b => id.startsWith(`comeet:${b.slug}:`)) : undefined;
   if (comeet) {
     try {
