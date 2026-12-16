@@ -57,12 +57,15 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
   const [pendingAction, setPendingAction] = useState<RewriteAction | null>(null);
   const [scopeSection, setScopeSection] = useState("");
   const [presetJob, setPresetJob] = useState("");
+  const explicitJobEntry = useRef(false);
   useEffect(() => {
     // Job page handoff: pick the job whose role and company were just saved, once it shows up in the list.
     try {
       const raw = sessionStorage.getItem("carvio.cv-job-hint.v1"); if (!raw) return;
-      const hint = JSON.parse(raw) as { role?: string; company?: string };
-      const match = jobs.find(j => j.role === hint.role && j.company === hint.company); if (!match) return;
+      const hint = JSON.parse(raw) as { applicationId?: string; role?: string; company?: string };
+      const match = hint.applicationId ? jobs.find(j => j.id === hint.applicationId) : jobs.find(j => j.role === hint.role && j.company === hint.company);
+      if (!match) return;
+      explicitJobEntry.current = Boolean(hint.applicationId) && !doc;
       sessionStorage.removeItem("carvio.cv-job-hint.v1");
       setPresetJob(match.id); setTab("job"); setMobile("tips");
     } catch { /* A missing or invalid hint never changes the CV. */ }
@@ -112,7 +115,9 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
     const clean = text.replace(/\r\n?/g, "\n").trim().slice(0, 30000);
     if (!clean) { setError(ui("No text found. Paste your CV text instead.", "לא נמצא טקסט. הדביקו את הטקסט של קורות החיים.")); return; }
     const parsed = parseCv(clean, detectLang(clean), title);
-    setStudio(s => upsertDoc(s, parsed)); setSectionId(parsed.sections[0]?.id || ""); setView("work"); setTab("review"); setMobile("tips"); setShowInsights(true); setError("");
+    const openMatch = explicitJobEntry.current && jobs.some(job => job.id === presetJob);
+    explicitJobEntry.current = false;
+    setStudio(s => upsertDoc(s, parsed)); setSectionId(parsed.sections[0]?.id || ""); setView("work"); setTab(openMatch ? "job" : "review"); setMobile("tips"); setShowInsights(true); setError("");
     if (save) onSaveResume(title, clean);
     emitProductEvent("cv_uploaded", { method: save ? "file" : "text" });
     const a = analyzeCv(parsed, { targetRole: profile.targetRole }); noteFirstValue(a.recommendations.length); emitProductEvent("cv_recommendations_shown", { count: a.recommendations.length });
@@ -131,7 +136,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
 
   const switchDoc = (id: string) => { setStudio(s => ({ ...s, activeId: id })); setSectionId(""); setUndo([]); };
 
-  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile, presetJob }} onMatch={(id) => { setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
+  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile, presetJob }} onSelectJob={(id) => { if (explicitJobEntry.current) setPresetJob(id); }} onMatch={(id) => { explicitJobEntry.current = false; setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
 
   // ---- Document editing ----
   const setDoc = (patch: Partial<CvDocument>) => commit({ ...doc, ...patch });
@@ -237,7 +242,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
             {tab === "review" && analysis && <ReviewPanel {...{ ui, lang, analysis, rec, goFix }} />}
             {tab === "coach" && analysis && <CoachPanel {...{ ui, lang, doc, analysis, facts, onProfile, withUndo, profile, onApplied: (kind: string) => emitProductEvent("cv_suggestion_approved", { method: "coach_" + kind }) }} />}
             {tab === "rewrite" && <RewritePanel {...{ ui, lang, doc, withUndo, pendingAction, clearPending: () => setPendingAction(null), scopeSection, clearScope: () => setScopeSection(""), onApproved: (a: string) => emitProductEvent("cv_suggestion_approved", { method: a }), onRejected: (a: string) => emitProductEvent("cv_suggestion_rejected", { method: a }), facts, onProfile }} />}
-            {tab === "job" && <JobPanel {...{ ui, lang, doc, jobs, facts, onProfile, preset: presetJob, onInsert: (line: string) => { const sec = doc.sections.find(x => x.key === "experience"); const next = sec ? applyChange(doc, { id: "i", kind: "insert", sectionId: sec.id, before: "", after: line, action: "improve" }) : null; if (next) withUndo(next, "Before added line"); }, onCreate: (d: CvDocument) => { setStudio(s => upsertDoc(snapshot(s, doc, "Before job version"), d)); setUndo([]); setSectionId(""); emitProductEvent("cv_job_version_created", { method: "job" }); setMobile("edit"); } }} />}
+            {tab === "job" && <JobPanel {...{ ui, lang, doc, jobs, facts, onProfile, preset: presetJob, onSelectJob: setPresetJob, onInsert: (line: string) => { const sec = doc.sections.find(x => x.key === "experience"); const next = sec ? applyChange(doc, { id: "i", kind: "insert", sectionId: sec.id, before: "", after: line, action: "improve" }) : null; if (next) withUndo(next, "Before added line"); }, onCreate: (d: CvDocument) => { setStudio(s => upsertDoc(snapshot(s, doc, "Before job version"), d)); setUndo([]); setSectionId(""); emitProductEvent("cv_job_version_created", { method: "job" }); setMobile("edit"); } }} />}
             {tab === "versions" && <VersionsPanel {...{ ui, lang, doc, studio, setStudio, onSaveResume: () => onSaveResume(doc.title, serializeCv(doc)), snapshotNow }} />}
             {tab === "profile" && <ProfilePanel {...{ ui, doc, facts, onProfile }} />}
           </div>
@@ -245,4 +250,4 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
       </div>
     </div>
   );
-}
+                                                             }
