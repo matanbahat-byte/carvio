@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRadarSourceCollector } from '../lib/job-radar-sources.ts';
+import { createRadarSourceCollector, verifyRadarApplication } from '../lib/job-radar-sources.ts';
 const source={board:{provider:'lever',token:'fixture',company:'Fixture'},permissionReference:'fixture-only'};
 const response=(payload=[])=>Response.json(payload);
 test('an empty source list makes no requests',async()=>{
@@ -41,4 +41,21 @@ test('refreshes only the selected boards and excludes jobs that disappeared',asy
  const refreshed=await collect(['lever:fixture:open-at-first']);
  assert.deepEqual(calls,['fixture','other','fixture']);
  assert.deepEqual(refreshed.snapshots.map(snapshot=>snapshot.payload),[[]]);
+});
+
+
+test('link verification pins provider and identity, fails closed on redirected or broken ATS responses',async()=>{
+  const job={id:'greenhouse:fixture:123',provider:'greenhouse',url:'https://employer.example/careers?gh_jid=123'};
+  const official='https://job-boards.greenhouse.io/fixture/jobs/123';
+  assert.equal(await verifyRadarApplication(job,async(url,options)=>{
+    assert.equal(url,official);
+    assert.equal(options.redirect,'manual');
+    return new Response('<!doctype html><p>Apply</p>',{headers:{'content-type':'text/html; charset=utf-8'}});
+  }),official);
+  for (const response of [new Response(null,{status:404}),new Response(null,{status:410}),Response.redirect('https://employer.example/jobs'),Response.json({}),new Response('Not HTML')]) {
+    assert.equal(await verifyRadarApplication(job,async()=>response),null);
+  }
+  for (const candidate of [{...job,id:'greenhouse:fixture:123:extra'},{...job,id:'lever:fixture:123',provider:'lever'},{...job,provider:'lever'}]) {
+    assert.equal(await verifyRadarApplication(candidate,async()=>assert.fail('unexpected remote request')),null);
+  }
 });

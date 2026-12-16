@@ -15,6 +15,7 @@ export function radarDispatchFixture(patch={}) {
  };
  const deps={store,now:()=>patch.now||now,approvedBoards:[{board,permissionReference:'fixture-only'}],
   async collectFresh(){collections++;return {snapshots:[{board,fetchedAt:now.toISOString(),payload:{jobs:collections>1&&patch.closed?[]:patch.jobs||jobs}}],blockers:[]};},
+  async verifyApplication(job){return patch.verifyApplication?patch.verifyApplication(job):job.url;},
   async publish(){publishes++;return {subject:'Fixture',html:'<p>Fixture</p>',text:'Fixture'};},
   transport:{async verifySender(){verifyCalls++;return patch.wrongSender?'wrong@example.test':'carvio.team@gmail.com';},async send(){sends++;if(patch.uncertain)throw Error('uncertain');return 'mock-provider-id';}},
   liveEnabled:patch.liveEnabled||false,postalAddress:'1 Fictional St, Tel Aviv',

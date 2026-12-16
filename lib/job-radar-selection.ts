@@ -50,13 +50,14 @@ export const RADAR_FILL_WINDOW_DAYS = 45;
 export const RADAR_DEEP_FILL_WINDOW_DAYS = 120;
 export const RADAR_FILL_TARGET = 3;
 export const RADAR_MAX_JOBS = 5;
+const RADAR_RELEASE_CANDIDATE_LIMIT = 8;
 
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const contains = (text: string, term: string) => (` ${normalized(text)} `).includes(` ${normalized(term)} `);
 const boardKey = (b: PublicBoard) => `${b.provider}:${b.token.toLowerCase()}:${b.region || 'global'}`;
 // Strip tracking params only: employer-hosted boards carry the posting id in the query
 // (e.g. ?gh_jid=...), so removing the whole query would collapse distinct postings into one.
-const urlKey = (s: string) => {
+export const radarJobUrlKey = (s: string) => {
   const u = new URL(s);
   for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|_hs|ref$|source$|src$)/i.test(key)) u.searchParams.delete(key);
   u.hash = '';
@@ -155,6 +156,7 @@ export function selectRadarJobs(input: {
   sent: readonly SentRadarJob[] | null; // null means history unavailable: do not risk resends
   now: Date;
   approvedBoards?: readonly ApprovedRadarBoard[];
+  forReleaseVerification?: boolean;
 }): { jobs: PublicJob[]; blockers: string[] } {
   const { subscription, now } = input;
   const blockers: string[] = [];
@@ -166,7 +168,7 @@ export function selectRadarJobs(input: {
   const p = subscription.preferences;
   if (!p.role.trim() || !p.country.trim()) return { jobs: [], blockers: ['incomplete_preferences'] };
   const ids = new Set(input.sent.map(x => x.id));
-  const urls = new Set(input.sent.map(x => urlKey(x.url)));
+  const urls = new Set(input.sent.map(x => radarJobUrlKey(x.url)));
   const candidates: { job: PublicJob; tier: 1 | 2 | 3 }[] = [];
   const match = createMatcher(p);
   for (const source of approved) {
@@ -186,7 +188,7 @@ export function selectRadarJobs(input: {
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
       const days = (now.getTime() - posted) / 86_400_000;
       if (!Number.isFinite(days) || days < 0 || (!p.workModel?.trim() && days > RADAR_DEEP_FILL_WINDOW_DAYS)) continue;
-      if (ids.has(job.id) || urls.has(urlKey(job.url))) continue;
+      if (ids.has(job.id) || urls.has(radarJobUrlKey(job.url))) continue;
       if (!locationMatches(job, p)) continue;
       const tier = match(job.title, days, record);
       if (tier !== null) candidates.push({ job, tier });
@@ -196,10 +198,10 @@ export function selectRadarJobs(input: {
   candidates.sort((a,b) => a.tier - b.tier || Date.parse(b.job.postedAt!) - Date.parse(a.job.postedAt!) || a.job.id.localeCompare(b.job.id));
   const jobs: PublicJob[] = [];
   for (const { job, tier } of candidates) {
-    const key = urlKey(job.url);
+    const key = radarJobUrlKey(job.url);
     if (ids.has(job.id) || urls.has(key)) continue;
-    // Direct matches are capped at RADAR_MAX_JOBS; fill tiers only top up to RADAR_FILL_TARGET.
-    if (jobs.length >= (tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
+    // Keep the default preview cap. Live verification receives a bounded ranked backup pool.
+    if (jobs.length >= (input.forReleaseVerification ? RADAR_RELEASE_CANDIDATE_LIMIT : tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
     ids.add(job.id); urls.add(key); jobs.push(job);
   }
   return { jobs, blockers: [...new Set(blockers)] };
