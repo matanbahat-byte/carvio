@@ -21,3 +21,27 @@ test('docx export is a zip with text',()=>{const b=buildDocx(parseCv(CV+'\nדנ�
 test('templates render all content',()=>{for(const t of ['executive','modern','classic','technology','minimal']){const h=renderCvHtml(parseCv(CV),{template:t,density:'normal'});assert.ok(h.includes('Responsible for roadmap'),t);}});
 test('studio state normalizes garbage and DNA facts dedupe',()=>{const s=normalizeStudio('x');assert.deepEqual(s.docs,[]);const f=addFact([],newFact('achievement','Cut churn 12%'));assert.equal(addFact(f,newFact('achievement','Cut churn 12%')).length,1);});
 test('career DNA feeds message value after job evidence',()=>{const p={name:'D',careerDna:[{id:'1',kind:'achievement',text:'Cut churn 12%'}],professionalSummary:'PM'};assert.equal(savedCareerMessageFields(p).value,'Cut churn 12%');assert.equal(savedCareerMessageFields(p,{evidence:'job'}).value,'job');});
+
+test('CV Studio keeps overlapping evidence but does not count numeric experience as a match', () => {
+  const synthetic = parseCv('Alex Example\nExperience\nProcurement Analyst, Example Lab, 2021 - 2025\nManaged vendor renewals and procurement reporting using SQL.');
+  const job = { id: 'p', role: 'Global Procurement Manager', company: 'Test', requirements: '8+ years of procurement experience\nSQL\n12 years of Kubernetes experience' };
+  const out = matchJob(synthetic, job);
+  assert.equal(out.rows[0].experienceYearsUnverified, true);
+  assert.equal(out.rows[0].status, 'partial');
+  assert.match(out.rows[0].evidence, /Procurement/i);
+  assert.deepEqual(out.rows[1], { text: 'SQL', level: 'must', status: 'match', evidence: 'Managed vendor renewals and procurement reporting using SQL.', shared: ['sql'], source: 'cv' });
+  assert.equal(out.rows[2].status, 'gap');
+  assert.equal(out.rows[2].experienceYearsUnverified, true);
+  assert.deepEqual(out.counts, { match: 1, partial: 1, gap: 1 });
+  assert.match(out.seniority.en, /about 4 years overall.*do not verify.*relevant/i);
+  assert.ok(out.suggestions.every(s => !s.requirement.includes('years')));
+});
+
+test('ten years in another function and bilingual wording do not verify duration', () => {
+  const unrelated = parseCv('Alex Example\nExperience\nOffice Manager, Example Lab, 2015 - 2025\nHelped review procurement documents.\nניסיון מקצועי\nסיוע ברכש ובדיקת ספקים');
+  const out = matchJob(unrelated, { id: 'p', role: 'Procurement Manager', company: 'Test', requirements: '8+ years of procurement experience\nלפחות 8 שנות ניסיון ברכש\nFounded 8 years ago' });
+  assert.ok(out.rows.slice(0, 2).every(row => row.experienceYearsUnverified && row.status !== 'match'));
+  assert.equal(out.rows[2].experienceYearsUnverified, undefined);
+  assert.match(out.seniority.en, /10 years overall.*do not verify/i);
+  assert.match(out.seniority.he, /10 שנים בסך הכול.*אי אפשר להסיק/);
+});
