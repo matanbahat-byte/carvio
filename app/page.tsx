@@ -17,7 +17,7 @@ import { pdfItemsToText, normalizeExtracted } from "@/lib/cv-extract";
 import { InterviewRolePicker } from "@/components/interview-role-picker";
 import { JobAvailabilityCheck } from "@/components/job-availability-check";
 import { JobTrackFields } from "@/components/job-track-fields";
-import type { VerifiedJobDetails } from "@/lib/job-availability";
+import type { Availability, VerifiedJobDetails } from "@/lib/job-availability";
 import { SearchRoleAlternatives } from "@/components/search-role-alternatives";
 import { SearchSourceCards } from "@/components/search-source-cards";
 import { validApplicationLinks } from "@/lib/backup-links";
@@ -52,6 +52,7 @@ import { greetingForHour, meaningfulMomentum } from "@/lib/ux-context";
 import { clearLocalWorkspaceData } from "@/lib/local-data";
 import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-analytics";
 import { cleanJobDescription } from "@/lib/job-description";
+import { hasSavedJobText, withFetchedJobDescription } from "@/lib/saved-job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory, withLegacyRequirements } from "@/lib/job-requirements";
 import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import {
@@ -3003,11 +3004,31 @@ function WorkspaceHome() {
     setNotice(language === "he" ? "הכנת הראיון נשמרה בתוך המועמדות." : "Interview preparation saved to this application.");
   }
 
+  async function prefillCvRequirements(application: Application) {
+    if (!application.jobUrl || hasSavedJobText(application)) return;
+    try {
+      const response = await fetch("/api/job-availability", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: application.jobUrl }),
+      });
+      if (!response.ok) return;
+      const result: Availability = await response.json();
+      const description = result.status === "published" ? result.details?.jobDescription : undefined;
+      if (typeof description !== "string") return;
+      setApplications(items => items.map(item =>
+        item.id === application.id && item.jobUrl === application.jobUrl
+          ? withFetchedJobDescription(item, description) : item));
+    } catch { /* The job editor remains available for manual paste. */ }
+  }
+
   function openCvSupport(application: Application, preserveDraft = false) {
     emitProductEvent("career_tool_opened", {method:"cv"});
     if (!preserveDraft && !replaceRewriteDraft("")) return;
     setWorkspaceApplicationId(null);
     setCvEvidenceApplicationId(application.id);
+    try { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ applicationId: application.id })); } catch { /* Keep the evidence panel usable when session storage is unavailable. */ }
+    void prefillCvRequirements(application);
     if (application.linkedResumeId) { const linkedResume = resumes.find(item => item.id === application.linkedResumeId); if (linkedResume) selectResume(linkedResume); }
     setExpandedTools((current) => ({ ...current, cv: true, interview: false, offer: false, studio: false, social: false }));
     navigateToSection("cv-lab");
@@ -4857,7 +4878,7 @@ function WorkspaceHome() {
           {expandedTools.cv && <CvStudio language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} jobs={applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
           <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
             <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
-            {!resumeText.trim() ? <p>{he ? "בחרו או הדביקו קורות חיים כדי לראות התאמה." : "Choose or paste a CV to see the fit."}</p> : !reqs.length ? <p>{he ? "לא נשמרו דרישות למשרה הזו. הוסיפו תיאור משרה כדי לבדוק התאמה." : "No requirements are saved for this job. Add the job description to check fit."}</p> : <>
+            {!reqs.length ? <><p>{he ? "אם הדרישות לא מופיעות כאן, אפשר להדביק אותן ידנית." : "If the requirements do not appear here, you can paste them manually."}</p><button type="button" className="secondary-button" onClick={() => openEditApplication(item)}>{he ? "הדבקת דרישות המשרה" : "Paste job requirements"}</button></> : !resumeText.trim() ? <ul data-cv-saved-requirements aria-label={he ? "דרישות מהמשרה השמורה" : "Requirements from the saved job"}>{reqs.map((requirement, index) => <li key={index} dir="auto">{requirement}</li>)}</ul> : <>
               <p className="cv-job-fit-note">{he ? "בחירה וסידור מחדש של שורות מקורות החיים שלכם, בלי שינוי ניסוח. התאמת מילים אינה הוכחה." : "Selects and reorders your own CV lines without rewording. A word match is not proof."}</p>
               <h5>{he ? "שורות שנראות רלוונטיות" : "Lines that look relevant"}</h5>
               <ul>{fit.matches.map(m => <li key={m.requirement + m.line}><strong>{m.requirement}</strong><span dir="auto">{m.line}</span><small>{he ? "מילים תואמות: " : "Matched words: "}{m.shared.join(", ")}</small></li>)}</ul>
