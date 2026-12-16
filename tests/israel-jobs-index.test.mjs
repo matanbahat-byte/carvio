@@ -53,6 +53,41 @@ test('standalone Hebrew student searches find Student postings without widening 
   assert.deepEqual(ids('QAXZV-NEVERMATCH-7281'), []);
 });
 
+test('related roles are labeled, ordered after direct matches, and never counted as direct', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'Global Procurement Manager', 'Tel Aviv, Israel', '2026-12-14T00:00:00.000Z'),
+    job('2', 'Supply Chain Manager', 'Haifa, Israel', '2026-12-01T00:00:00.000Z'),
+    job('3', 'Logistics Manager', 'Tel Aviv, Israel', '2026-12-13T00:00:00.000Z'),
+  ] };
+  const r = searchIsraelJobs(sample, { role: 'Supply Chain Manager', exact: true });
+  assert.deepEqual(r.jobs.map(j => j.id), ['2', '1', '3']);
+  assert.deepEqual(r.jobs.map(j => j.direct), [true, false, false]);
+  assert.equal(r.directTotal, 1);
+  const noDirect = searchIsraelJobs({ ...sample, jobs: sample.jobs.filter(j => j.id !== '2') }, { role: 'Supply Chain Manager', exact: true });
+  assert.equal(noDirect.directTotal, 0);
+  assert.equal(noDirect.total, 2);
+  assert.ok(noDirect.jobs.every(j => !j.direct));
+  const wordSet = searchIsraelJobs(index, { role: 'Product Manager' });
+  assert.equal(wordSet.jobs.find(j => j.id === '3')?.direct, false);
+});
+
+test('Hebrew student aliases and translated roles stay direct matches', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'PMO Student @ R&D', 'Netanya', '2026-12-14T00:00:00.000Z'),
+    job('2', 'Software Engineer', 'Tel Aviv, Israel'),
+    job('3', 'Software Developer', 'Tel Aviv, Israel'),
+  ] };
+  const student = searchIsraelJobs(sample, { role: 'משרת סטודנט', exact: true });
+  assert.equal(student.jobs[0]?.direct, true);
+  assert.equal(student.directTotal, 1);
+  const translated = searchIsraelJobs(sample, { role: 'מפתח תוכנה', exact: true });
+  assert.equal(translated.jobs.find(j => j.id === '3')?.direct, true);
+  assert.equal(translated.jobs.find(j => j.id === '2')?.direct, false);
+  assert.equal(translated.directTotal, 1);
+  const browsing = searchIsraelJobs(sample, { role: '', since: '7d', now: Date.parse('2026-12-15T00:00:00Z') });
+  assert.ok(browsing.jobs.every(j => j.direct));
+});
+
 import { parseComeetJobs, comeetCareersUrl } from '../lib/comeet-jobs.ts';
 test('Comeet page parser keeps only the company own posting pages and Israel country', () => {
   const board = { slug: 'acme', uid: '12.345' };

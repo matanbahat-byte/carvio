@@ -28,7 +28,7 @@ export type IndexCriteria = { role: string; city?: string; limit?: number; since
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
-export type IndexMatch = IndexedJob & { tier: 1 | 2 };
+export type IndexMatch = IndexedJob & { tier: 1 | 2; direct: boolean };
 
 // Hebrew and English legal-family role names, local to this index (Job Radar's own search is untouched).
 const LEGAL_FAMILIES: { match: string[]; terms: string[] }[] = [
@@ -48,15 +48,19 @@ function familyTerms(role: string): string[] {
 // Only standalone student queries expand to the Student title token in this public index.
 // Keep domain-specific searches (e.g. software student) and external provider URLs unchanged.
 const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'משרת סטודנט', 'משרת סטודנטית']);
-function roleTier(title: string, role: string): 1 | 2 | null {
+function roleTier(title: string, role: string): { tier: 1 | 2; direct: boolean } | null {
   const studentTerms = HEBREW_STUDENT_QUERIES.has(norm(role)) ? ['Student'] : [];
-  const terms = [...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role, ...studentTerms];
+  // Direct: the searched role itself, its Hebrew/English translation, a legal-family equivalent or the student alias.
+  const directTerms = [...linkedInRoleTerms(role), role, ...studentTerms];
+  // Related: adjacent roles the search suggests as alternatives (e.g. Procurement for Supply Chain Manager).
+  const relatedTerms = suggestedRoleAlternatives(role);
   const family = familyTerms(role);
-  if (family.some(t => has(title, t))) return 1;
-  if (terms.some(t => has(title, t))) return 1;
+  if (family.some(t => has(title, t))) return { tier: 1, direct: true };
+  if (directTerms.some(t => has(title, t))) return { tier: 1, direct: true };
+  if (relatedTerms.some(t => has(title, t))) return { tier: 1, direct: false };
   // Similar: every significant word of some term appears in the title, in any order.
-  const sets = terms.map(t => norm(t).split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
-  return sets.some(words => words.every(w => has(title, w))) ? 2 : null;
+  const sets = [...directTerms, ...relatedTerms].map(t => norm(t).split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
+  return sets.some(words => words.every(w => has(title, w))) ? { tier: 2, direct: false } : null;
 }
 function cityOk(location: string, city: string) {
   if (!city.trim()) return true;
@@ -64,19 +68,19 @@ function cityOk(location: string, city: string) {
   return group.some(c => has(location, c));
 }
 
-export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; jobs: IndexMatch[] } {
+export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
-  if (!role && !criteria.since) return { total: 0, companies: 0, jobs: [] };
+  if (!role && !criteria.since) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
     if (!cityOk(job.location, criteria.city || '')) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    const tier = role ? roleTier(job.title, role) : 1;
-    if (tier && !(criteria.exact && tier === 2)) found.push({ ...job, tier });
+    const match = role ? roleTier(job.title, role) : { tier: 1 as const, direct: true };
+    if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct });
   }
-  found.sort((a, b) => a.tier - b.tier || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
-  return { total: found.length, companies: new Set(found.map(j => j.company)).size, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
+  found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
+  return { total: found.length, companies: new Set(found.map(j => j.company)).size, directTotal: found.filter(j => j.direct).length, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
 }
 
 // Jobs at followed companies. `lastVisit` marks jobs that appeared after the user last looked (posting date, else first-seen).
