@@ -45,8 +45,12 @@ function familyTerms(role: string): string[] {
   for (const f of LEGAL_FAMILIES) if (f.match.some(m => has(role, m) || norm(role) === norm(m))) out.push(...f.terms);
   return out;
 }
+// Only standalone student queries expand to the Student title token in this public index.
+// Keep domain-specific searches (e.g. software student) and external provider URLs unchanged.
+const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'משרת סטודנט', 'משרת סטודנטית']);
 function roleTier(title: string, role: string): 1 | 2 | null {
-  const terms = [...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role];
+  const studentTerms = HEBREW_STUDENT_QUERIES.has(norm(role)) ? ['Student'] : [];
+  const terms = [...linkedInRoleTerms(role), ...suggestedRoleAlternatives(role), role, ...studentTerms];
   const family = familyTerms(role);
   if (family.some(t => has(title, t))) return 1;
   if (terms.some(t => has(title, t))) return 1;

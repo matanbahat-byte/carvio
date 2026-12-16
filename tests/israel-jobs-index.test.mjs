@@ -32,6 +32,27 @@ test('empty role returns nothing and limit is respected', () => {
   assert.equal(searchIsraelJobs(index, { role: 'Product Manager', limit: 1 }).jobs.length, 1);
 });
 
+test('standalone Hebrew student searches find Student postings without widening other queries', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'PMO Student @ R&D', 'Netanya', '2026-12-14T00:00:00.000Z'),
+    job('2', 'Student Position - Legal Operations Internship', 'Tel Aviv, Israel', '2026-12-13T00:00:00.000Z'),
+    job('3', 'Bookkeeper & Payroll Accountant', 'Modiin'),
+    job('4', 'Graduate Software Engineer', 'Tel Aviv, Israel'),
+    job('5', 'Product Manager, Studenthood Platform', 'Tel Aviv, Israel'),
+  ] };
+  const ids = (role, city) => searchIsraelJobs(sample, { role, city, exact: true }).jobs.map(j => j.id);
+  for (const role of ['סטודנט', 'משרת סטודנט', 'סטודנטית', 'משרת סטודנטית', ' משרת־סטודנט ']) {
+    assert.deepEqual(ids(role), ids('Student'), role);
+    assert.deepEqual(ids(role, 'תל אביב'), ['2'], role);
+  }
+  assert.deepEqual(ids('Student'), ['1', '2']);
+  assert.deepEqual(ids('Internship'), ['2']);
+  assert.deepEqual(ids('Bookkeeper'), ['3']);
+  assert.deepEqual(ids('מדריך לסטודנט'), []);
+  assert.deepEqual(ids('סטודנט תוכנה'), []);
+  assert.deepEqual(ids('QAXZV-NEVERMATCH-7281'), []);
+});
+
 import { parseComeetJobs, comeetCareersUrl } from '../lib/comeet-jobs.ts';
 test('Comeet page parser keeps only the company own posting pages and Israel country', () => {
   const board = { slug: 'acme', uid: '12.345' };
