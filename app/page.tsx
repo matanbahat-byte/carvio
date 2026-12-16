@@ -3027,7 +3027,7 @@ function WorkspaceHome() {
     if (!preserveDraft && !replaceRewriteDraft("")) return;
     setWorkspaceApplicationId(null);
     setCvEvidenceApplicationId(application.id);
-try { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ applicationId: application.id })); } catch { /* Keep the evidence panel usable when session storage is unavailable. */ }
+    try { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ applicationId: application.id })); } catch { /* Keep the evidence panel usable when session storage is unavailable. */ }
     void prefillCvRequirements(application);
     if (application.linkedResumeId) { const linkedResume = resumes.find(item => item.id === application.linkedResumeId); if (linkedResume) selectResume(linkedResume); }
     setExpandedTools((current) => ({ ...current, cv: true, interview: false, offer: false, studio: false, social: false }));
