@@ -1,0 +1,61 @@
+{
+  "source": "https://www.workable.com/boards/workable.xml",
+  "rights": "https://partnerhelp.workable.com/hc/en-us/articles/45091944096279-Utilizing-the-XML-job-feed",
+  "baseGeneratedAt": "2026-12-15T21:41:31.315Z",
+  "baseJobCount": 2003,
+  "upstreamAt": "2026-12-16T09:16:20Z",
+  "lastFormCheckAt": "2026-12-16T09:56:00Z",
+  "expiresAt": "2026-12-16T11:16:20Z",
+  "rows": [
+    {
+      "ref": "D59CF7D335",
+      "title": "Office Admin",
+      "company": "Autofleet",
+      "city": "Tel Aviv-Yafo",
+      "country": "IL",
+      "postingUrl": "https://apply.workable.com/j/D59CF7D335",
+      "applyUrl": "https://apply.workable.com/autofleet/j/D59CF7D335/apply/",
+      "sourceDate": "2026-12-15T10:31:57Z"
+    },
+    {
+      "ref": "F064BF5B9E",
+      "title": "Billing Operations Specialist",
+      "company": "Humanz",
+      "city": "Ramat Gan",
+      "country": "IL",
+      "postingUrl": "https://apply.workable.com/j/F064BF5B9E",
+      "applyUrl": "https://apply.workable.com/humanz/j/F064BF5B9E/apply/",
+      "sourceDate": "2026-12-10T13:02:38Z"
+    },
+    {
+      "ref": "3F1A27B425",
+      "title": "Senior PPC",
+      "company": "Mench",
+      "city": "Tel Aviv-Yafo",
+      "country": "IL",
+      "postingUrl": "https://apply.workable.com/j/3F1A27B425",
+      "applyUrl": "https://apply.workable.com/mench/j/3F1A27B425/apply/",
+      "sourceDate": "2026-12-08T11:01:07Z"
+    },
+    {
+      "ref": "4C0F6FA0FC",
+      "title": "Strategic Buyer",
+      "company": "Risco Group",
+      "city": "Rishon LeZion",
+      "country": "IL",
+      "postingUrl": "https://apply.workable.com/j/4C0F6FA0FC",
+      "applyUrl": "https://apply.workable.com/risco/j/4C0F6FA0FC/apply/",
+      "sourceDate": "2026-08-25T07:34:54Z"
+    },
+    {
+      "ref": "BE8BC55629",
+      "title": "NOC Student",
+      "company": "AccessFintech",
+      "city": "Tel Aviv",
+      "country": "IL",
+      "postingUrl": "https://apply.workable.com/j/BE8BC55629",
+      "applyUrl": "https://apply.workable.com/accessfintech/j/BE8BC55629/apply/",
+      "sourceDate": "2026-09-07T11:13:32Z"
+    }
+  ]
+}
