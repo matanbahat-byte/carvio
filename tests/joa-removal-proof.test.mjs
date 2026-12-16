@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { JOA_REMOVAL_FEEDS, reconcileJoaRemovals, joaVisibleFromCheckpoint } from '../lib/joa-removal-proof.ts';
+const [withdrawn, expired] = JOA_REMOVAL_FEEDS;
+const start = '2026-12-14T06:00:00Z';
+const now = Date.parse('2026-12-14T06:10:00Z');
+const a = '12345678-1111-4111-8111-123456789aaa';
+const b = '12345678-2222-4222-8222-123456789bbb';
+const c = '12345678-3333-4333-8333-123456789ccc';
+const active = '12345678-4444-4444-8444-123456789ddd';
+const cursor = (part, id) => `2026-12-14T06:01:00.00000${part}Z|${id}`;
+const seed = () => ({cursors:{[withdrawn]:start,[expired]:start},removed:[c]});
+const empty = next_since => ({data:[],count:0,next_since});
+const event = (id,next_since) => ({data:[{id}],count:1,next_since});
+test('drains both free ID feeds with independent cursors, preserves old removals, and stops at empty acknowledgement', async () => {
+  const initial = seed();
+  const calls = [];
+  const checked = await reconcileJoaRemovals(initial, async (feed,q) => {
+    calls.push([feed,q.get('since')]);
+    assert.equal(q.get('country'),'IL');
+    assert.equal(q.get('limit'),'200');
+    if (q.get('since')===start) return feed===withdrawn ? event(a,cursor(1,a)) : event(b,cursor(1,b));
+    if (feed===withdrawn && q.get('since')===cursor(1,a)) return event(c,cursor(2,c));
+    return empty(q.get('since'));
+  }, now);
+  assert.deepEqual(checked.cursors,{[withdrawn]:cursor(2,c),[expired]:cursor(1,b)});
+  assert.deepEqual(new Set(checked.removed),new Set([a,b,c]));
+  assert.equal(calls.length,5);
+  assert.deepEqual(initial,seed());
+  assert.equal(joaVisibleFromCheckpoint(active,checked,now,60_000),true);
+  for (const id of [a,b,c]) assert.equal(joaVisibleFromCheckpoint(id,checked,now,60_000),false);
+  assert.equal(joaVisibleFromCheckpoint(active,checked,now+60_000,60_000),false);
+  assert.equal(joaVisibleFromCheckpoint(active,null,now,60_000),false);
+});
+test('rejects incomplete, malformed, stuck, or failed checkpoints without mutating the seed', async () => {
+  const initial=seed();
+  await assert.rejects(reconcileJoaRemovals(initial,async () => event(a,cursor(1,a)),now,1),/did not catch up/);
+  await assert.rejects(reconcileJoaRemovals(initial,async () => ({data:[{id:a}],count:0,next_since:cursor(1,a)}),now),/Malformed/);
+  await assert.rejects(reconcileJoaRemovals(initial,async (_,q) => event(a,q.get('since')),now),/Invalid removal cursor/);
+  await assert.rejects(reconcileJoaRemovals(initial,async (f,q) => {if(f===expired)throw Error('unavailable');return empty(q.get('since'));},now),/unavailable/);
+  assert.deepEqual(initial,seed());
+});
