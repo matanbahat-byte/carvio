@@ -52,7 +52,6 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
      <h1 id="find-indexed-heading" className="text-xl font-black">{t("משרות ממאגר CARVIO", "Jobs from the CARVIO index")}</h1>
      <p className="mt-1 text-sm"><bdi>{q}</bdi> · {t("ישראל", "Israel")}{city && <> · <bdi>{city}</bdi></>}</p>
      <p className="mt-1 text-xs text-[#526b63]">{t("מאתרי הקריירה של החברות. בדקו זמינות באתר המקור לפני ההגשה.", "From employer career sites. Check availability at the source before applying.")}</p>
-     {directJobs.length === 0 && <p data-find-no-direct role="status" className="mt-3 rounded-xl border border-[#ffe9a8] bg-[#fff9e8] p-3 text-sm font-bold text-[#6b5310]">{t("אין התאמות ישירות במאגר CARVIO לחיפוש הזה.", "No direct matches in the CARVIO index for this search.")}</p>}
      {directJobs.length > 0 && <ul className="mt-3 grid gap-2">{directJobs.map(job => indexedJobCard(job, false))}</ul>}
      {relatedJobs.length > 0 && <section data-find-related aria-label={t("תפקידים קרובים", "Related roles")} className="mt-4">
        <h2 className="text-base font-black text-[#0f766e]">{t("תפקידים קרובים", "Related roles")}</h2>
