@@ -74,7 +74,7 @@ const METRO_AREAS: string[][] = [
 // A foreign country marker anywhere in the location voids the city evidence ("Tel Aviv, Germany").
 const ISRAEL_CITY_EVIDENCE = ['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'herzliya', 'hertzelia', 'ramat gan', 'petah tikva', 'petach tikva', 'raanana', 'ra anana', 'netanya', 'kfar saba', 'hod hasharon', 'rehovot', 'yokneam', 'beer sheva', 'be er sheva', 'haifa', 'jerusalem', 'modiin', 'rosh haayin', 'givatayim', 'holon', 'bat yam', 'ramat hasharon', 'caesarea', 'kiryat ono', 'or yehuda', 'nes ziona', 'rishon lezion', 'rishon leziyon', 'ashdod', 'beersheba', 'karmiel', 'nazareth', 'eilat', 'tiberias'];
 const FOREIGN_COUNTRY_MARKERS = ['germany', 'united states', 'usa', 'u.s', 'uk', 'united kingdom', 'england', 'france', 'spain', 'portugal', 'netherlands', 'poland', 'ukraine', 'india', 'china', 'japan', 'brazil', 'australia', 'canada', 'singapore', 'korea', 'italy', 'austria', 'switzerland', 'ireland', 'lithuania', 'estonia', 'czech', 'romania', 'bulgaria', 'greece', 'turkey', 'cyprus', 'united arab emirates', 'dubai', 'hong kong', 'japan', 'mexico', 'argentina', 'chile', 'colombia'];
-function locationMatches(job: PublicJob, p: RadarPreferences) {
+function locationMatches(job: Pick<PublicJob, 'location'>, p: RadarPreferences) {
   // Require explicit country evidence, or an allowlisted Israel-only city when the country is Israel.
   const country = providerCountry(p.country);
   const countryAliases = [country, p.country, ...(country === 'Israel' ? ['ישראל'] : country === 'Germany' ? ['גרמניה'] : country === 'Netherlands' ? ['הולנד'] : [])];
@@ -204,3 +204,23 @@ export function selectRadarJobs(input: {
   }
   return { jobs, blockers: [...new Set(blockers)] };
                                  }
+
+
+// Pure proof helper for a candidate already admitted by the branch-only Workable snapshot gate.
+// No source registration, subscription lookup, scheduler call or email workflow uses this helper.
+export function inspectRadarPreviewCandidate(input: {
+  job: Omit<PublicJob, 'provider'>;
+  subscription: RadarSubscription;
+  sent: readonly SentRadarJob[] | null;
+  now: Date;
+}): 1 | 2 | 3 | null {
+  const { job, subscription, sent, now } = input;
+  if (!subscription.enabled || subscription.consentVersion !== 'job-radar-v2' || !sent) return null;
+  const prefs = subscription.preferences;
+  if (!prefs.role.trim() || !prefs.country.trim() || !locationMatches(job, prefs)) return null;
+  if (sent.some(prior => prior.id === job.id || urlKey(prior.url) === urlKey(job.url))) return null;
+  const days = (now.getTime() - Date.parse(job.postedAt || '')) / 86_400_000;
+  const traits = {}; // The licensed feed lacks verified seniority/work-model details; do not infer any.
+  if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS || !matchesRequirements(traits, prefs)) return null;
+  return createMatcher(prefs)(job.title, days, traits);
+}
