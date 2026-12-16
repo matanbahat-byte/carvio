@@ -8,7 +8,7 @@ import type { Bi } from "./cv-analysis.ts";
 export type JobInput = { id: string; role: string; company: string; requirements?: string; jobDescription?: string };
 export type Req = { text: string; level: "must" | "nice" };
 export type Status = "match" | "partial" | "gap";
-export type MatchRow = Req & { status: Status; evidence?: string; shared: string[]; source?: "cv" | "dna" };
+export type MatchRow = Req & { status: Status; evidence?: string; shared: string[]; source?: "cv" | "dna"; experienceYearsUnverified?: true };
 export type JobSuggestion = { id: string; kind: "move" | "words" | "confirm"; requirement: string; line?: string; title: Bi; why: Bi };
 export type JobMatch = { rows: MatchRow[]; counts: Record<Status, number>; seniority?: Bi; suggestions: JobSuggestion[]; usedDescription: boolean; keywordsMissing: string[] };
 
@@ -22,6 +22,15 @@ export function jobRequirements(job: JobInput): { reqs: Req[]; usedDescription: 
   return { reqs: reqs.slice(0, 14), usedDescription: !saved && reqs.length > 0 };
 }
 
+// Date ranges estimate overall career span, never time spent in a specific skill.
+// Guard common numeric experience requirements before treating word overlap as a match.
+function asksForExperienceYears(text: string): boolean {
+  const value = text.normalize("NFKC");
+  return /\b\d{1,2}\s*\+?\s*(?:years?|yrs?)(?:\s+of)?\s+[^.;\n]{0,65}\bexperience\b/i.test(value)
+    || /\bexperience\b[^.;\n]{0,35}\b\d{1,2}\s*\+?\s*(?:years?|yrs?)\b/i.test(value)
+    || /^(?:(?:at least|minimum(?: of)?)\s+\d{1,2}\s*\+?|\d{1,2}\s*\+)\s*(?:years?|yrs?)\b(?!\s+ago\b)/i.test(value)
+    || /\d{1,2}\s*\+?\s*(?:שנות|שנים|שנה)[^.;\n]{0,40}ניסיון|ניסיון[^.;\n]{0,35}\d{1,2}\s*\+?\s*(?:שנות|שנים|שנה)/u.test(value);
+}
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 export function matchJob(doc: CvDocument, job: JobInput, dnaFacts: string[] = []): JobMatch {
@@ -37,7 +46,8 @@ export function matchJob(doc: CvDocument, job: JobInput, dnaFacts: string[] = []
     }
     const ratio = best && need.length ? best.shared.length / need.length : 0;
     const status: Status = !best || !best.shared.length ? "gap" : ratio >= 0.6 || (need.length <= 2 && best.shared.length === need.length) ? "match" : "partial";
-    return { ...r, status, evidence: status === "gap" ? undefined : best!.text, shared: best?.shared || [], source: status === "gap" ? undefined : best!.source };
+    const experienceYearsUnverified = asksForExperienceYears(r.text);
+    return { ...r, status: experienceYearsUnverified && status === "match" ? "partial" : status, ...(experienceYearsUnverified ? { experienceYearsUnverified: true as const } : {}), evidence: status === "gap" ? undefined : best!.text, shared: best?.shared || [], source: status === "gap" ? undefined : best!.source };
   });
   const counts = { match: 0, partial: 0, gap: 0 } as Record<Status, number>;
   rows.forEach(r => { counts[r.status]++; });
@@ -45,9 +55,13 @@ export function matchJob(doc: CvDocument, job: JobInput, dnaFacts: string[] = []
   const yrs = text.match(/(\d{1,2})\s*\+?\s*(?:years|yrs|שנות|שנים)/i);
   const cvYears = yearsOfExperience(doc);
   const wantsLead = /\b(?:lead|manage|head|director|senior)\b|ניהול|מנהל|בכיר|הובלה/i.test(text);
-  const seniority: Bi | undefined = yrs ? { en: `The job asks for about ${yrs[1]}+ years. Your CV shows about ${cvYears || "no dated"} years${wantsLead ? ", and the job points to leadership" : ""}.`, he: `המשרה מבקשת כ־${yrs[1]}+ שנים. בקורות החיים מופיעות כ־${cvYears || "ללא תאריכים"} שנים${wantsLead ? ", והמשרה מצביעה על הובלה" : ""}.` } : wantsLead ? { en: "The job points to leadership or seniority. Check that your CV shows it.", he: "המשרה מצביעה על הובלה או בכירות. ודאו שקורות החיים מראים זאת." } : undefined;
+  const seniority: Bi | undefined = rows.some(r => r.experienceYearsUnverified) ? {
+    en: cvYears ? `Your CV dates span about ${cvYears} years overall. They do not verify how many years of the relevant experience you have.` : "There are no usable date ranges in this CV to check years of relevant experience.",
+    he: cvYears ? `טווח התאריכים בקורות החיים הוא כ־${cvYears} שנים בסך הכול. אי אפשר להסיק ממנו כמה שנות ניסיון רלוונטי יש לכם.` : "אין בקורות החיים טווחי תאריכים שאפשר להסתמך עליהם כדי לבדוק שנות ניסיון רלוונטי.",
+  } : yrs ? { en: `The job asks for about ${yrs[1]}+ years. Your CV shows about ${cvYears || "no dated"} years${wantsLead ? ", and the job points to leadership" : ""}.`, he: `המשרה מבקשת כ־${yrs[1]}+ שנים. בקורות החיים מופיעות כ־${cvYears || "ללא תאריכים"} שנים${wantsLead ? ", והמשרה מצביעה על הובלה" : ""}.` } : wantsLead ? { en: "The job points to leadership or seniority. Check that your CV shows it.", he: "המשרה מצביעה על הובלה או בכירות. ודאו שקורות החיים מראים זאת." } : undefined;
   const suggestions: JobSuggestion[] = [];
   for (const r of rows) {
+    if (r.experienceYearsUnverified) continue;
     if (r.status === "match" && r.evidence && r.source === "cv") suggestions.push({ id: uid(), kind: "move", requirement: r.text, line: r.evidence, title: { en: "Move this line higher in its role", he: "העבירו שורה זו גבוה יותר בתפקיד" }, why: { en: `It is your evidence for "${r.text}". Employers read the top lines first.`, he: `זו הראיה שלכם ל"${r.text}". מעסיקים קוראים קודם את השורות העליונות.` } });
     else if (r.status === "partial" && r.evidence) suggestions.push({ id: uid(), kind: "words", requirement: r.text, line: r.evidence, title: { en: "Use the job's own words here, only if accurate", he: "השתמשו במילות המשרה כאן, רק אם זה מדויק" }, why: { en: `This line relates to "${r.text}" but shares only: ${r.shared.join(", ")}. Matching wording helps a reader see the link.`, he: `השורה קשורה ל"${r.text}" אך משותף רק: ${r.shared.join(", ")}. ניסוח תואם עוזר לקורא לראות את הקשר.` } });
     else if (r.status === "gap") suggestions.push({ id: uid(), kind: "confirm", requirement: r.text, title: { en: `No evidence for "${r.text}"`, he: `אין ראיה ל"${r.text}"` }, why: { en: "Do not add it unless you really have this experience. If you do, tell the coach and it becomes a line you approve.", he: "אל תוסיפו אם אין לכם ניסיון אמיתי. אם יש, ספרו למאמן והוא יהפוך זאת לשורה שתאשרו." } });
