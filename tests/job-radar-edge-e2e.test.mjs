@@ -72,6 +72,7 @@ function fakeClient(state) {
       const d = state.dispatches.find(x => x.id === args.p_dispatch);
       if (d) {
         d.state = args.p_state;
+        d.provider_id = args.p_provider;
         if (['sent', 'unknown', 'dry_run_ready'].includes(args.p_state)) {
           state.deliveries.push(...state.reservations.filter(r => r.user_id === d.user_id).map(r => ({user_id: r.user_id, job_id: r.job_id, job_url: r.job_url})));
         }
@@ -199,6 +200,7 @@ test('e2e live: ambiguous send is never resent and the heartbeat marks the run f
       if (sends === 1) throw new Error('socket hangup');
       return jsonResponse({id: 'gmail-' + sends});
     }
+    if (u.includes('job-boards.greenhouse.io')) return new Response('<!doctype html><p>Apply</p>', {headers:{'content-type':'text/html'}});
     return jsonResponse({jobs: JOBS});
   };
   const pings = [];
@@ -304,4 +306,45 @@ test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok',
   } finally {
     globalThis.fetch = realFetch;
   }
+}));
+
+// Keep this isolated QA fixture network-free even if a production-style mode is selected.
+test('a disappearing feed candidate and a broken ATS link cannot reach the one QA provider receipt', withFakeTime('2026-11-29T07:30:00Z', async () => {
+  const account = {...qa(uid(84), {frequency_per_week: 7, consent_version: 'job-radar-v2'}), email_addr: 'radar-fixture@example.invalid'};
+  const state = freshState([account]);
+  // Distinct key: a previously sent candidate, a disappearing candidate, a 404,
+  // and three still-open candidates. No fixture address can receive mail.
+  state.deliveries.push({user_id: account.user_id, job_id: 'greenhouse:fixture:6', job_url: 'https://boards.greenhouse.io/fixture/jobs/6'});
+  let feeds = 0;
+  let sends = 0;
+  const verified = [];
+  const liveFetch = async (url, options = {}) => {
+    const u = new URL(url);
+    if (u.hostname === 'boards-api.greenhouse.io') return jsonResponse({jobs: ++feeds === 1 ? JOBS : JOBS.filter(j => j.id !== 1)});
+    if (u.hostname === 'job-boards.greenhouse.io') {
+      const id = Number(u.pathname.split('/').at(-1));
+      verified.push(id);
+      return id === 2 ? new Response(null, {status: 404}) : new Response('<!doctype html><p>Apply</p>', {headers:{'content-type':'text/html'}});
+    }
+    if (u.hostname === 'oauth2.googleapis.com') return jsonResponse({access_token: 'isolated-token', expires_in: 3600});
+    if (u.hostname === 'openidconnect.googleapis.com') return jsonResponse({email: 'carvio.team@gmail.com', email_verified: true});
+    if (u.hostname === 'gmail.googleapis.com' && u.pathname === '/gmail/v1/users/me/messages/send') {
+      assert.equal(options.method, 'POST');
+      const mime = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString();
+      assert.match(mime, /^To: radar-fixture@example\.invalid$/m);
+      sends++;
+      return jsonResponse({id: 'isolated-receipt-1'});
+    }
+    assert.fail('Unexpected fixture request');
+  };
+  const env = envOf({RADAR_LIVE_ENABLED:'yes-send-real-email', RADAR_GMAIL_CLIENT_ID:'fixture-id', RADAR_GMAIL_CLIENT_SECRET:'fixture-secret', RADAR_GMAIL_REFRESH_TOKEN:'fixture-refresh'});
+  const run = createEdgeRun(() => fakeClient(state), env, {now: () => new Date(), request: liveFetch, approvedBoards: boards});
+  const call = () => radarEdgeHandle(new Request('https://fn.test/radar-live?mode=live', {headers: auth}), env, run);
+  assert.equal((await (await call()).json()).sent, 1);
+  assert.equal(feeds, 2);
+  assert.deepEqual(verified.sort(), [2,3,4,5]);
+  assert.deepEqual(state.reservations.map(x => x.job_id).sort(), ['greenhouse:fixture:3','greenhouse:fixture:4','greenhouse:fixture:5']);
+  assert.equal(state.dispatches[0].provider_id, 'isolated-receipt-1');
+  assert.equal((await (await call()).json()).sent, 0);
+  assert.equal(sends, 1);
 }));
