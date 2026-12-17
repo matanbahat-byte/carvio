@@ -7,6 +7,7 @@ import {createRadarWorker} from './job-radar-worker.ts';
 import {runRadarBatch} from './job-radar-runner.ts';
 import {radarDueToday, radarWindowState, radarJerusalemDate} from './job-radar-schedule.ts';
 import {classifyRadarRun} from './job-radar-run-outcome.ts';
+import {assessRadarWatchdog} from './job-radar-watchdog.ts';
 
 export function createEdgeRun(
   makeClient: (url: string, key: string) => SupabaseClient,
@@ -26,6 +27,37 @@ export function createEdgeRun(
     // Isolation: dry-run reads only the allowlisted probe accounts, server-side.
     const probe = mode === 'dry-run' ? radarEdgeProbeUsers(env) : null;
     const now = nowFn();
+    if (mode === 'watchdog') {
+      // Use the same post-cutoff verdict as the GitHub CLI. A full scan cap or
+      // expired read budget is not evidence that the day is complete.
+      const prefs = [];
+      const day = radarJerusalemDate(now);
+      const checkReadBudget = () => {
+        if (nowFn().getTime() - startedAt >= budgetMs) throw new Error('watchdog_read_budget_exhausted');
+      };
+      for (let offset = 0; offset < 2000; offset += 100) {
+        checkReadBudget();
+        const r = await client.from('job_radar_preferences').select('user_id,frequency_per_week,consent_version,revoked_at')
+          .eq('enabled', true).order('user_id').range(offset, offset + 99).abortSignal(AbortSignal.timeout(remaining()));
+        if (r.error) throw new Error('subscription_enumeration_unavailable');
+        prefs.push(...r.data);
+        if (r.data.length < 100) break;
+      }
+      if (prefs.length >= 2000) throw new Error('watchdog_preference_scan_limit');
+      const rows = [];
+      for (let offset = 0; offset < 2000; offset += 100) {
+        checkReadBudget();
+        const d = await client.from('job_radar_dispatches').select('user_id,state,provider_id')
+          .eq('slot_date', day).eq('mode', 'live').order('user_id')
+          .range(offset, offset + 99).abortSignal(AbortSignal.timeout(remaining()));
+        if (d.error) throw new Error('dispatch_read_unavailable');
+        rows.push(...d.data);
+        if (d.data.length < 100) break;
+      }
+      if (rows.length >= 2000) throw new Error('watchdog_dispatch_scan_limit');
+      checkReadBudget();
+      return assessRadarWatchdog(now, prefs, rows);
+    }
     const prefs = [];
     for (let offset = 0; offset < 2000; offset += 100) {
       let query = client
@@ -44,39 +76,6 @@ export function createEdgeRun(
     const ids = prefs.map(x => x.user_id);
     const dueToday = prefs.filter(x => radarDueToday(now, x.frequency_per_week)).length;
     const windowState = radarWindowState(now);
-    if (mode === 'watchdog') {
-      // Per-day delivery verdict from durable dispatch rows. This is deliberately separate
-      // from per-tick liveness (the run heartbeat): a tick can be alive while the day is
-      // incomplete, and a later successful tick must not erase an unresolved unknown.
-      const today = radarJerusalemDate(now);
-      const d = await client.from('job_radar_dispatches').select('user_id,state').eq('slot_date', today).eq('mode', 'live').abortSignal(AbortSignal.timeout(remaining()));
-      if (d.error) throw new Error('dispatch_read_unavailable');
-      const rows = d.data;
-      const states: Record<string, number> = {};
-      for (const x of rows) states[x.state] = (states[x.state] || 0) + 1;
-      const dueIds = prefs.filter(x => radarDueToday(now, x.frequency_per_week)).map(x => x.user_id);
-      const covered = new Set(rows.map(x => x.user_id));
-      const unresolved = dueIds.filter(id => !covered.has(id));
-      const badTerminal = rows.filter(x => x.state === 'unknown' || x.state === 'failed').length;
-      const stuck = rows.filter(x => x.state === 'claimed').length;
-      let outcome: string;
-      let ok: boolean;
-      if (dueToday === 0) {
-        outcome = 'nothing_due_today'; ok = true;
-      } else if (windowState === 'before') {
-        outcome = 'too_early_to_judge'; ok = true;
-      } else if (rows.length === 0) {
-        outcome = 'missed_trigger'; ok = false;
-      } else if (badTerminal > 0) {
-        outcome = 'delivery_incomplete'; ok = false; // unknown/failed rows are never resent; reconciliation required
-      } else if (unresolved.length > 0 || stuck > 0) {
-        outcome = windowState === 'after' ? 'delivery_incomplete' : 'trigger_ran';
-        ok = windowState !== 'after';
-      } else {
-        outcome = 'trigger_ran'; ok = true; // every due user reached a resolved state today
-      }
-      return {mode: 'watchdog', day: today, eligible: ids.length, dueToday, windowState, liveDispatchRows: rows.length, unresolvedDue: unresolved.length, states, outcome, ok};
-    }
     const dryRun = mode === 'dry-run';
     const worker = dryRun
       ? createRadarWorker(client, {request: opts.request, probeEmailPrefix: env('RADAR_PROBE_EMAIL_PREFIX'), approvedBoards: opts.approvedBoards, now: opts.now})

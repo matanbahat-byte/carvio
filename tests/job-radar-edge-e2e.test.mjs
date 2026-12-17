@@ -35,7 +35,7 @@ function withFakeTime(iso, fn) {
 
 const uid = n => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
 function user(id, patch = {}) {
-  return {user_id: id, enabled: true, preferences: {role: 'Recruitment Manager', country: 'Israel', city: 'Tel Aviv', seniority: ''}, frequency_per_week: 3, language: 'he', consent_version: 'job-radar-v1', updated_at: '2026-11-29T06:00:00Z', unsubscribe_token: 'tok-' + id, ...patch};
+  return {user_id: id, enabled: true, preferences: {role: 'Recruitment Manager', country: 'Israel', city: 'Tel Aviv', seniority: ''}, frequency_per_week: 3, language: 'he', consent_version: 'job-radar-v1', revoked_at: null, updated_at: '2026-11-29T06:00:00Z', unsubscribe_token: 'tok-' + id, ...patch};
 }
 const qa = (id, patch = {}) => ({...user(id, patch), email_addr: `carvio.team+qa-${id.slice(0, 8)}@gmail.com`, verified: patch.verified !== false});
 
@@ -253,59 +253,66 @@ test('e2e budget cutoff: wall-clock stop defers unclaimed users to the next tick
   assert.equal(new Set(state.dispatches.map(d => d.key)).size, 4);
 }));
 
-test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok', withFakeTime('2026-11-29T08:00:00Z', async () => {
-  const users = [qa(uid(30))];
+test('e2e watchdog: only durable post-cutoff resolution passes the daily monitor', withFakeTime('2026-11-29T08:29:59Z', async () => {
+  const users = [qa(uid(30)), qa(uid(31), {revoked_at: '2026-11-29T06:15:00Z'}), qa(uid(32), {consent_version: 'old'})];
   const state = freshState(users);
   const pings = [];
   const realFetch = globalThis.fetch;
+  const daily = 'https://hc.example/beat/w';
   globalThis.fetch = async u => { pings.push(String(u)); return new Response('ok'); };
   try {
-    const env = envOf({RADAR_HEARTBEAT_URL: 'https://hc.example/beat/w'});
+    const env = envOf({RADAR_DAILY_HEARTBEAT_URL: daily});
     const run = createEdgeRun(() => fakeClient(state), env, {now: () => new Date()});
-    const call = () => radarEdgeHandle(new Request('https://fn.test/radar-live?mode=watchdog', {headers: auth}), env, run);
-
-    const s1 = await (await call()).json();
-    assert.equal(s1.outcome, 'missed_trigger');
-    assert.equal(s1.ok, false);
-    assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
-
-    state.dispatches.push({id: 'x', key: 'k', user_id: users[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'sent'});
-    pings.length = 0;
-    const s2 = await (await call()).json();
-    assert.equal(s2.outcome, 'trigger_ran');
-    assert.equal(s2.ok, true);
-    assert.deepEqual(pings, ['https://hc.example/beat/w']);
-
-    // After the window, a due user with no resolved row fails the day verdict (incomplete != missed).
-    const users2 = [qa(uid(31))];
-    state.prefs.push(...users2);
-    state.accounts[users2[0].user_id] = {email: users2[0].email_addr, email_confirmed_at: 'yes', is_anonymous: false};
-    fakeNow = new RealDate('2026-11-29T08:40:00Z').getTime(); // 10:40 Jerusalem, after the window
-    pings.length = 0;
-    const s3 = await (await call()).json();
-    assert.equal(s3.outcome, 'delivery_incomplete');
-    assert.equal(s3.ok, false);
-    assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
-
-    // A later success must not erase an unresolved unknown: verdict stays failed until reconciled.
-    state.dispatches.push({id: 'y', key: 'k2', user_id: users2[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'unknown'});
-    state.dispatches.find(d => d.id === 'x').state = 'sent'; // still resolved for user 1
-    pings.length = 0;
-    const s4 = await (await call()).json();
-    assert.equal(s4.outcome, 'delivery_incomplete');
-    assert.equal(s4.ok, false);
-    assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
-
-    // Reconciliation (unknown -> resolved) heals the day verdict.
-    state.dispatches.find(d => d.id === 'y').state = 'sent';
-    pings.length = 0;
-    const s5 = await (await call()).json();
-    assert.equal(s5.outcome, 'trigger_ran');
-    assert.equal(s5.ok, true);
-    assert.deepEqual(pings, ['https://hc.example/beat/w']);
+    const expect = async (outcome, expectedPing) => {
+      const oldLength = pings.length;
+      const r = await radarEdgeHandle(new Request('https://fn.test/radar-live?mode=watchdog', {headers: auth}), env, run);
+      const s = await r.json();
+      assert.equal(r.status, 200);
+      assert.equal(s.outcome, outcome);
+      assert.equal(s.ok, outcome === 'dispatches_resolved');
+      assert.deepEqual(pings.slice(oldLength), expectedPing ? [expectedPing] : []);
+      assert.ok(!JSON.stringify(s).includes(users[0].user_id));
+      return s;
+    };
+    await expect('watchdog_ran_before_window_closed');
+    fakeNow += 1000; // 10:30:00 Jerusalem, exactly at cutoff
+    assert.equal((await expect('missed_trigger', daily + '/fail')).dueToday, 1);
+    const first = {user_id: users[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'skipped'};
+    state.dispatches.push(first);
+    await expect('no_provider_acceptance', daily + '/fail');
+    first.state = 'sent';
+    await expect('delivery_incomplete', daily + '/fail');
+    first.provider_id = 'mock-receipt';
+    await expect('dispatches_resolved', daily);
+    const second = qa(uid(33));
+    state.prefs.push(second);
+    await expect('delivery_incomplete', daily + '/fail');
+    const unresolved = {user_id: second.user_id, slot_date: '2026-11-29', mode: 'live', state: 'unknown'};
+    state.dispatches.push(unresolved);
+    await expect('delivery_incomplete', daily + '/fail');
+    unresolved.state = 'sent';
+    unresolved.provider_id = 'mock-reconciled-receipt';
+    await expect('dispatches_resolved', daily);
   } finally {
     globalThis.fetch = realFetch;
   }
+}));
+
+test('e2e watchdog: a capped date-slot scan cannot report success', withFakeTime('2026-11-29T08:40:00Z', async () => {
+  const users = [qa(uid(40))];
+  const state = freshState(users);
+  const row = (user_id, state = 'sent') => ({user_id, state, provider_id: 'mock', slot_date: '2026-11-29', mode: 'live'});
+  state.dispatches = [row(users[0].user_id), ...Array.from({length: 99}, (_, n) => row(uid(100+n))), row(uid(200), 'unknown')];
+  const env = envOf({});
+  const run = createEdgeRun(() => fakeClient(state), env, {now: () => new Date()});
+  const call = () => radarEdgeHandle(new Request('https://fn.test/radar-live?mode=watchdog', {headers: auth}), env, run);
+  const laterPage = await (await call()).json();
+  assert.equal(laterPage.outcome, 'delivery_incomplete');
+  assert.equal(laterPage.liveDispatchRows, 101);
+  state.dispatches = [row(users[0].user_id), ...Array.from({length: 1999}, (_, n) => row(uid(1000+n)))];
+  const capped = await call();
+  assert.equal(capped.status, 500);
+  assert.equal((await capped.json()).error, 'watchdog_dispatch_scan_limit');
 }));
 
 // Keep this isolated QA fixture network-free even if a production-style mode is selected.
