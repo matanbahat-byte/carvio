@@ -6,12 +6,17 @@ import {readRadarWorkspace,radarJobAvailable,type RadarRecentJob} from "@/lib/jo
 import type { SearchProfile } from "@/lib/job-search";
 import { ALERT_PENDING_KEY, ONE_CLICK_ALERT_FREQUENCY, alertFrequencyLabel, consentVersionForFrequency, parsePendingAlert } from "@/lib/job-alerts";
 import { emitProductEvent } from "@/lib/product-analytics";
+import { WelcomeAccountAccess } from "@/components/cloud-account";
 import { JobRadarFirstReport } from "@/components/job-radar-first-report";
 import { radarNextRun, radarNextRunLabel } from "@/lib/job-radar-next";
 
 const SEEN = "carvio.job-radar.offered.v1";
 type Preferences = { role: string; country: string; city: string; workModel: string; seniority: string; employmentType: string };
 export type SavedJobCriteria = { role: string; country: string; city: string; workModel: string };
+
+export function RadarGuestSignIn({ language, returnSearch }: { language: "he" | "en"; returnSearch: string }) {
+  return <WelcomeAccountAccess language={language} onContinueLocal={() => window.location.assign(returnSearch)} />;
+}
 const preferences = (p: SearchProfile): Preferences => ({ role: p.role, country: p.country, city: p.location, workModel: p.workModel, seniority: p.seniority, employmentType: p.employmentType });
 
 export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, savedJob, onSelectJob }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
@@ -153,7 +158,7 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">{([["role", t("תפקיד", "Role")], ["country", t("מדינה", "Country")], ["city", t("עיר", "City")], ["workModel", t("מודל עבודה", "Work model")], ["seniority", t("דרגה", "Seniority")], ["employmentType", t("סוג משרה", "Employment type")]] as [keyof Preferences, string][]).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1">{label}<input className="min-h-11 w-full min-w-0 rounded-lg border border-teal-700 bg-white px-3 text-[#134e4a]" required={key === "role" || key === "country"} maxLength={120} value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })}/></label>)}</div>
       <label className="grid gap-1">{t("כמה פעמים בשבוע?", "How often?")}<select className="min-h-11 rounded-lg border border-teal-700 bg-white p-2 text-[#134e4a]" value={frequency} onChange={e => setFrequency(Number(e.target.value))}>{(frequency===2||frequency===3)&&<option value={frequency}>{alertFrequencyLabel(frequency,he)}</option>}<option value={7}>{alertFrequencyLabel(7,he)}</option><option value={1}>{alertFrequencyLabel(1,he)}</option></select></label>
       <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1 h-5 w-5 shrink-0" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/><span>{t("אני מאשר/ת לקבל מ־CARVIO מיילים עם משרות למייל החשבון שלי, לפי החיפוש והתדירות שבחרתי. אפשר להפסיק בכל עת.", "I agree to receive job emails from CARVIO at my account email, based on my search and the frequency I chose. I can stop at any time.")}</span></label>
-      {!hasUser && <a className="underline" href={`/?workspace=1&findLang=${language}`}>{t("כניסה לסביבת העבודה להתחברות", "Open workspace to sign in")}</a>}
+      {!hasUser && <a className="inline-flex min-h-11 items-center font-bold underline" href={`/radar/preferences?${new URLSearchParams({action:"signin",lang:language,q:draft.role.slice(0,80),country:draft.country.slice(0,80),city:draft.city.slice(0,80)})}`}>{t("כניסה לאישור התראות", "Sign in to confirm alerts")}</a>}
       <div className="flex flex-wrap gap-3"><button disabled={busy} className={`${button} bg-teal-700 text-white`} type="submit">{t("הפעלה ושמירה", "Enable and save")}</button>{active && <button disabled={busy} className={button} type="button" onClick={() => void save(false)}>{t("השהיה / הפסקת התראות", "Pause / stop alerts")}</button>}<button disabled={busy} className={button} type="button" onClick={() => { if(saved.current){setDraft(saved.current.draft);setFrequency(saved.current.frequency);}setEditing(false); setOffer(false); }}>{t("סגירה", "Close")}</button></div>
     </form>}
     {ready&&hasUser&&hasPreferences&&!firstReport&&<div className="mt-5 border-t border-teal-200 pt-4"><h3 className="text-lg font-bold">{t("המשרות האחרונות שנשלחו אליך","Recently sent to you")}</h3>
