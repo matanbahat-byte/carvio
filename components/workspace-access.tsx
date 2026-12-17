@@ -89,12 +89,12 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     {/* Static first paint: no data, no state, no controls. The language comes from a tiny inline script in the layout. */}
     <p className="access-shell-brand">CARVIO</p>
     <h1>
-      <span className="shell-en" lang="en">Job searching is a job in itself. <em>Let’s make it simpler.</em></span>
-      <span className="shell-he" lang="he">חיפוש עבודה הוא עבודה בפני עצמה. <em>בואו נעשה את זה פשוט יותר.</em></span>
+      <span className="shell-en" lang="en">Find jobs. <em>Track applications in one place.</em></span>
+      <span className="shell-he" lang="he">מצאו משרות. <em>נהלו את ההגשות במקום אחד.</em></span>
     </h1>
     <p className="access-shell-sub">
-      <span className="shell-en" lang="en">Find jobs, track your applications and know the next step.</span>
-      <span className="shell-he" lang="he">מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא.</span>
+      <span className="shell-en" lang="en">Save jobs, tailor your CV and see who to follow up with. All tools are free.</span>
+      <span className="shell-he" lang="he">שמרו משרות, התאימו קורות חיים ודעו למי לחזור. כל הכלים בחינם.</span>
     </p>
     {/* Plain links so both actions work even before the page finishes loading in a slow in-app browser. */}
     <div className="access-shell-actions">
