@@ -142,26 +142,34 @@ test('credential pin: legacy JWT service key must name the pinned project', asyn
   assert.equal((await radarEdgeHandle(get(auth), opaque, okRun)).status, 200);
 });
 
-test('heartbeat pings the configured URL only after a successful run and never breaks it', async () => {
+test('only an explicit in-window live or post-cutoff watchdog verdict reaches its respective monitor', async () => {
   const pings = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async url => { pings.push(String(url)); return {ok: true}; };
+  const live = 'https://hc.example/beat/live';
+  const daily = 'https://hc.example/beat/daily';
+  const settings = {...pinnedEnv, RADAR_LIVE_ENABLED: 'yes-send-real-email', RADAR_HEARTBEAT_URL: live, RADAR_DAILY_HEARTBEAT_URL: daily};
+  const call = (mode, verdict, values = settings) => radarEdgeHandle(get(auth, `?mode=${mode}`), env(values), async () => verdict);
   try {
-    const e = env({...pinnedEnv, RADAR_HEARTBEAT_URL: 'https://hc.example/beat/abc'});
-    assert.equal((await radarEdgeHandle(get(auth), e, okRun)).status, 200);
-    assert.deepEqual(pings, ['https://hc.example/beat/abc']);
-    // A run that resolves with ok:false (fatal/consecutive-failure stop, watchdog missed_trigger) pings /fail.
-    assert.equal((await radarEdgeHandle(get(auth), e, async () => ({ok: false, stopped: 'consecutive_failures'}))).status, 200);
-    assert.deepEqual(pings, ['https://hc.example/beat/abc', 'https://hc.example/beat/abc/fail']);
-    // A failed run (throws) stays silent so the dead-man's switch alerts.
-    assert.equal((await radarEdgeHandle(get(auth), e, async () => { throw new Error('x'); })).status, 500);
-    assert.equal(pings.length, 2);
-    // No heartbeat configured: no fetch at all.
-    assert.equal((await radarEdgeHandle(get(auth), env(pinnedEnv), okRun)).status, 200);
-    assert.equal(pings.length, 2);
-    // A rejecting heartbeat endpoint must not break the run.
+    await call('watchdog', {ok: false, windowState: 'after'});
+    await call('dry-run', {ok: true, windowState: 'in'});
+    await call('watchdog', {ok: false, windowState: 'in'});
+    await call('live', {ok: true, windowState: 'after'});
+    await call('live', {ok: true, windowState: 'in'});
+    await call('live', {ok: false, windowState: 'in'});
+    await call('watchdog', {windowState: 'after'});
+    await call('watchdog', {ok: true, windowState: 'after'});
+    assert.deepEqual(pings, [daily + '/fail', live, live + '/fail', daily]);
+
+    // If both settings point at the same monitor, only the watchdog owns it.
+    await call('live', {ok: true, windowState: 'in'}, {...settings, RADAR_HEARTBEAT_URL: daily + '/'});
+    // With no separate daily monitor setting the watchdog does not use the tick fallback.
+    await call('watchdog', {ok: true, windowState: 'after'}, {...settings, RADAR_DAILY_HEARTBEAT_URL: undefined});
+    const failed = await radarEdgeHandle(get(auth, '?mode=watchdog'), env(settings), async () => { throw new Error('read_failed'); });
+    assert.equal(failed.status, 500);
+    assert.equal(pings.length, 4);
     globalThis.fetch = async () => { throw new Error('monitor down'); };
-    assert.equal((await radarEdgeHandle(get(auth), e, okRun)).status, 200);
+    assert.equal((await call('watchdog', {ok: false, windowState: 'after'})).status, 200);
   } finally {
     globalThis.fetch = realFetch;
   }
