@@ -63,16 +63,17 @@ export function radarEdgeCredentialPinned(env: (key: string) => string | undefin
   }
 }
 
-// Independent missed-run alerting hook: when the owner configures RADAR_HEARTBEAT_URL (an
-// external dead-man's switch), a successful run pings it and a failed one pings its /fail
-// endpoint; a missed run stays silent and the monitor alerts. Code-only: the monitor
-// account/setup is a separate owner decision. Failed means the run resolved with ok:false
-// (fatal/consecutive-failure stop, or a watchdog missed_trigger), never just an HTTP 200.
-async function radarEdgeHeartbeat(env: (key: string) => string | undefined, ok: boolean): Promise<void> {
-  const url = env('RADAR_HEARTBEAT_URL');
+// Keep the live tick monitor separate from the daily delivery monitor. A QA run,
+// early watchdog, or successful catch-up tick cannot reset the daily monitor.
+async function radarEdgeHeartbeat(env: (key: string) => string | undefined, mode: EdgeRunMode, summary: EdgeRunSummary): Promise<void> {
+  if (typeof summary.ok !== 'boolean' || mode === 'dry-run') return;
+  const daily = env('RADAR_DAILY_HEARTBEAT_URL')?.trim().replace(/\/+$/, '');
+  const tick = env('RADAR_HEARTBEAT_URL')?.trim().replace(/\/+$/, '');
+  const url = mode === 'watchdog' && summary.windowState === 'after' ? daily
+    : mode === 'live' && summary.windowState === 'in' && tick !== daily ? tick : undefined;
   if (!url) return;
   try {
-    await fetch(ok ? url : url.replace(/\/+$/, '') + '/fail', {signal: AbortSignal.timeout(5000)});
+    await fetch(summary.ok ? url : url + '/fail', {signal: AbortSignal.timeout(5000)});
   } catch {
     // Alerting must never break or delay the run beyond its own timeout.
   }
@@ -127,8 +128,8 @@ export async function radarEdgeHandle(request: Request, env: (key: string) => st
   }
   try {
     const summary = await run(mode);
-    // Heartbeat reflects the run's own verdict, not just HTTP success: ok:false pings /fail.
-    await radarEdgeHeartbeat(env, (summary as {ok?: unknown}).ok !== false);
+    // A /fail ping is distinct from HTTP success and only goes to this mode's monitor.
+    await radarEdgeHeartbeat(env, mode, summary);
     return Response.json(summary, {status: 200, headers});
   } catch (error) {
     // Never leak internals: the run summary carries no recipient, account, subject, body or token.
