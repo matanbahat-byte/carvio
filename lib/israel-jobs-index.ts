@@ -49,7 +49,16 @@ function familyTerms(role: string): string[] {
 // Keep domain-specific searches (e.g. software student) and external provider URLs unchanged.
 const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'משרת סטודנט', 'משרת סטודנטית']);
 function roleTier(title: string, role: string): { tier: 1 | 2; direct: boolean } | null {
-  const studentTerms = HEBREW_STUDENT_QUERIES.has(norm(role)) ? ['Student'] : [];
+  const normalizedRole = norm(role);
+  // A broad Operations Manager query is not an exact match for People, Sales,
+  // Marketing or other specialized Operations Manager jobs. Keep them as related.
+  if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].includes(normalizedRole)) {
+    const normalizedTitle = norm(title);
+    if (/^(?:(?:senior|junior) )?operations manager(?: |$)/.test(normalizedTitle) || /^(?:מנהל|מנהלת) תפעול(?: |$)/.test(normalizedTitle)) return { tier: 1, direct: true };
+    if (has(title, 'operations manager') || has(title, 'מנהל תפעול') || has(title, 'מנהלת תפעול')) return { tier: 1, direct: false };
+    return null;
+  }
+  const studentTerms = HEBREW_STUDENT_QUERIES.has(normalizedRole) ? ['Student'] : [];
   // Direct: the searched role itself, its Hebrew/English translation, a legal-family equivalent or the student alias.
   const directTerms = [...linkedInRoleTerms(role), role, ...studentTerms];
   // Related: adjacent roles the search suggests as alternatives (e.g. Procurement for Supply Chain Manager).

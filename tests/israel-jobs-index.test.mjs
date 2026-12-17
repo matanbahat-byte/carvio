@@ -133,3 +133,19 @@ test('followed companies list their jobs and flag the ones newer than the last v
   assert.equal(jobsForCompanies(idx, ['wolt']).jobs.some(j => j.isNew), false);
   assert.equal(jobsForCompanies(idx, []).jobs.length, 0);
 });
+
+test('English and Hebrew general operations searches keep specialized roles related and city filters intact', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'People Operations Manager', 'Tel Aviv', '2026-12-15T00:00:00.000Z'),
+    job('2', 'Operations Manager, Oasis', 'Tel Aviv', '2026-12-12T00:00:00.000Z'),
+    job('3', 'Senior Operations Manager', 'Haifa'),
+    job('4', 'Operations Assistant', 'Tel Aviv'),
+    job('5', 'Sales Operations Manager', 'Tel Aviv', '2026-12-14T00:00:00.000Z'),
+  ] };
+  for (const role of ['Operations Manager', 'מנהל תפעול', 'מנהלת תפעול']) {
+    const r = searchIsraelJobs(sample, { role, city: 'תל אביב', exact: true });
+    assert.deepEqual(r.jobs.map(({ id, direct }) => [id, direct]), [['2', true], ['1', false], ['5', false]]);
+    assert.equal(r.directTotal, 1);
+  }
+  assert.equal(searchIsraelJobs(sample, { role: 'People Operations Manager', exact: true }).jobs[0]?.direct, true);
+});
