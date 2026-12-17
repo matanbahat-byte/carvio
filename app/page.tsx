@@ -3,6 +3,7 @@ import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import {MarketCharts} from "@/components/market-charts";
 import {MySearchCharts} from "@/components/my-search-charts";
+import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
 import { JobRadar } from "@/components/job-radar";
 import { InsightsTeaser } from "@/components/insights-teaser";
 import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
@@ -4254,6 +4255,7 @@ function WorkspaceHome() {
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
               <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
             </div>
+            <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
             <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
 
