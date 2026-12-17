@@ -26,7 +26,8 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(await page.locator('h2').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)));
   const links=[...new Set(await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.href)))];
-  assert.equal(links.length,7);
+  assert.equal(links.length,8);
+  assert.equal(links.filter(u=>new URL(u).origin!==new URL(base).origin).join(' '),'https://whatsapp.com/channel/0029VbE9VnH1noz8vVX5nO1x');
   await page.screenshot({path:`/tmp/carvio-email-${language}-${width}.png`,fullPage:true});
   let mutations=0;
   page.on('request',r=>{if(r.method()!=='GET'&&r.url().includes('/rest/v1/rpc/'))mutations++;});
