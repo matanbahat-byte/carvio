@@ -149,3 +149,29 @@ test('English and Hebrew general operations searches keep specialized roles rela
   }
   assert.equal(searchIsraelJobs(sample, { role: 'People Operations Manager', exact: true }).jobs[0]?.direct, true);
 });
+
+test('logistics translations keep true managers direct and related titles in the chosen city', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'Logistics Manager', 'Tel Aviv'),
+    job('2', 'Head of Supply Chain', 'Tel Aviv'),
+    job('3', 'Global Logistics & Shipping Coordinator', 'Haifa'),
+    job('4', 'Chief Financial Officer', 'Tel Aviv'),
+  ] };
+  for (const role of ['מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה', 'Logistics Manager']) {
+    const r = searchIsraelJobs(sample, { role, city: 'TLV', exact: true });
+    assert.deepEqual(r.jobs.map(({id,direct}) => [id,direct]), [['1',true],['2',false]]);
+  }
+  assert.deepEqual(searchIsraelJobs(sample, { role: 'מנהל לוגיסטיקה', city: 'חיפה', exact: true }).jobs.map(({id,direct}) => [id,direct]), [['3',false]]);
+});
+
+test('cyber spellings include only real security-adjacent infrastructure roles without dropping the city', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'Cybersecurity Engineer', "Be’er Sheva"),
+    job('2', 'Senior System Administrator (IT, Cloud & Security)', "Be'er Sheva"),
+    job('3', 'Senior System Administrator (IT, Cloud)', 'Beer Sheva'),
+    job('4', 'Cyber Security Analyst', 'Tel Aviv'),
+  ] };
+  for (const role of ['סייבר', 'אבטחת סייבר', 'Cyber Security', 'Cybersecurity']) {
+    assert.deepEqual(searchIsraelJobs(sample,{role,city:'באר שבע',exact:true}).jobs.map(({id,direct}) => [id,direct]), [['1',true],['2',false]]);
+  }
+});

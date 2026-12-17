@@ -20,7 +20,7 @@ export function isIsraelLocation(location: string): boolean {
   return ISRAEL_CITIES.some(c => has(location, c)) || /תל אביב|ירושלים|חיפה|הרצליה|רמת גן|פתח תקווה|נתניה|באר שבע|רעננה|כפר סבא|רחובות/.test(location);
 }
 
-const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'תל אביב', 'תל אביב יפו'], ['jerusalem', 'ירושלים'], ['haifa', 'חיפה'], ['herzliya', 'hertzliya', 'hertzelia', 'הרצליה'], ['ramat gan', 'רמת גן'], ['petah tikva', 'petach tikva', 'פתח תקווה'], ['netanya', 'נתניה'], ['beer sheva', 'beersheba', 'be er sheva', 'באר שבע'], ['raanana', 'ra anana', 'רעננה'], ['rishon lezion', 'rishon leziyon', 'ראשון לציון'], ['rehovot', 'רחובות'], ['kfar saba', 'כפר סבא']];
+const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'tlv', 'תל אביב', 'תל אביב יפו'], ['jerusalem', 'ירושלים'], ['haifa', 'חיפה'], ['herzliya', 'hertzliya', 'hertzelia', 'הרצליה'], ['ramat gan', 'רמת גן'], ['petah tikva', 'petach tikva', 'פתח תקווה'], ['netanya', 'נתניה'], ['beer sheva', 'beersheba', 'be er sheva', 'באר שבע'], ['raanana', 'ra anana', 'רעננה'], ['rishon lezion', 'rishon leziyon', 'ראשון לציון'], ['rehovot', 'רחובות'], ['kfar saba', 'כפר סבא']];
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
 export type IndexSince = '24h' | '7d';
@@ -48,8 +48,23 @@ function familyTerms(role: string): string[] {
 // Only standalone student queries expand to the Student title token in this public index.
 // Keep domain-specific searches (e.g. software student) and external provider URLs unchanged.
 const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'משרת סטודנט', 'משרת סטודנטית']);
+const LOGISTICS_ROLES = ['logistics manager', 'מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה'];
+const LOGISTICS_RELATED = ['head of supply chain', 'director of supply chain', 'supply chain manager', 'logistics specialist', 'logistics & shipping coordinator', 'logistics shipping coordinator'];
+const CYBER_ROLES = ['cyber security', 'cybersecurity', 'סייבר', 'אבטחת סייבר'];
 function roleTier(title: string, role: string): { tier: 1 | 2; direct: boolean } | null {
   const normalizedRole = norm(role);
+  // Exact, bounded families for titles seen in the public index. Nearby work is
+  // explicitly related, and never overrides the requested city.
+  if (LOGISTICS_ROLES.includes(normalizedRole)) {
+    if (LOGISTICS_ROLES.some(term => has(title, term))) return { tier: 1, direct: true };
+    if (LOGISTICS_RELATED.some(term => has(title, term))) return { tier: 1, direct: false };
+    return null;
+  }
+  if (CYBER_ROLES.includes(normalizedRole)) {
+    if (CYBER_ROLES.some(term => has(title, term))) return { tier: 1, direct: true };
+    if (has(title, 'system administrator') && has(title, 'security') && (has(title, 'cloud') || has(title, 'it'))) return { tier: 1, direct: false };
+    return null;
+  }
   // A broad Operations Manager query is not an exact match for People, Sales,
   // Marketing or other specialized Operations Manager jobs. Keep them as related.
   if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].includes(normalizedRole)) {
