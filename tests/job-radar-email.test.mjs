@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderRadarEmail,radarListingRecord,validRadarListing,prepareRadarEmail} from '../lib/job-radar-email.ts';
 const make=(n,patch={})=>({id:`greenhouse:fixture:${n}`,title:'Recruitment Manager',company:'Example company',location:'Tel Aviv, Israel',url:`https://boards.greenhouse.io/fixture/jobs/${n}`,provider:'greenhouse',postedAt:'2026-11-26T00:00:00Z',...patch});
+const whatsapp='https://whatsapp.com/channel/0029VbE9VnH1noz8vVX5nO1x';
 const links=html=>[...html.matchAll(/href="([^"]+)"/g)].map(m=>new URL(m[1].replaceAll('&amp;','&')));
 test('both languages render five real job cards, internal links, text alternative, settings and stop links',()=>{
  for(const language of ['he','en']) {
@@ -9,7 +10,7 @@ test('both languages render five real job cards, internal links, text alternativ
   assert.equal(email.listingIds.length,5);assert.equal((email.html.match(/<h2 /g)||[]).length,5);
   assert.match(email.html,new RegExp(`lang="${language}" dir="${language==='he'?'rtl':'ltr'}"`));
   assert.ok(email.text.includes('Recruitment Manager\nExample company\nTel Aviv, Israel'));
-  for(const url of links(email.html)) {
+  for(const url of links(email.html).filter(url=>url.href!==whatsapp)) {
    assert.equal(url.origin,'https://carvio-pi.vercel.app');assert.equal(url.searchParams.get('lang'),language);
    assert.ok([...url.searchParams.keys()].every(key=>['lang','action'].includes(key)));
    assert.ok(/^\/radar\/(jobs\/[a-f0-9]{64}|preferences)$/.test(url.pathname));
@@ -48,4 +49,30 @@ test('tracking adds only an opaque token and language; invalid tokens cannot bec
  const email=renderRadarEmail({language:'he',jobs:[job],displayName:'private@example.test',trackingTokens:{[id]:token}});
  const tracked=links(email.html).filter(u=>u.pathname.includes('/jobs/'));assert.ok(tracked.every(u=>u.searchParams.get('r')===token));assert.ok(tracked.every(u=>[...u.searchParams.keys()].every(k=>['lang','r'].includes(k))));
  assert.throws(()=>renderRadarEmail({language:'en',jobs:[job],trackingTokens:{[id]:'private@example.test'}}),/Invalid attribution/);
+});
+
+
+test('bilingual digest explains saving in CARVIO without adding redirects or tracking pixels',()=>{
+ for(const [language,phrase] of [['he','לשמור אותה למעקב'],['en','save it to your tracker']]) {
+  const rendered=renderRadarEmail({jobs:[make(1),make(2)],language});
+  assert.ok(rendered.html.includes(phrase));assert.ok(rendered.text.includes(phrase));
+  assert.equal(rendered.listingIds.length,2);
+  assert.ok(links(rendered.html).every(link=>link.origin==='https://carvio-pi.vercel.app'||link.href===whatsapp));
+  assert.doesNotMatch(rendered.html,/<img\b|<script\b/iu);
+ }
+});
+
+
+test('footer includes one direct bilingual channel invitation, without altering opt-out or adding tracking',()=>{
+ const token='11111111-1111-4111-8111-111111111111';
+ for(const [language,label] of [['he','אפשר לעקוב אחרי ערוץ CARVIO בוואטסאפ'],['en','Follow the CARVIO WhatsApp channel']]) {
+  const rendered=renderRadarEmail({jobs:[make(1),make(2)],language,unsubscribeToken:token});
+  const actual=links(rendered.html);
+  const external=actual.filter(link=>link.origin!=='https://carvio-pi.vercel.app');
+  assert.deepEqual(external.map(link=>link.href),[whatsapp]);
+  assert.ok(rendered.html.includes(label));assert.ok(rendered.text.includes(`${label}: ${whatsapp}`));
+  assert.ok(!external[0].search&&!external[0].hash);
+  assert.ok(actual.some(link=>link.pathname==='/radar/unsubscribe'&&link.searchParams.get('t')===token));
+  assert.equal(rendered.unsubscribeUrl,`https://carvio-pi.vercel.app/api/radar/unsubscribe?t=${token}`);
+ }
 });
