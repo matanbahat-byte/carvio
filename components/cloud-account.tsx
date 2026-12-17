@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./welcome-conversion.css";
 import { PublicJobCapture } from "@/components/public-job-capture";
 import { createPortal, flushSync } from "react-dom";
@@ -44,8 +44,15 @@ function GoogleMark() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21.6 12.23c0-.71-.06-1.23-.2-1.77H12v3.4h5.52a4.7 4.7 0 0 1-2.05 3.08l-.02.11 2.98 2.31.2.02c1.83-1.7 2.97-4.19 2.97-7.15Z" fill="#4285F4"/><path d="M12 22c2.69 0 4.94-.88 6.59-2.62l-3.16-2.44c-.85.58-1.98.98-3.43.98a5.95 5.95 0 0 1-5.63-4.11l-.1.01-3.1 2.4-.04.1A9.95 9.95 0 0 0 12 22Z" fill="#34A853"/><path d="M6.37 13.81A6.18 6.18 0 0 1 6.04 12c0-.63.12-1.24.32-1.81v-.12L3.22 7.63l-.1.05A10.04 10.04 0 0 0 2 12c0 1.56.36 3.03 1.13 4.32l3.24-2.51Z" fill="#FBBC05"/><path d="M12 6.08c1.88 0 3.15.81 3.88 1.48l2.78-2.71C16.95 3.26 14.69 2 12 2a9.95 9.95 0 0 0-8.87 5.68l3.23 2.51A5.97 5.97 0 0 1 12 6.08Z" fill="#EA4335"/></svg>;
 }
 
+// Only classify known embedded clients. WhatsApp and LinkedIn can open the
+// system browser with a normal user agent, so leave Google alone in that case.
+const subscribeToBrowser = () => () => {};
+const browserSnapshot = () => /Instagram|WhatsApp|LinkedInApp|\bLinkedIn\/|FBAN|FBAV|;\s*wv\)/i.test(navigator.userAgent);
+const serverBrowserSnapshot = () => false;
+
 export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean }) {
   const configured = isSupabaseConfigured();
+  const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState("");
@@ -81,7 +88,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   async function signInWithGoogle() {
     const supabase = supabaseRef.current;
-    if (!supabase || busy) return;
+    if (!supabase || busy || inAppBrowser) return;
     if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
@@ -135,20 +142,24 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
-    {configured && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
+    {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "בלי סיסמה, בלי כרטיס אשראי. אפשר לעצור בכל רגע" : "No password, no card. Stop anytime"}</li>
     </ul>}
     {configured && <>
-      <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{language === "he" ? "המשך באמצעות Google" : "Continue with Google"}</button>
+      {inAppBrowser ? <div className="welcome-auth-message" data-embedded-browser-help>
+        <strong>{he ? "לכניסה עם Google, פתחו בדפדפן הרגיל" : "To use Google, open in your browser"}</strong>
+        <p>{he ? "בתפריט של האפליקציה (⋯) בחרו ״פתיחה בדפדפן״, או השתמשו בקישור במייל. את הקישור במייל חשוב לפתוח באותו דפדפן שבו ביקשתם אותו." : "In the app’s menu (⋯), choose Open in browser, or use an email link. Open the email link in the same browser where you requested it."}</p>
+        {onBeforeSignIn && <p>{he ? "המשרה שכבר שמרתם נשארת בדפדפן הזה. היא לא תעבור אוטומטית לדפדפן אחר." : "The job you saved stays in this browser. It will not move to another browser automatically."}</p>}
+      </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
       <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
         emailInputRef.current?.focus();
         emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-      }} type="button"><Mail />{language === "he" ? "או קישור כניסה במייל" : "Or use a secure email link"}</button>
+      }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "או קישור כניסה במייל" : "Or use a secure email link")}</button>
       {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}

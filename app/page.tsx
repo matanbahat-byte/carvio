@@ -4144,7 +4144,7 @@ function WorkspaceHome() {
 
   const firstSaveInvite=firstSaveInviteId&&!cloudAccountStatus.email?<section className="my-4 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]" aria-label={language==="he"?"שמירה וחזרה מכל מכשיר":"Save and return from any device"}>
     <h3 className="font-bold">{saveInviteCount>=2?(language==="he"?"2 מועמדויות שמורות רק בטלפון הזה. לשמור אותן בחשבון?":"2 applications are saved only on this device. Save them to an account?"):(language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?")}</h3>
-    <p>{language==="he"?"אפשר להתחבר עם Google או קישור במייל כדי לסנכרן. החיפוש והמשרה יישארו שמורים כאן.":"Sign in with Google or an email link to sync. Your search and job remain saved here."}</p>
+    <p>{language==="he"?"התחברו כדי לסנכרן את המשרה. בלי חשבון, היא והמשרות שכבר שמרתם נשארות בדפדפן הזה.":"Sign in to sync this job. Without an account, your saved jobs stay in this browser."}</p>
     <WelcomeAccountAccess language={language} onContinueLocal={()=>setFirstSaveInviteId(null)} onBeforeSignIn={()=>{
       try{workspaceStorage().setItem(APPLICATIONS_KEY,JSON.stringify(applications));workspaceStorage().setItem(SEARCH_PROFILE_KEY,JSON.stringify(searchProfile));if(workspaceStorage().getItem(APPLICATIONS_KEY)!==JSON.stringify(applications))return false;localStorage.setItem(AUTH_RETURN_KEY,JSON.stringify({applicationId:firstSaveInviteId,language,expiresAt:Date.now()+86400000}));return true;}catch{return false;}
     }}/>
@@ -4247,9 +4247,9 @@ function WorkspaceHome() {
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
-            <h1>{language === "he" ? "חיפוש עבודה הוא עבודה בפני עצמה." : "Job searching is a job in itself."}<span>{language === "he" ? "בואו נעשה את זה פשוט יותר." : "Let’s make it simpler."}</span></h1>
-            <p className="welcome-value-line">{language === "he" ? "מצאו משרות, עקבו אחרי ההגשות ודעו מה הצעד הבא." : "Find jobs, track your applications and know the next step."}</p>
-            <span className="welcome-free-note">{language === "he" ? "חינם לגמרי" : "Completely free"}</span>
+            <h1>{language === "he" ? "מצאו משרות." : "Find jobs."}<span>{language === "he" ? "נהלו את ההגשות במקום אחד." : "Track applications in one place."}</span></h1>
+            <p className="welcome-value-line">{language === "he" ? "שמרו משרות, התאימו קורות חיים ודעו למי לחזור." : "Save jobs, tailor your CV and see who to follow up with."}</p>
+            <span className="welcome-free-note">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span>
             {renderNextStepArea("landing")}
             <div className="welcome-primary-actions" data-landing-intent={landingIntent}>
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
