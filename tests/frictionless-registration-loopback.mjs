@@ -81,6 +81,8 @@ try {
   const callback=await ctx.newPage();target.searchParams.set('code','local-callback-code');await callback.goto(target.toString());await callback.locator('[data-first-use-saved]').waitFor(); const after=await callback.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]'));assert.equal(after.length,1);assert.equal(after[0].role,role);assert.equal(after[0].company,company);assert.equal(after[0].status,'Applied');
   for(let i=0;!row?.workspace_data?.applications?.some(a=>a.id===after[0].id)&&i<60;i++)await new Promise(r=>setTimeout(r,100));assert.equal(row?.workspace_data?.applications?.length,1);assert.equal(row.workspace_data.applications[0].id,after[0].id);assert.equal(await callback.evaluate(()=>localStorage.getItem('carvio.manual-save-intent.v1')),null);
   await callback.screenshot({path:`${out}/manual-${lang}-completed.png`});
+  await callback.getByRole('button',{name:T('לפתיחת המועמדות','Open my application'),exact:true}).click();
+  const opened=callback.getByRole('dialog',{name:T('סביבת המועמדות','Application workspace')});await opened.waitFor();assert.ok((await opened.innerText()).includes(role));assert.ok((await opened.innerText()).includes(company));
   await fill();await submit.click();await p.locator('[data-first-use-saved]').waitFor();assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]').map(a=>a.id)),[after[0].id]);
   console.log(JSON.stringify({lang,width:390,path:'manual',promptAfterSaveOnly:true,cancelPreservedFields:true,callbackPreservedFields:true,cloudFixtureStore:true,noDuplicate:true}));await ctx.close();
  }
