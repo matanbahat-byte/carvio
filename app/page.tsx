@@ -2641,6 +2641,7 @@ function WorkspaceHome() {
   const captureHandoffConsumed = useRef(false);
   const firstUseCapture = useRef(false);
   const [firstUseSaved, setFirstUseSaved] = useState<Application | null>(null);
+  const manualFirstUseSave = firstUseSaved?.source === "Manual" && !firstUseSaved.jobUrl;
   const [indexedSaveReturn, setIndexedSaveReturn] = useState<{intent: IndexedSaveIntent | ManualSaveIntent; status: "waiting" | "failed" | "not-found"} | null>(null);
   const [manualSavePrompt, setManualSavePrompt] = useState<ApplicationDraft | null>(null);
   const manualSaveFlow = useRef("");
@@ -4437,9 +4438,9 @@ function WorkspaceHome() {
         onSignedIn={() => { const token=stageManualDraft(); if(token) window.location.assign(`/?workspace=1&lang=${language}&resumeSave=${token}`); }}
         authRedirect={() => { const token=stageManualDraft(); return token?`${location.origin}/auth/callback?save=${token}`:null; }} />}
       {firstUseSaved && <section data-first-use-saved className="mx-auto my-4 grid max-w-xl gap-3 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]">
-        <div role="status" className="grid gap-1"><strong className="text-lg">{cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device")}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
-        <button type="button" className="primary-button min-h-11 w-fit rounded-xl" onClick={() => { setActiveView("applications"); setWorkspaceApplicationId(firstUseSaved.id); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "למשרה ששמרתי" : "Open the job I saved"}</button>
-        <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job"}</summary>
+        <div role="status" className="grid gap-1"><strong className="text-lg">{manualFirstUseSave ? (cloudAccountStatus.email ? (language === "he" ? "המועמדות נשמרה למעקב" : "Application saved to tracking") : (language === "he" ? "המועמדות נשמרה במכשיר הזה" : "Application saved on this device")) : (cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device"))}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
+        <button type="button" className="primary-button min-h-11 w-fit rounded-xl" onClick={() => { setActiveView("applications"); setWorkspaceApplicationId(firstUseSaved.id); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{manualFirstUseSave ? (language === "he" ? "לפתיחת המועמדות" : "Open my application") : (language === "he" ? "למשרה ששמרתי" : "Open the job I saved")}</button>
+        <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{manualFirstUseSave ? (language === "he" ? "כלים למועמדות" : "Tools for this application") : (language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job")}</summary>
           <div className="flex flex-wrap gap-2" data-testid="capture-career-tools">
             <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openCvSupport(firstUseSaved, true); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
             <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openOutreachForApplication(firstUseSaved); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
