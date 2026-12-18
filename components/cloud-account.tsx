@@ -170,7 +170,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       {!contextual && <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>}
     </>}
-    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{contextual ? (contextualManual ? (he ? "חזרה לפרטי המועמדות" : "Back to application details") : (he ? "המשך בחיפוש" : "Keep browsing")) : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
+    <button className={contextual ? "welcome-local-button !bg-[#f0fdfa] !text-[#134e4a] !transition-none" : "welcome-local-button"} onClick={onContinueLocal} type="button">{contextual ? (contextualManual ? (he ? "חזרה לפרטי המועמדות" : "Back to application details") : (he ? "המשך בחיפוש" : "Keep browsing")) : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     {!contextual && <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>}
   </div>;
