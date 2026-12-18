@@ -24,7 +24,7 @@ const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'tlv', 'ת�
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
 export type IndexSince = '24h' | '7d';
-export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean };
+export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean; includeExactCompany?: boolean };
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
@@ -95,12 +95,14 @@ function cityOk(location: string, city: string) {
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
   if (!role && !criteria.since) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
+  const companyQuery = criteria.includeExactCompany ? norm(role) : "";
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
     if (!cityOk(job.location, criteria.city || '')) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    const match = role ? roleTier(job.title, role) : { tier: 1 as const, direct: true };
+    const exactCompany = companyQuery && norm(job.company) === companyQuery;
+    const match = role && !exactCompany ? roleTier(job.title, role) : { tier: 1 as const, direct: true };
     if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct });
   }
   found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
