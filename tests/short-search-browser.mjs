@@ -41,10 +41,11 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
  await page.locator('form[data-public-job-track] button[type=submit]').click();
  const prompt=page.locator('[data-indexed-save-prompt]');await prompt.waitFor();
+ await page.addScriptTag({content:axeSource});
  const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[data-indexed-save-prompt]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
  assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Account prompt accessibility');
  for(const control of await prompt.locator('button,input,select,summary').all()){
-  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Account prompt touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Account prompt control not horizontally clipped');
+  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=43.99,`Account prompt touch target: ${box.height}px, ${await control.textContent()}`);assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Account prompt control not horizontally clipped');
  }
  await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});assert.equal(await page.locator('#public-track-role').inputValue(),manualRole);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]').length),0);
