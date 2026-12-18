@@ -14,7 +14,7 @@ export function IndexedSavePrompt({ language, role, company, manual=false, onClo
   return <dialog ref={node => { dialogRef.current = node; if (node && !node.open) node.showModal(); }}
       data-indexed-save-prompt onCancel={event => { event.preventDefault(); dismiss(); }}
       aria-labelledby={`${id}-heading`} dir={he ? "rtl" : "ltr"}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100%-2rem))] overflow-auto rounded-2xl border border-teal-200 bg-white p-5 text-[#183c36] shadow-2xl backdrop:bg-[#173b36]/50">
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100%-2rem))] overflow-auto rounded-2xl border border-teal-200 bg-white p-5 text-[#183c36] shadow-2xl [&_button]:!min-h-11 [&_button]:!transition-none [&_input]:!min-h-11 backdrop:bg-[#173b36]/50">
       <div className="mb-2 flex items-start justify-between gap-3">
         <h2 id={`${id}-heading`} className="text-xl font-extrabold">{manual ? (he ? "שמרו את המועמדות בחשבון חינם" : "Save your application with a free account") : (he ? "שמרו את המשרה בחשבון חינם" : "Save this job with a free account")}</h2>
         <button type="button" className="min-h-11 min-w-11 rounded-lg border border-teal-200" onClick={dismiss} aria-label={he ? "סגירה והמשך חיפוש" : "Close and keep browsing"}>×</button>

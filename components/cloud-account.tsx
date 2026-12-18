@@ -158,7 +158,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
         <p>{he ? "בתפריט של האפליקציה (⋯) בחרו ״פתיחה בדפדפן״, או השתמשו בקישור במייל. את הקישור במייל חשוב לפתוח באותו דפדפן שבו ביקשתם אותו." : "In the app’s menu (⋯), choose Open in browser, or use an email link. Open the email link in the same browser where you requested it."}</p>
         {onBeforeSignIn && !contextual && <p>{he ? "המשרה שכבר שמרתם נשארת בדפדפן הזה. היא לא תעבור אוטומטית לדפדפן אחר." : "The job you saved stays in this browser. It will not move to another browser automatically."}</p>}
       </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
-      <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
+      <button className={contextual ? "welcome-email-toggle !min-h-11 !bg-[#f0fdfa] !text-[#134e4a] !transition-none" : "welcome-email-toggle"} aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
@@ -168,7 +168,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
-      <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
+      {!contextual && <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>}
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{contextual ? (contextualManual ? (he ? "חזרה לפרטי המועמדות" : "Back to application details") : (he ? "המשך בחיפוש" : "Keep browsing")) : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
