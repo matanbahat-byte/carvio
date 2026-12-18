@@ -21,6 +21,6 @@ export function IndexedSavePrompt({ language, role, company, manual=false, onClo
       </div>
       <p className="mb-2 break-words text-sm font-bold"><bdi>{role}</bdi> · <bdi>{company}</bdi></p>
       <p className="mb-3 text-sm">{manual ? (he ? "התחברו או הירשמו באותו דפדפן. לא תצטרכו למלא שוב את הפרטים." : "Sign in or create an account in this browser. You won’t have to enter these details again.") : (he ? "התחברו או הירשמו, ובאותו דפדפן נשלים את השמירה בלי לחפש מחדש." : "Sign in or create an account in this browser. We’ll finish saving this job without making you search again.")}</p>
-      <WelcomeAccountAccess language={language} contextual authRedirect={authRedirect} onContinueLocal={dismiss} onContinueSignedIn={onSignedIn} />
+      <WelcomeAccountAccess language={language} contextual contextualManual={manual} authRedirect={authRedirect} onContinueLocal={dismiss} onContinueSignedIn={onSignedIn} />
     </dialog>;
 }

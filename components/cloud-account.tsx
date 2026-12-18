@@ -50,7 +50,7 @@ const subscribeToBrowser = () => () => {};
 const browserSnapshot = () => /Instagram|WhatsApp|LinkedInApp|\bLinkedIn\/|FBAN|FBAV|;\s*wv\)/i.test(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn, authRedirect, contextual=false, onContinueSignedIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean; authRedirect?:()=>string | null; contextual?:boolean; onContinueSignedIn?:()=>void }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn, authRedirect, contextual=false, contextualManual=false, onContinueSignedIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean; authRedirect?:()=>string | null; contextual?:boolean; contextualManual?:boolean; onContinueSignedIn?:()=>void }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -138,7 +138,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   if (session) {
     return <div className="welcome-account-access welcome-account-session">
       <span><CheckCircle2 />{language === "he" ? "מחוברים בתור" : "Signed in as"} <strong>{session.user.email}</strong></span>
-      <button className="welcome-google-button" onClick={onContinueSignedIn || onContinueLocal} type="button">{contextual ? (language === "he" ? "שמירת המשרה" : "Save this job") : (language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace")}<ArrowUpRight /></button>
+      <button className="welcome-google-button" onClick={onContinueSignedIn || onContinueLocal} type="button">{contextual ? (contextualManual ? (language === "he" ? "שמירת המועמדות" : "Save this application") : (language === "he" ? "שמירת המשרה" : "Save this job")) : (language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace")}<ArrowUpRight /></button>
     </div>;
   }
 
@@ -170,7 +170,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
-    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{contextual ? (he ? "המשך בחיפוש" : "Keep browsing") : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
+    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{contextual ? (contextualManual ? (he ? "חזרה לפרטי המועמדות" : "Back to application details") : (he ? "המשך בחיפוש" : "Keep browsing")) : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     {!contextual && <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>}
   </div>;
