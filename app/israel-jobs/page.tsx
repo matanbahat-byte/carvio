@@ -14,7 +14,7 @@ export default async function IsraelJobs({ searchParams }: { searchParams: Promi
   const t = (a: string, b: string) => (he ? a : b);
   const q = value('q'); const city = value('city');
   const since: IndexSince | undefined = value('since') === '24h' ? '24h' : value('since') === '7d' ? '7d' : undefined;
-  const result = searchIsraelJobs(israelJobsIndex, { role: q, city, limit: 30, since });
+  const result = searchIsraelJobs(israelJobsIndex, { role: q, city, limit: 30, since, includeExactCompany: true });
   const chip = (s: IndexSince | '', label: string) => <Link key={s} href={`/israel-jobs?${new URLSearchParams({ lang: language, ...(q ? { q } : {}), ...(city ? { city } : {}), ...(s ? { since: s } : {}) })}`} aria-current={(since || '') === s ? 'true' : undefined} className={`rounded-full border px-3 py-2 text-sm font-bold ${(since || '') === s ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-[#99f6e4] bg-white text-[#0f766e]'}`}>{label}</Link>;
   const dateLabel = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
@@ -27,7 +27,7 @@ export default async function IsraelJobs({ searchParams }: { searchParams: Promi
       </header>
       <form action="/israel-jobs" method="GET" className="grid gap-3 rounded-2xl border border-white/90 bg-white p-4 sm:grid-cols-[1.5fr_1fr_auto]">
         <input type="hidden" name="lang" value={language} />
-        <label className="grid gap-1 text-sm font-bold"><span>{t('תפקיד', 'Role')}</span><input name="q" defaultValue={q} maxLength={80} required placeholder={t('למשל: מנהל מוצר', 'e.g. Product Manager')} className="rounded-xl border-2 border-[#e6e8f3] bg-[#f0fdfa] px-3 py-3 font-normal" /></label>
+        <label className="grid gap-1 text-sm font-bold"><span>{t('תפקיד, תחום או חברה', 'Role, field or company')}</span><input name="q" defaultValue={q} maxLength={80} required placeholder={t('למשל: מנהל מוצר', 'e.g. Product Manager')} className="rounded-xl border-2 border-[#e6e8f3] bg-[#f0fdfa] px-3 py-3 font-normal" /></label>
         <label className="grid gap-1 text-sm font-bold"><span>{t('עיר (לא חובה)', 'City (optional)')}</span><input name="city" defaultValue={city} maxLength={80} placeholder={t('תל אביב', 'Tel Aviv')} className="rounded-xl border-2 border-[#e6e8f3] bg-[#f0fdfa] px-3 py-3 font-normal" /></label>
         <button type="submit" className="min-h-12 self-end rounded-xl bg-[#0f766e] px-6 font-extrabold text-white">{t('חיפוש', 'Search')}</button>
       </form>

@@ -19,12 +19,11 @@ for(const lang of ['he','en']){
  const [external]=await Promise.all([context.waitForEvent('page'),page.locator('[data-search-provider=linkedin]').click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
  await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('QA role');await page.locator('#public-track-company').fill('QA company');
  await page.locator('form[data-public-job-track] button[type=submit]').click();
- await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();await page.getByTestId('capture-career-tools').waitFor();
- await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
+ const prompt=page.locator('[data-indexed-save-prompt]');await prompt.waitFor();await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});
  const events=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')));
- for(const name of ['search_submitted','search_opened_by_source','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened'])assert.equal(events.filter(e=>e.eventName===name).length,1,name);
+ for(const name of ['search_submitted','search_opened_by_source'])assert.equal(events.filter(e=>e.eventName===name).length,1,name);
+ for(const name of ['opportunity_saved','first_meaningful_action'])assert.equal(events.filter(e=>e.eventName===name).length,0,`Cancel is not ${name}`);
  for(const e of events)for(const [key,value]of Object.entries(e.properties)){assert.ok(!/url|company|role|email|location/i.test(key));assert.ok(!/https?:\/\//.test(String(value)));}
- const first=events.find(e=>e.eventName==='first_meaningful_action');assert.ok(first.properties.elapsedSeconds>=0);assert.equal(events.filter(e=>e.eventName==='search_return_observed').length<=1,true);
- console.log(`PASS analytics ${lang}: one event per stage despite reload, elapsed time, no job URLs or personal fields, manual add-to-tracking form; bridge only, no backend guest persistence claim`);
+ console.log(`PASS analytics ${lang}: one search despite reload, source open, no false save on cancellation; bridge only`);
  }finally{await browser.close();}
 }

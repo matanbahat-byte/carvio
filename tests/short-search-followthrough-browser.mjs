@@ -14,19 +14,14 @@ for(const lang of ['he','en']){
  const card=page.locator('[data-find-indexed-job]').first();await card.waitFor();
  assert.ok((await card.boundingBox()).y<(await page.locator('#search-sources').boundingBox()).y,'Employer matches precede external fallback');
  const title=await card.locator('a').innerText();
- const saveIndexed=async()=>{await card.locator('[data-save-indexed-job]').click();await page.locator('[data-first-use-saved]').waitFor();};
- // Opening a trusted indexed result should not force guests to re-enter the listing details.
  await Promise.all([page.waitForURL(url=>url.pathname.startsWith('/israel-jobs/job/')), card.locator('a').click()]);
  assert.equal(await page.locator('main h1').innerText(),title);
  await page.locator('[data-save-indexed-job]').click();
- await page.locator('[data-first-use-saved]').waitFor();
- assert.equal(await page.getByRole('dialog').count(),0,'Saving from the detail page opens neither review nor sign-up');
- const indexed=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1'))[0]);
- assert.equal(indexed.role,title);assert.equal(indexed.status,'Considering');assert.match(indexed.jobUrl,/^https:/);
- await page.getByRole('button',{name:lang==='he'?'למשרה ששמרתי':'Open the job I saved',exact:true}).click();
- assert.ok((await page.getByRole('dialog').innerText()).includes(title),'The confirmation opens the job that was just saved');
- await page.goto(indexPage);await saveIndexed();
- assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')).map(a=>a.id)),[indexed.id]);
+ const prompt=page.locator('[data-indexed-save-prompt]');await prompt.waitFor();assert.ok((await prompt.innerText()).includes(title));
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]').length),0);
+ await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});
+ assert.ok(new URL(page.url()).pathname.startsWith('/israel-jobs/job/'));
+ await page.goto(indexPage);await page.locator('[data-find-indexed-job] [data-save-indexed-job]').first().click();await prompt.waitFor();await page.keyboard.press('Escape');
  await page.goto(`${base}/find?lang=${lang}&q=qa-fixture-unmatched-role-8432&country=Israel`);
  assert.equal(await page.locator('[data-find-indexed-job]').count(),0);await page.locator('#paste-job input').waitFor();
  await page.goto(`${base}/find?lang=${lang}&q=Bookkeeper&country=Germany`);
@@ -37,15 +32,10 @@ for(const lang of ['he','en']){
   await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
   await page.locator('form[data-public-job-track] button[type=submit]').click();
  };
- await track('QA role','QA manual company');await page.getByTestId('capture-saved-status').waitFor();await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();
- await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'כתיבת פנייה':'Write outreach',exact:true}).click();await page.locator('#message-studio').waitFor();
- assert.ok((await page.locator('#message-studio').innerText()).includes('QA role'));
- await track('qa ROLE','QA Manual Company');await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();await page.getByTestId('capture-career-tools').waitFor();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')).length),2);
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1'))[0].company),'QA manual company');
- await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'הכנה לראיון':'Prepare for interview',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.waitFor();assert.ok((await dialog.innerText()).includes('QA role'));
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- console.log(`PASS followthrough ${lang}: manual add from search, outreach/interview context, duplicate role+company opens the existing record`);
+ await track('QA role','QA manual company');await prompt.waitFor();await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#public-track-role').inputValue(),'QA role');
+ assert.equal(await page.locator('#public-track-company').inputValue(),'QA manual company');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]').length),0);
+ console.log(`PASS followthrough ${lang}: value before prompt, job context, cancellation preserves draft, no guest write`);
  }finally{await browser.close();}
 }

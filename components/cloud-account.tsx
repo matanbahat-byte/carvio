@@ -50,7 +50,7 @@ const subscribeToBrowser = () => () => {};
 const browserSnapshot = () => /Instagram|WhatsApp|LinkedInApp|\bLinkedIn\/|FBAN|FBAV|;\s*wv\)/i.test(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, onBeforeSignIn, authRedirect, contextual=false, contextualManual=false, onContinueSignedIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; onBeforeSignIn?:()=>boolean; authRedirect?:()=>string | null; contextual?:boolean; contextualManual?:boolean; onContinueSignedIn?:()=>void }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -90,12 +90,14 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     const supabase = supabaseRef.current;
     if (!supabase || busy || inAppBrowser) return;
     if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const redirectTo = authRedirect ? authRedirect() : `${window.location.origin}/auth/callback`;
+    if (!redirectTo) { setMessage(language === "he" ? "לא ניתן לשמור את הפעולה בדפדפן. נסו שוב או המשיכו לגלוש." : "We could not keep this action in your browser. Try again or keep browsing."); return; }
     setBusy(true);
     setMessage("");
     try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true },
+      options: { redirectTo, skipBrowserRedirect: true },
     });
     if (error) throw error;
     if (data.url) window.location.assign(data.url);
@@ -112,13 +114,15 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     const supabase = supabaseRef.current;
     if (!supabase || !email.trim() || busy || retryAfter > 0) return;
     if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const redirectTo = authRedirect ? authRedirect() : `${window.location.origin}/auth/callback`;
+    if (!redirectTo) { setMessage(language === "he" ? "לא ניתן לשמור את הפעולה בדפדפן. נסו שוב או המשיכו לגלוש." : "We could not keep this action in your browser. Try again or keep browsing."); return; }
     setBusy(true);
     setMessage("");
     setSentTo("");
     try {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: redirectTo },
     });
     if (error) throw error;
     setSentTo(email.trim());
@@ -134,7 +138,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   if (session) {
     return <div className="welcome-account-access welcome-account-session">
       <span><CheckCircle2 />{language === "he" ? "מחוברים בתור" : "Signed in as"} <strong>{session.user.email}</strong></span>
-      <button className="welcome-google-button" onClick={onContinueLocal} type="button">{language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace"}<ArrowUpRight /></button>
+      <button className="welcome-google-button" onClick={onContinueSignedIn || onContinueLocal} type="button">{contextual ? (contextualManual ? (language === "he" ? "שמירת המועמדות" : "Save this application") : (language === "he" ? "שמירת המשרה" : "Save this job")) : (language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace")}<ArrowUpRight /></button>
     </div>;
   }
 
@@ -142,18 +146,19 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
-    {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
+    {configured && !onBeforeSignIn && !contextual && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "בלי סיסמה, בלי כרטיס אשראי. אפשר לעצור בכל רגע" : "No password, no card. Stop anytime"}</li>
     </ul>}
+    {!configured && contextual && <p className="welcome-auth-message" role="status">{he ? "הכניסה לחשבון לא זמינה בסביבה הזו. אפשר להמשיך בחיפוש." : "Account sign-in is unavailable in this environment. You can keep browsing."}</p>}
     {configured && <>
       {inAppBrowser ? <div className="welcome-auth-message" data-embedded-browser-help>
         <strong>{he ? "לכניסה עם Google, פתחו בדפדפן הרגיל" : "To use Google, open in your browser"}</strong>
         <p>{he ? "בתפריט של האפליקציה (⋯) בחרו ״פתיחה בדפדפן״, או השתמשו בקישור במייל. את הקישור במייל חשוב לפתוח באותו דפדפן שבו ביקשתם אותו." : "In the app’s menu (⋯), choose Open in browser, or use an email link. Open the email link in the same browser where you requested it."}</p>
-        {onBeforeSignIn && <p>{he ? "המשרה שכבר שמרתם נשארת בדפדפן הזה. היא לא תעבור אוטומטית לדפדפן אחר." : "The job you saved stays in this browser. It will not move to another browser automatically."}</p>}
+        {onBeforeSignIn && !contextual && <p>{he ? "המשרה שכבר שמרתם נשארת בדפדפן הזה. היא לא תעבור אוטומטית לדפדפן אחר." : "The job you saved stays in this browser. It will not move to another browser automatically."}</p>}
       </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
-      <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
+      <button className={contextual ? "welcome-email-toggle !min-h-11 !bg-[#f0fdfa] !text-[#134e4a] !transition-none" : "welcome-email-toggle"} aria-expanded={showEmail} aria-controls="welcome-email-form" onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
@@ -163,11 +168,11 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {showEmail && <form id="welcome-email-form" aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
       {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
-      <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
+      {!contextual && <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>}
     </>}
-    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
+    <button className={contextual ? "welcome-local-button !bg-[#f0fdfa] !text-[#134e4a] !transition-none" : "welcome-local-button"} onClick={onContinueLocal} type="button">{contextual ? (contextualManual ? (he ? "חזרה לפרטי המועמדות" : "Back to application details") : (he ? "המשך בחיפוש" : "Keep browsing")) : (he ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
-    <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
+    {!contextual && <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>}
   </div>;
 }
 

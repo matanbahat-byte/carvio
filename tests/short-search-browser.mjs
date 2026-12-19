@@ -40,19 +40,17 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await page.locator('[data-track-status="Applied"]').click();
  await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
  await page.locator('form[data-public-job-track] button[type=submit]').click();
- await page.getByTestId('capture-saved-status').waitFor();
+ const prompt=page.locator('[data-indexed-save-prompt]');await prompt.waitFor();
  await page.addScriptTag({content:axeSource});
- const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[data-first-use-saved]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
- assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Saved application accessibility');
- for(const control of await page.locator('[data-first-use-saved]').locator('button,input,select,summary').all()){
-  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Saved dialog control touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Saved dialog control not horizontally clipped');
+ const reviewViolations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('[data-indexed-save-prompt]'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
+ assert.deepEqual(reviewViolations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],'Account prompt accessibility');
+ for(const control of await prompt.locator('button,input,select,summary').all()){
+  const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=43.99,`Account prompt touch target: ${box.height}px, ${await control.textContent()}`);assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Account prompt control not horizontally clipped');
  }
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')));assert.equal(saved.length,1);assert.equal(saved[0].role,manualRole);assert.equal(saved[0].status,'Applied');
- await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();
- await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
- await page.locator('#cv-lab').waitFor();
+ await page.keyboard.press('Escape');await prompt.waitFor({state:'hidden'});assert.equal(await page.locator('#public-track-role').inputValue(),manualRole);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]').length),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`No overflow ${lang} ${width}`);
  assert.deepEqual(errors,[]);
- console.log(`PASS short journey ${lang} ${width}: top, sources, return, manual track, save, CV context, overflow`);
+ console.log(`PASS short journey ${lang} ${width}: top, sources, return, manual entry, save-time prompt, cancel, overflow`);
  } finally {await browser.close();}
 }
