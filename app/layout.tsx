@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Phase2PreviewScope } from "@/components/phase2-preview-scope";
+import { phase2RadarOfferPreviewEnabled } from "@/lib/phase2-radar-offer";
 import { Analytics } from "@vercel/analytics/next";
 import { firstPartyAnalyticsEnabled, indexedSearchAnalyticsEnabled } from "@/lib/guest-gateway";
 import { GuestAnalytics } from "@/components/guest-analytics";
@@ -49,7 +51,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`h-full antialiased ${inter.variable} ${heebo.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: `(function(){try{var v=localStorage.getItem("carvio.language.v1"),l=v==='"he"'?"he":v==='"en"'?"en":/^(he|iw)\\b/i.test(navigator.language||"")?"he":"en";document.documentElement.setAttribute("data-lang",l)}catch(e){}})();` }} /></head>
       <body className="min-h-full flex flex-col">
-        {children}
+        <Phase2PreviewScope radar={phase2RadarOfferPreviewEnabled()}>{children}</Phase2PreviewScope>
         {firstPartyAnalyticsEnabled() && <><ProductAnalytics phase1Enabled={indexedSearchAnalyticsEnabled()} /><GuestAnalytics /></>}
         {process.env.VERCEL_ENV === "production" && <Analytics />}
       </body>
