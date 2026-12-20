@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { analyzeAnswer, buildFeedback, comparePoints, improvedStructure, nextFollowUp, openingQuestions, type StudioAttempt, type StudioQuestion, type StudioSession, type StudioTurn } from "@/lib/interview-studio";
 import { interviewSuggestions } from "@/lib/interview-preparation";
 import { analyzeRequirements, computeReadiness, credibleFrame, hardQuestions, interviewerLines, interviewerTarget, practiceTarget, type HardQuestion } from "@/lib/interview-readiness";
+import { phase2Observe } from "@/lib/phase2-product-events";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { buildPrepSummary } from "@/lib/interview-summary";
 import { evidenceForRequirements } from "@/lib/evidence-links";
@@ -50,7 +51,7 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
   const latest: StudioAttempt | undefined = current?.attempts[current.attempts.length - 1];
   const original = current?.attempts[0];
   const commit = (next: StudioSession | null) => { setSession(next); save(application.id, next); };
-  const start = () => { const first = openingQuestions(requirements, kind, lang)[0]; emitProductEvent("interview_practice_started", { method: "opening" }); commit({ startedAt: new Date().toISOString(), turns: [{ id: uid(), question: first, attempts: [] }] }); setDraft(""); };
+  const start = () => { phase2Observe('tool_started'); const first = openingQuestions(requirements, kind, lang)[0]; emitProductEvent("interview_practice_started", { method: "opening" }); commit({ startedAt: new Date().toISOString(), turns: [{ id: uid(), question: first, attempts: [] }] }); setDraft(""); };
   const asked = turns.map(turn => turn.question.id);
   const covered = turns.filter(turn => turn.attempts.length && turn.question.requirement).map(turn => turn.question.requirement as string);
 
@@ -62,7 +63,7 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
     try { window.localStorage.setItem(readinessKey(application.id), JSON.stringify({ score: readiness.score, at: new Date().toISOString(), adjusted: readiness.adjusted, parts: readiness.components.map(item => [item.key, item.fraction === null ? null : Math.round(item.fraction * 100)]) })); } catch { /* storage unavailable */ }
   }, [readiness.score, readiness.adjusted, application.id, loadedFor]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveInterviewerQuestions = (value: string) => { setInterviewerQuestions(value); try { window.localStorage.setItem(extrasKey(application.id), JSON.stringify({ interviewerQuestions: value })); } catch { /* storage unavailable */ } };
-  const startWith = (question: StudioQuestion) => { if (!session) { emitProductEvent("interview_practice_started", { method: question.type }); commit({ startedAt: new Date().toISOString(), turns: [{ id: uid(), question, attempts: [] }] }); setDraft(""); setRetrying(false); } else askNext(question); };
+  const startWith = (question: StudioQuestion) => { if (!session) { phase2Observe('tool_started'); emitProductEvent("interview_practice_started", { method: question.type }); commit({ startedAt: new Date().toISOString(), turns: [{ id: uid(), question, attempts: [] }] }); setDraft(""); setRetrying(false); } else askNext(question); };
   const answeredIds = turns.filter(turn => turn.attempts.length).map(turn => turn.question.id);
   const goNext = () => {
     if (readiness.next.action === "hard") { const q = hardList.find(item => !answeredIds.includes(item.id)) || hardList[0]; if (q) startWith(q); }
@@ -82,6 +83,7 @@ export function InterviewStudio({ application, kind, interviewLanguage, uiLangua
     const attempt: StudioAttempt = { id: uid(), answer: draft, at: new Date().toISOString(), signals, feedback: buildFeedback(signals, current.question, lang) };
     const updated = session.turns.map(turn => turn.id === current.id ? { ...turn, attempts: [...turn.attempts, attempt] } : turn);
     commit({ ...session, turns: updated });
+    if(!session.turns.some(turn=>turn.attempts.length))phase2Observe('tool_completed');
     emitProductEvent("interview_answer_checked", { method: current.question.type, count: current.attempts.length + 1 });
     setRetrying(false);
     setDraft("");

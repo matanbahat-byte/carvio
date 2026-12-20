@@ -6,6 +6,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { type CvDocument, type CvLang, type SectionKey, defaultHeading, detectLang, parseCv, serializeCv } from "@/lib/cv-parse";
 import { type Check, analyzeCv, buildInsights, pick } from "@/lib/cv-analysis";
 import { type RewriteAction, applyChange } from "@/lib/cv-rewrite";
+import { phase2Observe } from "@/lib/phase2-product-events";
 import type { JobInput } from "@/lib/cv-job-match";
 import { type Density, estimatePages, renderCvHtml, templates } from "@/lib/cv-templates";
 import { buildDocx } from "@/lib/cv-export";
@@ -17,7 +18,7 @@ export type StudioProfile = { name?: string; targetRole?: string; seniority?: st
 type Props = {
   language: "he" | "en"; signedIn: boolean;
   resumes: { id: string; name: string; extractedText?: string }[];
-  jobs: JobInput[]; profile: StudioProfile;
+  jobs: JobInput[]; contextJobId?: string; profile: StudioProfile;
   onProfile: (patch: { cvStudio?: CvStudioState; careerDna?: CareerFact[]; professionalSummary?: string }) => void;
   extractFile: (file: File) => Promise<string>;
   onSaveResume: (name: string, text: string) => void;
@@ -30,7 +31,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const fixAction: Record<string, RewriteAction> = { "w-weak": "improve", "i-verbs": "improve", "cl-bulletlen": "shorten", "cl-avglen": "shorten", "c-length": "shorten", "w-cliche": "natural", "w-dup": "dedupe", "w-repeat": "dedupe", "cl-firstperson": "improve" };
 const loadInitial = (v: unknown, st: () => Storage) => loadInitialRaw(v, st, normalizeStudio);
 
-export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
+export function CvStudio({ language, signedIn, resumes, jobs, contextJobId, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
   const ui = (en: string, he: string) => (language === "he" ? he : en);
   const lang: CvLang = language;
   const openedAt = useRef(Date.now());
@@ -58,6 +59,11 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
   const [scopeSection, setScopeSection] = useState("");
   const [presetJob, setPresetJob] = useState("");
   const explicitJobEntry = useRef(false);
+  useEffect(() => {
+    if(!contextJobId) return;
+    explicitJobEntry.current = !doc;
+    setPresetJob(contextJobId); setTab('job'); setMobile('tips');
+  }, [contextJobId]);
   useEffect(() => {
     // Job page handoff: pick the job whose role and company were just saved, once it shows up in the list.
     try {
@@ -120,7 +126,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
     setStudio(s => upsertDoc(s, parsed)); setSectionId(parsed.sections[0]?.id || ""); setView("work"); setTab(openMatch ? "job" : "review"); setMobile("tips"); setShowInsights(true); setError("");
     if (save) onSaveResume(title, clean);
     emitProductEvent("cv_uploaded", { method: save ? "file" : "text" });
-    const a = analyzeCv(parsed, { targetRole: profile.targetRole }); noteFirstValue(a.recommendations.length); emitProductEvent("cv_recommendations_shown", { count: a.recommendations.length });
+    const a = analyzeCv(parsed, { targetRole: profile.targetRole }); if (!openMatch) { phase2Observe('tool_started'); phase2Observe('tool_completed'); } noteFirstValue(a.recommendations.length); emitProductEvent("cv_recommendations_shown", { count: a.recommendations.length });
   };
   const handleFile = async (file: File | undefined) => {
     if (!file) return; setError(""); setBusy(true);
@@ -242,7 +248,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
             {tab === "review" && analysis && <ReviewPanel {...{ ui, lang, analysis, rec, goFix }} />}
             {tab === "coach" && analysis && <CoachPanel {...{ ui, lang, doc, analysis, facts, onProfile, withUndo, profile, onApplied: (kind: string) => emitProductEvent("cv_suggestion_approved", { method: "coach_" + kind }) }} />}
             {tab === "rewrite" && <RewritePanel {...{ ui, lang, doc, withUndo, pendingAction, clearPending: () => setPendingAction(null), scopeSection, clearScope: () => setScopeSection(""), onApproved: (a: string) => emitProductEvent("cv_suggestion_approved", { method: a }), onRejected: (a: string) => emitProductEvent("cv_suggestion_rejected", { method: a }), facts, onProfile }} />}
-            {tab === "job" && <JobPanel {...{ ui, lang, doc, jobs, facts, onProfile, preset: presetJob, onSelectJob: setPresetJob, onInsert: (line: string) => { const sec = doc.sections.find(x => x.key === "experience"); const next = sec ? applyChange(doc, { id: "i", kind: "insert", sectionId: sec.id, before: "", after: line, action: "improve" }) : null; if (next) withUndo(next, "Before added line"); }, onCreate: (d: CvDocument) => { setStudio(s => upsertDoc(snapshot(s, doc, "Before job version"), d)); setUndo([]); setSectionId(""); emitProductEvent("cv_job_version_created", { method: "job" }); setMobile("edit"); } }} />}
+            {tab === "job" && <JobPanel {...{ ui, lang, doc, jobs, facts, onProfile, preset: presetJob, contextJobId, onSelectJob: setPresetJob, onInsert: (line: string) => { const sec = doc.sections.find(x => x.key === "experience"); const next = sec ? applyChange(doc, { id: "i", kind: "insert", sectionId: sec.id, before: "", after: line, action: "improve" }) : null; if (next) withUndo(next, "Before added line"); }, onCreate: (d: CvDocument) => { setStudio(s => upsertDoc(snapshot(s, doc, "Before job version"), d)); setUndo([]); setSectionId(""); emitProductEvent("cv_job_version_created", { method: "job" }); setMobile("edit"); } }} />}
             {tab === "versions" && <VersionsPanel {...{ ui, lang, doc, studio, setStudio, onSaveResume: () => onSaveResume(doc.title, serializeCv(doc)), snapshotNow }} />}
             {tab === "profile" && <ProfilePanel {...{ ui, doc, facts, onProfile }} />}
           </div>
