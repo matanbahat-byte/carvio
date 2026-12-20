@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "rea
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
+import { LandingPublicSearch } from "@/components/landing-public-search";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
@@ -16,6 +17,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState("");
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
   const configured = isSupabaseConfigured();
+  const [searchInProgress, setSearchInProgress] = useState(false);
 
   useEffect(() => {
     let cleanup = () => {};
@@ -84,28 +86,23 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     } catch (error) { setMessage(authErrorMessage(error, language)); setBusy(false); }
   }
 
-  if (access === "ready") return <div key={identity || "local"}>{children}</div>;
-  if (access === "loading") return <main className="access-shell" aria-busy="true" aria-label="Checking workspace access">
-    {/* Static first paint: no data, no state, no controls. The language comes from a tiny inline script in the layout. */}
-    <p className="access-shell-brand">CARVIO</p>
-    <h1>
-      <span className="shell-en" lang="en">Find jobs. <em>Track applications in one place.</em></span>
-      <span className="shell-he" lang="he">מצאו משרות. <em>נהלו את ההגשות במקום אחד.</em></span>
-    </h1>
-    <p className="access-shell-sub">
-      <span className="shell-en" lang="en">Save jobs, tailor your CV and see who to follow up with. All tools are free.</span>
-      <span className="shell-he" lang="he">שמרו משרות, התאימו קורות חיים ודעו למי לחזור. כל הכלים בחינם.</span>
-    </p>
-    {/* Plain links so both actions work even before the page finishes loading in a slow in-app browser. */}
-    <div className="access-shell-actions">
-      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></Link>
-      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></Link>
-      <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Track applications</span><span className="shell-he" lang="he">מעקב הגשות</span></Link>
+  if (access === "ready" && !searchInProgress) return <div key={identity || "local"}>{children}</div>;
+  if (access === "loading" || (access === "ready" && searchInProgress)) return <main className="access-shell" aria-label="Public job search">
+    <div className="mx-auto w-full max-w-xl text-center" onInputCapture={() => setSearchInProgress(true)}>
+      <p className="access-shell-brand !mb-3">CARVIO</p>
+      <h1 className="mx-auto"><span className="shell-en" lang="en">Your next job starts here.</span><span className="shell-he" lang="he">העבודה הבאה שלך מתחילה כאן.</span></h1>
+      <p className="access-shell-sub mx-auto !mb-4"><span className="shell-en" lang="en">Job search and career tools, together and free.</span><span className="shell-he" lang="he">חיפוש משרות וכלים לקריירה, במקום אחד ובחינם.</span></p>
+      <div className="shell-en" lang="en" dir="ltr"><LandingPublicSearch language="en" /></div>
+      <div className="shell-he" lang="he" dir="rtl"><LandingPublicSearch language="he" /></div>
+      <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-teal-900 underline" href="/?workspace=1"><span className="shell-en" lang="en">Open the workspace</span><span className="shell-he" lang="he">פתיחת סביבת העבודה</span></Link>
     </div>
   </main>;
-  return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
+  return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="mx-auto grid min-h-screen w-full max-w-xl content-start gap-4 px-4 py-5 text-slate-900 sm:py-10">
+    <section className="text-center" aria-label={language === "he" ? "חיפוש משרות ללא פתיחת הנתונים" : "Search jobs without unlocking data"}>
+      <p className="mb-3 font-extrabold tracking-wide text-teal-800">CARVIO</p>
+      <LandingPublicSearch language={language} />
+    </section>
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
-      <p className="mb-4 font-bold text-violet-700">CARVIO</p>
       <h1 id="workspace-locked-title" className="text-2xl font-bold">{language === "he" ? "סביבת העבודה המקומית נעולה" : "This local workspace is locked"}</h1>
       <p className="my-5 leading-7">{access === "unavailable"
         ? language === "he" ? "לא ניתן לאמת את הגישה כרגע. הנתונים נשמרו ולא הוחלפו. נסו שוב לאחר בדיקת החיבור והגדרות האחסון בדפדפן." : "Access could not be verified. Your data is preserved. Check your connection and browser storage settings, then retry."
@@ -118,7 +115,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
         </form>
       </>}
       <p className="mt-4" role="status">{message}</p>
-      <div className="mt-6 flex flex-wrap gap-4"><a className="font-bold text-violet-700 underline" href={`/find?lang=${language}`}>{language === "he" ? "חיפוש משרות ללא פתיחת הנתונים" : "Search jobs without unlocking data"}</a><button className="underline" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
+      <div className="mt-6 flex flex-wrap gap-4"><a className="font-bold text-teal-800 underline" href={`/find?lang=${language}`}>{language === "he" ? "חיפוש משרות ללא פתיחת הנתונים" : "Search jobs without unlocking data"}</a><button className="underline" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
     </section>
   </main>;
 }

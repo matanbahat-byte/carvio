@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { createAnalyticsDelivery, safeAnalyticsStorage } from "@/lib/analytics-delivery";
-import { countryEvent } from "@/lib/country-activity";
 import { createAccountSession } from "@/lib/analytics-account-session";
 import { createActiveTimeClock } from "@/lib/analytics-active-time";
 import {
@@ -24,13 +23,13 @@ function makeSessionId() {
     : `session-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function ProductAnalytics() {
+export function ProductAnalytics({ phase1Enabled = false }: {phase1Enabled?: boolean}) {
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
 
   useEffect(() => {
     try { supabaseRef.current = createClient(); } catch { return; }
     const supabase = supabaseRef.current;
-    if (!supabase || new URLSearchParams(window.location.search).get("demo") === "1") return;
+    if (!supabase || navigator.doNotTrack === "1" || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl === true || new URLSearchParams(window.location.search).get("demo") === "1") return;
 
     let clock = createActiveTimeClock(performance.now(), document.visibilityState === "visible" && document.hasFocus());
 
@@ -41,15 +40,17 @@ export function ProductAnalytics() {
     const acquisitionRecorded = new Set<string>();
     let acquisitionQueued = false;
     const delivery = createAnalyticsDelivery({
+      phase1Enabled,
       id: () => crypto.randomUUID(),
       // Stable row IDs make retries idempotent even if the original acknowledgement was lost.
       send: (rows) => supabase.from("product_events").upsert(rows, { onConflict: "id", ignoreDuplicates: true }),
       acknowledged: (rows) => {
         if (process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true" && navigator.doNotTrack !== "1") {
-          const ids = rows.filter(countryEvent).map(row => row.id);
+          const ids = rows.map(row => row.id);
           if (ids.length) {
             void fetch("/api/country-events", {
               method: "POST",
+              referrerPolicy: "no-referrer",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ids, owner: rows[0].user_id }),
               signal: AbortSignal.timeout(10_000),
@@ -105,7 +106,7 @@ export function ProductAnalytics() {
 
     // Capture the landing channel before authentication redirects change the URL.
     // Store only a coarse channel; never persist raw referrers or UTM parameters.
-    const currentChannel = acquisitionChannel(window.location.search, document.referrer);
+    const currentChannel = acquisitionChannel(window.location.search, document.referrer, window.location.origin);
     // Preserve a coarse first-touch channel through OAuth/email redirects.
     // Never persist UTM parameters, full referrers, or campaign identifiers.
     if (!sessionStorage.get(PENDING_CHANNEL_KEY)) {
@@ -131,7 +132,7 @@ export function ProductAnalytics() {
         clock = createActiveTimeClock(performance.now(), document.visibilityState === "visible" && document.hasFocus());
         acquisitionQueued = false;
         const sessionId = accountSession.id;
-        enqueue("session_started", { method: "authenticated" }, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId) ? sessionId : undefined);
+        enqueue("session_started", { method: "authenticated", channel: currentChannel }, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId) ? sessionId : undefined);
         const today = localDateKey();
         const key = `${LAST_ACTIVE_DAY_KEY}:${userId}`;
         const priorDay = localStorage.get(key);
@@ -163,7 +164,7 @@ export function ProductAnalytics() {
       for (const name of activityEvents) window.removeEventListener(name, onInteraction);
       authListener.subscription.unsubscribe();
     };
-  }, []);
+  }, [phase1Enabled]);
 
   return null;
 }
