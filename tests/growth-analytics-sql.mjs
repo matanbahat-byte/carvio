@@ -163,4 +163,34 @@ assert.deepEqual(observed.phase1Observed.auth_started,{guestBrowsers:0,accounts:
 assert.deepEqual(observed.phase1Unavailable,{searchLatency:null,matchedProgressions:null,authCompleted:null,jobSavedSuccess:null,jobSavedFailed:null});
 assert.equal((await q(`select count(*)::int n from carvio_telemetry.growth_accounts where event_name in ('auth_completed','job_saved_success','job_saved_failed')`))[0].n,0);
 assert.equal((await q(`select count(*)::int n from carvio_telemetry.events where id=$1`,[e(70)]))[0].n,1);
+// Phase 2 uses the same RPCs, key, QA exclusions and idempotent event IDs as Phase 1.
+const stage = (i,eventName,more={})=>({id:e(i),eventName,...more});
+const receipt=stage(80,'phase2_whatsapp_channel_clicked',{sourceType:'linkedin',method:'email_link',elapsedSeconds:3});
+await assert.rejects(() => f(legacyKey,false,[receipt]));
+await assert.rejects(() => f(key,true,[stage(81,'phase2_job_radar_opt_in_success')]));
+await assert.rejects(() => f(key,true,[stage(82,'phase2_whatsapp_joined')]));
+await f(key,true,[receipt]); await f(key,true,[receipt,stage(83,'phase2_whatsapp_channel_clicked')]);
+assert.deepEqual(await q(`select method,source_type,elapsed_seconds from carvio_telemetry.events where id=$1`,[e(80)]),[{method:null,source_type:null,elapsed_seconds:null}]);
+for(const [i,owner,name] of [[84,D,'phase2_job_radar_opt_in_success'],[85,B,'phase2_job_radar_opt_in_success'],[86,C,'phase2_job_radar_opt_in_success'],[87,D,'phase2_whatsapp_channel_clicked'],[88,viewOnly,'phase2_contextual_tool_opened'],[89,viewOnly,'phase2_tool_started']]){
+  await q(`insert into product_events(id,user_id,event_name,properties) values($1,$2,$3,'{"token":"private","channel":"email"}')`,[e(i),owner,name]);
+  await q('select carvio_collect_growth_accounts($1,$2,$3,true)',[key,owner,[e(i),e(i)]]);
+  await q('select carvio_collect_growth_accounts($1,$2,$3,false)',[legacyKey,owner,[e(i)]]);
+}
+assert.equal((await dailyFunnel()).phase2Observed,null);
+await db.exec(`update carvio_telemetry.growth_coverage set phase2_observed_starts_at=now()-interval '2 days',
+ phase2_verified_stages=array['whatsapp_channel_clicked:guest','job_radar_opt_in_success:account','job_radar_opt_in_failed:account','radar_link_acknowledgment:account'] where is_test`);
+const phase2 = await dailyFunnel();
+assert.deepEqual(phase2.phase2Observed.whatsapp_channel_clicked,{guestBrowsers:1,accounts:null});
+assert.deepEqual(phase2.phase2Observed.job_radar_opt_in_success,{guestBrowsers:null,accounts:1});
+assert.deepEqual(phase2.phase2Observed.job_radar_opt_in_failed,{guestBrowsers:null,accounts:0});
+assert.deepEqual(phase2.phase2Observed.contextual_tool_opened,{guestBrowsers:null,accounts:null});
+assert.equal(phase2.phase2RadarLinkAcknowledgmentAccounts,1);
+assert.equal(phase2.phase2Unavailable.actualRadarWorkspaceReturns,null);
+assert.equal(phase2.phase2Unavailable.whatsappJoins,null);
+assert.equal((await r()).weeklyMeaningfullyActiveJobSeekers,beforeObserved);
+assert.deepEqual(await q(`select channel, is_test from carvio_telemetry.growth_accounts where event_id=$1`,[e(84)]),[{channel:null,is_test:true}]);
+assert.equal((await q(`select count(*)::int n from carvio_telemetry.growth_accounts where not is_test and event_name like 'phase2_%'`))[0].n,0);
+assert.equal((await q(`select count(*)::int n from carvio_telemetry.events where id=$1`,[e(80)]))[0].n,1);
+assert.equal((await q(`select count(*)::int n from carvio_telemetry.growth_accounts where event_id in ($1,$2)`,[e(85),e(86)]))[0].n,0);
+console.log('Phase 2 integration passed: exact Preview key, cohorts, privacy, retry dedup, per-audience coverage, internal-account exclusions and unmeasurable outcomes.');
 await db.close();
