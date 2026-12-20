@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { firstPartyAnalyticsEnabled, indexedSearchAnalyticsEnabled } from "@/lib/guest-gateway";
 import { GuestAnalytics } from "@/components/guest-analytics";
 import { ProductAnalytics } from "@/components/product-analytics";
 import { Inter, Heebo } from "next/font/google";
@@ -49,9 +50,8 @@ export default function RootLayout({
       <head><script dangerouslySetInnerHTML={{ __html: `(function(){try{var v=localStorage.getItem("carvio.language.v1"),l=v==='"he"'?"he":v==='"en"'?"en":/^(he|iw)\\b/i.test(navigator.language||"")?"he":"en";document.documentElement.setAttribute("data-lang",l)}catch(e){}})();` }} /></head>
       <body className="min-h-full flex flex-col">
         {children}
-        <ProductAnalytics />
-        <GuestAnalytics />
-        <Analytics />
+        {firstPartyAnalyticsEnabled() && <><ProductAnalytics phase1Enabled={indexedSearchAnalyticsEnabled()} /><GuestAnalytics /></>}
+        {process.env.VERCEL_ENV === "production" && <Analytics />}
       </body>
     </html>
   );
