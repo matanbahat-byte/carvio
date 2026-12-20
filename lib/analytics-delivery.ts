@@ -1,3 +1,4 @@
+import {isPhase1ObservedStage} from "./growth-phase1-stages.ts";
 import { sanitizeAnalyticsProperties, type AnalyticsProperties } from "./product-analytics.ts";
 
 export type AnalyticsRow = {
@@ -20,6 +21,7 @@ export function safeAnalyticsStorage(getStorage: () => Pick<Storage, "getItem" |
 /** Auth-only delivery: a queued row can never be reassigned to another account. */
 export function createAnalyticsDelivery(options: {
   id: () => string;
+  phase1Enabled?: boolean;
   send: (rows: AnalyticsRow[]) => PromiseLike<{ error: unknown }>;
   acknowledged?: (rows: AnalyticsRow[]) => void;
 }) {
@@ -38,10 +40,12 @@ export function createAnalyticsDelivery(options: {
     enqueue(eventName: string, properties: Record<string, unknown> = {}, eventId?: string) {
       // Do not infer which account owns interactions captured before auth resolves.
       if (!owner || !eventName.trim()) return;
+      const phase1 = isPhase1ObservedStage(eventName);
+      if (phase1 && options.phase1Enabled !== true) return;
       try {
         queue = [...queue.slice(-99), {
           id: eventId || options.id(), user_id: owner, event_name: eventName.slice(0, 80),
-          properties: sanitizeAnalyticsProperties(properties), created_at: new Date().toISOString(),
+          properties: phase1 ? {} : sanitizeAnalyticsProperties(properties), created_at: new Date().toISOString(),
         }];
       } catch { /* Broken optional identifiers/properties must not break an interaction. */ }
     },
