@@ -1,0 +1,20 @@
+# Job Radar independent clock: dry-run Preview
+
+**Review only.** This draft does not deploy an Edge Function, change a GitHub workflow or configure a scheduler. It cannot change production sending by merging into the website. Do not run the SQL or deploy the receiver without separate approval for the exact dev scope. The existing independent operator check stays in place.
+
+## Why this changes the clock, not the sender
+
+The production sender and scheduled fallback both depend on GitHub's schedule event. If neither run is created, the sender, Gmail and per-user claims never execute. A second GitHub schedule cannot remove that dependency. This candidate uses the already written Supabase-native Job Radar worker so the test of an independent clock does not touch matching, consent, preparation or recovery. It is a Preview gate, not a sender cutover.
+
+## Exact dev controls
+
+- `scripts/radar-native-preview-once.sql` stages one GMT Cron minute and a private RLS-protected request receipt. It enqueues no more than one request for one proof ID, only in the separately approved minute and within 09:00–10:29 in Jerusalem. It removes its own job when invoked. If the scheduler misses that minute, clean up; do not silently retry.
+- The SQL fetches a dedicated test-only nonce by name from the dev Vault during execution. No credential appears in SQL text. The nonce can be present temporarily in the pg_net queue, so it must be function-specific, short-lived, unrelated to production credentials and removed immediately after testing. Do not use a project, GitHub or Gmail credential as that nonce; do not broaden database grants or create a new database login for this test.
+- The `radar-dryrun-preview` receiver accepts only a POST with the exact configured proof ID and nonce. It accepts no query options, is pinned to the existing `carvio-dev` project and refuses production, an unset QA ID, any forced slot and any request outside the approved three-minute receive cutoff or the actual Jerusalem window. It passes only the fixed dry-run mode to the original worker, which still checks consent and the QA alias prefix. The public gateway is not relied on for authorization. Never supply sender settings or expose another method or mode.
+- One separately approved already verified synthetic QA account is required. Do not use real subscribers or change their consent. The only expected write is one QA dry-run record (and its reservations/audit state) in carvio-dev. A replay must not create another row. Verify exact request ID and echoed proof ID, then check the fixture ledger for one completed `dry_run_ready`, zero provider IDs and zero live dispatches. HTTP success alone is insufficient.
+
+## Proof and rollback
+
+`tests/radar-native-preview-postgres.test.mjs` proves the exact adapter refuses unsafe modes and times. With the optional local PGlite fixture it runs the actual scheduler SQL command against a disposable PostgreSQL engine with simulated Cron/HTTP, then uses its single request to drive the exact worker through the actual SQL claim, reserve, gate and finish routines. It verifies one `dry_run_ready`, same-slot replay refusal, zero delivery rows and no real outbound traffic. This is not a hosted clock-to-worker run, Gmail test or recurring timing guarantee.
+
+If later approved, verify exact dev ref, no name collisions, UTC/GMT clock, compatible existing Vault and pg_net, exact fixture consent/cadence, and the exact deployed receiver. Keep existing protection on all other functions. After the one test, unschedule the exact job, remove the isolated proof schema, delete the exact synthetic dispatch/reservations and any fixture created for this test under its separate approval, remove only the test nonce entries and function, and verify all are gone. No deployment, credentials or production switch until independently approved. Production readiness requires a separate secure transport/auth review and an operator-only end-to-end mail receipt before any subscriber rollout.
