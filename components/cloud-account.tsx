@@ -162,7 +162,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
         emailInputRef.current?.focus();
         emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
       }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "או קישור כניסה במייל" : "Or use a secure email link")}</button>}
-      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : "Enter your email and we’ll send you a sign-in link. No password needed."}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
+      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
         setEmail(event.target.value);
         if (showEmailInitially && !inlineEmailIntentTracked.current && event.target.value.trim()) {
           inlineEmailIntentTracked.current = true;
@@ -173,7 +173,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
-    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : "Continue on this device without an account"}</button>
+    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : (showEmailInitially ? "Continue without an account" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
   </div>;
