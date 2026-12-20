@@ -4,6 +4,7 @@ import {RadarAttribution} from "@/components/radar-attribution";
 import {MarketCharts} from "@/components/market-charts";
 import {MySearchCharts} from "@/components/my-search-charts";
 import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
+import { LandingPublicSearch } from "@/components/landing-public-search";
 import { JobRadar } from "@/components/job-radar";
 import { InsightsTeaser } from "@/components/insights-teaser";
 import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
@@ -11,6 +12,7 @@ import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
+const ManualSavePrompt = dynamic(() => import("@/components/indexed-save-prompt").then(m => m.IndexedSavePrompt), { ssr: false });
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
 import { dnaEvidenceLines } from "@/lib/career-dna";
 const CvStudio = dynamic(() => import("@/components/cv-studio").then(m => m.CvStudio), { ssr: false });
@@ -47,7 +49,7 @@ import { applicationContextTool } from "@/lib/application-context-tool";
 import { readCvDraft, writeCvDraft, replaceCvDraft, emptyCvDraft, type CvDraft } from "@/lib/cv-draft";
 import { reviewResumeText, cleanResumeDraft } from "@/lib/resume-review";
 import { countryOptions, countryLabel } from "@/lib/country-options";
-import { readPublicSearchHandoff, selectedRoleAlternatives, suggestedRoleAlternatives, googleJobSearch, officialSearchUrl, changeSearchRole, searchPreferencesNeedReview, emptySearchProfile, sanitizeSearchProfile, normalizedSearchProfile, migrateSearchProfile, nextSearchDateWindow, skillSuggestionsForRole, localizedSearchFilter, companyJobSearchRoute, jobSearchSources, searchProfileChanged, broadenSearchProfile, patchSearchProfile, captureJobLink, jobLinkIdentity, savedJobListingUrl, uniqueSavedJobs, type SearchProfile, type SearchOutcome, type JobSearchSource } from "@/lib/job-search";
+import { readPublicSearchHandoff, publicSearchHandoffProfile, selectedRoleAlternatives, suggestedRoleAlternatives, googleJobSearch, officialSearchUrl, changeSearchRole, searchPreferencesNeedReview, emptySearchProfile, sanitizeSearchProfile, normalizedSearchProfile, migrateSearchProfile, nextSearchDateWindow, skillSuggestionsForRole, localizedSearchFilter, companyJobSearchRoute, jobSearchSources, searchProfileChanged, broadenSearchProfile, patchSearchProfile, captureJobLink, jobLinkIdentity, savedJobListingUrl, uniqueSavedJobs, type SearchProfile, type SearchOutcome, type JobSearchSource } from "@/lib/job-search";
 import { agendaEntries, scheduledTimestamp } from "@/lib/schedule";
 import { greetingForHour, meaningfulMomentum } from "@/lib/ux-context";
 import { clearLocalWorkspaceData } from "@/lib/local-data";
@@ -118,6 +120,8 @@ import {
   Camera,
   MessageCircle,
 } from "lucide-react";
+import { MANUAL_SAVE_INTENT_KEY, parseManualSaveIntent, stageManualSave, type ManualSaveIntent } from "@/lib/manual-save-intent";
+import { INDEXED_SAVE_INTENT_KEY, indexedSaveSearchPath, isIndexedSaveFlow, parseIndexedSaveIntent, type IndexedSaveIntent } from "@/lib/indexed-save-intent";
 import {AUTH_RETURN_KEY,parseAuthReturn} from "@/lib/auth-return";
 import { CloudAccount, WelcomeAccountAccess, type CloudAccountStatus, type CloudWorkspacePayload } from "@/components/cloud-account";
 
@@ -2637,6 +2641,120 @@ function WorkspaceHome() {
   const captureHandoffConsumed = useRef(false);
   const firstUseCapture = useRef(false);
   const [firstUseSaved, setFirstUseSaved] = useState<Application | null>(null);
+  const manualFirstUseSave = firstUseSaved?.source === "Manual" && !firstUseSaved.jobUrl;
+  const [indexedSaveReturn, setIndexedSaveReturn] = useState<{intent: IndexedSaveIntent | ManualSaveIntent; status: "waiting" | "failed" | "not-found"} | null>(null);
+  const [manualSavePrompt, setManualSavePrompt] = useState<ApplicationDraft | null>(null);
+  const manualSaveFlow = useRef("");
+  const accountSavePending = (flow: string) => {
+    const indexed = parseIndexedSaveIntent(localStorage.getItem(INDEXED_SAVE_INTENT_KEY));
+    if (indexed?.flow === flow) return indexed;
+    const manual = parseManualSaveIntent(localStorage.getItem(MANUAL_SAVE_INTENT_KEY));
+    return manual?.flow === flow ? manual : null;
+  };
+  const clearAccountSave = (intent: IndexedSaveIntent | ManualSaveIntent) => localStorage.removeItem("jobId" in intent ? INDEXED_SAVE_INTENT_KEY : MANUAL_SAVE_INTENT_KEY);
+  function stageManualDraft() {
+    if (!manualSavePrompt) return null;
+    try {
+      const token = stageManualSave(localStorage, {language,role:manualSavePrompt.role.trim(),company:manualSavePrompt.company.trim(),status:manualSavePrompt.status === "Applied" ? "Applied" : "Considering",search:{q:"",country:"",city:""},reviewDraft:manualSavePrompt});
+      if (token) manualSaveFlow.current = token;
+      return token;
+    } catch { return null; }
+  }
+  const [indexedSaveRetry, setIndexedSaveRetry] = useState(0);
+  const indexedSaveReceipt = useRef<{ flow: string; id: string } | null>(null);
+  const indexedResumeRun = useRef("");
+  const readIndexedSaveReturn = useEffectEvent(() => {
+    if (demoMode) return;
+    const params = new URLSearchParams(window.location.search);
+    const flow = params.get("resumeSave");
+    if (!isIndexedSaveFlow(flow)) return;
+    try {
+      const pending = accountSavePending(flow);
+      if (!pending) return;
+      setLanguage(pending.language);
+      setIndexedSaveReturn({intent: pending, status: params.has("auth") ? "failed" : "waiting"});
+    } catch { /* No pending action can be recovered in this browser. */ }
+  });
+  useEffect(() => {
+    if (!hydrated) return;
+    const task = window.setTimeout(() => readIndexedSaveReturn(), 0);
+    return () => window.clearTimeout(task);
+  }, [hydrated]);
+
+  const resumeIndexedSave = useEffectEvent(async (signal: AbortSignal) => {
+    if (!indexedSaveReturn || indexedSaveReturn.status !== "waiting" || indexedSaveReceipt.current) return;
+    const { intent } = indexedSaveReturn;
+    const execute = async () => {
+      try {
+        const pending = accountSavePending(intent.flow);
+        if (signal.aborted || !pending) return;
+        let saved: Application | undefined;
+        if ("jobId" in pending) {
+        const response = await fetch(`/api/israel-jobs/save-reference?${new URLSearchParams({id: pending.jobId})}`, { signal });
+        if (signal.aborted) return;
+        if (response.status === 404) { setIndexedSaveReturn({intent, status: "not-found"}); return; }
+        if (!response.ok) throw new Error("Unavailable indexed listing");
+        const { role, company, location, url } = await response.json();
+        if (signal.aborted) return;
+        if (!accountSavePending(pending.flow)) return;
+        if (typeof role !== "string" || typeof company !== "string" || typeof location !== "string" || typeof url !== "string") throw new Error("Bad indexed reference");
+        const { jobUrl, source } = captureJobLink(url);
+        if (!jobUrl) throw new Error("Invalid indexed job URL");
+        if (pending.q) setSearchProfile(publicSearchHandoffProfile(pending.q, pending.country, pending.city));
+        setLanguage(pending.language);
+        firstUseCapture.current = true;
+        const draft = { ...quickAddDraft({ role, company }), jobUrl, source, location, nextStep: captureReviewAction(pending.language) };
+        saved = saveSmartCapture(draft, pending.language);
+        } else {
+          setLanguage(pending.language);
+          if (pending.search.q && pending.search.country) setSearchProfile(publicSearchHandoffProfile(pending.search.q,pending.search.country,pending.search.city));
+          if (pending.reviewDraft) {
+            // A richer manual draft can include decisions requiring review. Restore
+            // it without submitting it or creating an unintended application.
+            const { id: _id, ...draft } = normalizeApplication({ ...pending.reviewDraft, role: pending.role, company: pending.company });
+            const prior = draft.jobUrl ? applications.find(item=>jobLinkIdentity(item.jobUrl)===jobLinkIdentity(draft.jobUrl)) : sameRoleAndCompany(draft);
+            if (prior) { firstUseCapture.current = true; finishCapturedSave(prior); saved=prior; }
+            else {
+              setApplicationDraft(draft);
+              setEditingApplicationId(null);
+              setShowSmartCapture(false);
+              setApplicationValidationAttempted(false);
+              setShowApplicationModal(true);
+            }
+          } else {
+            firstUseCapture.current = true;
+            const draft = { ...quickAddDraft(pending), nextStep: captureReviewAction(pending.language) };
+            saved = saveQuickAdd(draft, pending.language);
+          }
+        }
+        if (!saved && ("jobId" in pending || !pending.reviewDraft)) { firstUseCapture.current = false; throw new Error("Save did not finish"); }
+        // Persist before retiring the intent. The ordinary sync engine takes it from here.
+        if (saved && !applications.some(app => app.id === saved.id)) workspaceStorage().setItem(APPLICATIONS_KEY, JSON.stringify([saved, ...applications]));
+        indexedSaveReceipt.current = { flow: pending.flow, id: saved?.id || "review" };
+        clearAccountSave(pending);
+        const params = new URLSearchParams(window.location.search);
+        params.delete("resumeSave");
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}${window.location.hash}`);
+        setIndexedSaveReturn(null);
+      } catch { if (!signal.aborted) setIndexedSaveReturn({ intent, status: "failed" }); }
+    };
+    if (navigator.locks) await navigator.locks.request("carvio.indexed-save-return", execute);
+    else await execute();
+  });
+  useEffect(() => {
+    if (!hydrated || demoMode || !indexedSaveReturn || indexedSaveReturn.status !== "waiting" || !cloudAccountStatus.email || cloudAccountStatus.syncState !== "saved") return;
+    const key = `${indexedSaveReturn.intent.flow}:${indexedSaveRetry}`;
+    if (indexedResumeRun.current === key) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      indexedResumeRun.current = key;
+      void resumeIndexedSave(controller.signal).finally(() => {
+        if (controller.signal.aborted && indexedResumeRun.current === key) indexedResumeRun.current = "";
+      });
+    }, 0);
+    return () => { window.clearTimeout(timer); controller.abort(); if (indexedResumeRun.current === key) indexedResumeRun.current = ""; };
+  }, [hydrated, demoMode, indexedSaveReturn, indexedSaveRetry, cloudAccountStatus.email, cloudAccountStatus.syncState]);
+
   const consumeCaptureHandoff = useEffectEvent(() => {
     if (!hydrated || captureHandoffConsumed.current) return;
     captureHandoffConsumed.current = true;
@@ -2736,9 +2854,10 @@ function WorkspaceHome() {
     if (existing) {
       finishCapturedSave(existing);
       setNotice(language === "he" ? "המועמדות הזו כבר בלוח. פתחנו את הרשומה הקיימת." : "This application is already on your board. We opened the existing record.");
-      return;
+      return existing;
     }
-    saveSmartCapture(draft, saveLanguage);
+    if (!cloudAccountStatus.email && !demoMode) { setManualSavePrompt(draft); return; }
+    return saveSmartCapture(draft, saveLanguage);
   }
 
   function resetSmartCapture() {
@@ -2761,7 +2880,8 @@ function WorkspaceHome() {
       setSmartCaptureError(language === "he" ? "כדי ליצור סיבה ברורה לחזור, יש לבחור פעולה הבאה ומועד." : "Choose a next action and due date so Carvio can bring you back to a clear next move.");
       return;
     }
-    if (openExistingCapture(draft.jobUrl)) return;
+    const existing = openExistingCapture(draft.jobUrl);
+    if (existing) return existing;
     const savedApplication = normalizeApplication({
       ...draft,
       ...captureStageChange(draft, draft.status, saveLanguage),
@@ -2779,6 +2899,7 @@ function WorkspaceHome() {
       }
     } catch {}
     finishCapturedSave(savedApplication);
+    return savedApplication;
   }
 
   function openExistingCapture(jobUrl: string) {
@@ -2788,7 +2909,7 @@ function WorkspaceHome() {
     if (!existing) return false;
     finishCapturedSave(existing);
     setNotice(language === "he" ? "הקישור כבר שמור. פתחנו את המועמדות הקיימת." : "This link is already saved. We opened the existing application.");
-    return true;
+    return existing;
   }
 
   function finishCapturedSave(application: Application) {
@@ -3150,6 +3271,7 @@ function WorkspaceHome() {
     setApplicationValidationAttempted(true);
     const missing = !applicationDraft.company.trim() ? "company" : !applicationDraft.role.trim() ? "role" : "";
     if (missing) { document.getElementById(`application-${missing}`)?.focus(); return; }
+    if (!editingApplicationId && !demoMode && !cloudAccountStatus.email && !applicationDraft.capturedAt) { setManualSavePrompt(applicationDraft); return; }
     const previousApplication = editingApplicationId ? applications.find((item) => item.id === editingApplicationId) || null : null;
     if (!editingApplicationId && applicationDraft.capturedAt && openExistingCapture(applicationDraft.jobUrl)) {
       setShowApplicationModal(false);
@@ -4236,6 +4358,15 @@ function WorkspaceHome() {
     );
   }
 
+  const indexedSaveStatus = indexedSaveReturn && <section data-indexed-save-return className="mx-auto mb-4 grid w-full max-w-xl gap-2 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]" aria-label={language === "he" ? "השלמת השמירה" : "Finishing the save"}>
+    <p role="status">{indexedSaveReturn.status === "not-found" ? (language === "he" ? "המשרה כבר לא נמצאת במאגר. שום דבר לא נשמר." : "This job is no longer in the index. Nothing was saved.") : indexedSaveReturn.status === "failed" || cloudAccountStatus.syncState === "error" ? (language === "he" ? "השמירה טרם הושלמה. אפשר לחזור לחיפוש ולנסות שוב." : "The save has not completed. You can go back to your search and try again.") : (language === "he" ? "מכינים את סביבת העבודה כדי להשלים את השמירה…" : "Getting your workspace ready to finish saving the job…")}</p>
+    <div className="flex flex-wrap gap-3 text-sm font-bold">
+      <a className="inline-flex min-h-11 items-center underline" href={indexedSaveSearchPath("jobId" in indexedSaveReturn.intent ? indexedSaveReturn.intent : {...indexedSaveReturn.intent.search,language:indexedSaveReturn.intent.language})}>{language === "he" ? "חזרה לחיפוש" : "Back to my search"}</a>
+      {indexedSaveReturn.status === "failed" && !!cloudAccountStatus.email && <button className="min-h-11 underline" type="button" onClick={() => { setIndexedSaveReturn({...indexedSaveReturn,status:"waiting"});setIndexedSaveRetry(n=>n+1); }}>{language === "he" ? "ניסיון נוסף" : "Retry save"}</button>}
+      <button className="min-h-11 underline" type="button" onClick={() => { try { if (accountSavePending(indexedSaveReturn.intent.flow)) clearAccountSave(indexedSaveReturn.intent); } catch {} setIndexedSaveReturn(null); }}>{language === "he" ? "ביטול השמירה" : "Cancel save"}</button>
+    </div>
+  </section>;
+
   if (showLanding) {
     const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
     return (
@@ -4244,6 +4375,7 @@ function WorkspaceHome() {
           <strong>CARVIO</strong>
           {languageSwitcher}
         </header>
+        {indexedSaveStatus}
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
@@ -4252,7 +4384,12 @@ function WorkspaceHome() {
             <span className="welcome-free-note">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span>
             {renderNextStepArea("landing")}
             <div className="welcome-primary-actions" data-landing-intent={landingIntent}>
-              <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
+              <LandingPublicSearch language={language} />
+              <div className="mx-auto flex flex-wrap items-center justify-center gap-x-4 text-sm font-bold text-[#0f665b]">
+                <a href={`/find?lang=${language}`} className="inline-flex min-h-11 items-center underline underline-offset-4" data-landing-action="search">{language === "he" ? "כל אפשרויות החיפוש" : "More search options"}</a>
+                <a href="#home-career-tools-landing" className="inline-flex min-h-11 items-center underline underline-offset-4">{language === "he" ? "כלי הקריירה בחינם" : "Free career tools"}</a>
+                <a href="#home-account" className="inline-flex min-h-11 items-center underline underline-offset-4">{language === "he" ? "כניסה או הרשמה" : "Sign in or create an account"}</a>
+              </div>
               <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
             </div>
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
@@ -4262,7 +4399,7 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-          <div className="mx-auto w-full max-w-sm px-4 text-center">
+          <div id="home-account" className="mx-auto w-full max-w-sm scroll-mt-5 px-4 text-center">
             <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="mx-auto">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
@@ -4295,10 +4432,15 @@ function WorkspaceHome() {
     <main className={`carvio-shell min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
       <div className="carvio-language-bar carvio-workspace-language" dir="ltr">{languageSwitcher}</div>
       <a href={`/find?lang=${language}`} className="carvio-public-search-shortcut mx-auto mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-700 bg-teal-700 px-5 py-2 text-sm font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-4 w-4" />{language === "he" ? "חיפוש המשרות החדש ✦" : "New job search ✦"}</a>
+      {indexedSaveStatus}
+      {manualSavePrompt && <ManualSavePrompt manual language={language} role={manualSavePrompt.role} company={manualSavePrompt.company}
+        onClose={() => { try { const intent=accountSavePending(manualSaveFlow.current); if(intent) clearAccountSave(intent); } catch {} manualSaveFlow.current="";setManualSavePrompt(null); }}
+        onSignedIn={() => { const token=stageManualDraft(); if(token) window.location.assign(`/?workspace=1&lang=${language}&resumeSave=${token}`); }}
+        authRedirect={() => { const token=stageManualDraft(); return token?`${location.origin}/auth/callback?save=${token}`:null; }} />}
       {firstUseSaved && <section data-first-use-saved className="mx-auto my-4 grid max-w-xl gap-3 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]">
-        <div role="status" className="grid gap-1"><strong className="text-lg">{cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device")}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
-        <button type="button" className="primary-button min-h-11 w-fit rounded-xl" onClick={() => { setActiveView("applications"); setWorkspaceApplicationId(firstUseSaved.id); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "למשרה ששמרתי" : "Open the job I saved"}</button>
-        <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job"}</summary>
+        <div role="status" className="grid gap-1"><strong className="text-lg">{manualFirstUseSave ? (cloudAccountStatus.email ? (language === "he" ? "המועמדות נשמרה למעקב" : "Application saved to tracking") : (language === "he" ? "המועמדות נשמרה במכשיר הזה" : "Application saved on this device")) : (cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device"))}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
+        <button type="button" className="primary-button min-h-11 w-fit rounded-xl" onClick={() => { setActiveView("applications"); setWorkspaceApplicationId(firstUseSaved.id); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{manualFirstUseSave ? (language === "he" ? "לפתיחת המועמדות" : "Open my application") : (language === "he" ? "למשרה ששמרתי" : "Open the job I saved")}</button>
+        <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{manualFirstUseSave ? (language === "he" ? "כלים למועמדות" : "Tools for this application") : (language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job")}</summary>
           <div className="flex flex-wrap gap-2" data-testid="capture-career-tools">
             <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openCvSupport(firstUseSaved, true); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
             <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openOutreachForApplication(firstUseSaved); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>

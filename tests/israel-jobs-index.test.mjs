@@ -175,3 +175,9 @@ test('cyber spellings include only real security-adjacent infrastructure roles w
     assert.deepEqual(searchIsraelJobs(sample,{role,city:'באר שבע',exact:true}).jobs.map(({id,direct}) => [id,direct]), [['1',true],['2',false]]);
   }
 });
+
+test('public short search can accept an exact company name without widening role-only callers or cities', () => {
+ const fixture={...index,jobs:[{...job('a','Designer','Tel Aviv'),company:'Example Labs'},{...job('b','Researcher','Haifa'),company:'Example Labs'},{...job('c','Researcher','Tel Aviv'),company:'Example Labs Europe'}]};
+ assert.deepEqual(searchIsraelJobs(fixture,{role:'Example Labs',city:'Tel Aviv',exact:true,includeExactCompany:true}).jobs.map(j=>j.id),['a']);
+ assert.equal(searchIsraelJobs(fixture,{role:'Example Labs',exact:true}).total,0);
+});
