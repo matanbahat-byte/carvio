@@ -1,5 +1,7 @@
 import { Search } from "lucide-react";
-import { countryLabel, countryOptions } from "@/lib/country-options";
+// The browser and build server can have different ICU region names and sort rules.
+// Use one shared table so the server-rendered form and hydrated form match.
+import landingCountries from "@/lib/phase1-landing-countries.json";
 import { PublicSearchForm } from "@/components/public-search-form";
 
 export function LandingPublicSearch({ language }: { language: "he" | "en" }) {
@@ -15,7 +17,7 @@ export function LandingPublicSearch({ language }: { language: "he" | "en" }) {
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-bold">{he ? "מדינה" : "Country"}
           <select className={field} name="country" defaultValue="Israel" required>
-            {countryOptions.filter(country => country !== "Other").map(country => <option key={country} value={country}>{countryLabel(country, language).replace(/^[\p{Regional_Indicator}]+\s*/u, "")}</option>)}
+            {landingCountries.map(([country, hebrew]) => <option key={country} value={country}>{he ? hebrew : country}</option>)}
           </select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-bold">{he ? "עיר (לא חובה)" : "City (optional)"}
