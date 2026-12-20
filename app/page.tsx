@@ -4143,8 +4143,8 @@ function WorkspaceHome() {
   );
 
   const renderFirstSaveInvite = (postSave = false) => firstSaveInviteId&&!cloudAccountStatus.email?<section className={`${postSave ? "mt-3 bg-white" : "my-4 bg-[#f0fdfa]"} rounded-2xl border border-teal-200 p-4 text-[#134e4a]`} aria-label={language==="he"?"שמירה וחזרה מכל מכשיר":"Save and return from any device"}>
-    <h3 className="font-bold">{postSave ? (language === "he" ? "לחזור למשרה מכל מכשיר" : "Pick up where you left off on any device") : saveInviteCount>=2?(language==="he"?"2 מועמדויות שמורות רק בטלפון הזה. לשמור אותן בחשבון?":"2 applications are saved only on this device. Save them to an account?"):(language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?")}</h3>
-    <p className={postSave ? "mt-1 text-sm" : undefined}>{postSave ? (language === "he" ? "אפשר לפתוח חשבון או להתחבר לחשבון קיים. בלי חשבון, המשרה נשארת בדפדפן הזה." : "Create an account or sign in to sync this job. Without an account, it stays in this browser.") : (language==="he"?"התחברו כדי לסנכרן את המשרה. בלי חשבון, היא והמשרות שכבר שמרתם נשארות בדפדפן הזה.":"Sign in to sync this job. Without an account, your saved jobs stay in this browser.")}</p>
+    <h3 className="font-bold">{postSave ? (language === "he" ? "לחזור למשרה מכל מכשיר" : "Access this job on any device") : saveInviteCount>=2?(language==="he"?"2 מועמדויות שמורות רק בטלפון הזה. לשמור אותן בחשבון?":"2 applications are saved only on this device. Save them to an account?"):(language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?")}</h3>
+    <p className={postSave ? "mt-1 text-sm" : undefined}>{postSave ? (language === "he" ? "אפשר לפתוח חשבון או להתחבר לחשבון קיים. בלי חשבון, המשרה נשארת בדפדפן הזה." : "Create an account or sign in. Without an account, this job stays in this browser.") : (language==="he"?"התחברו כדי לסנכרן את המשרה. בלי חשבון, היא והמשרות שכבר שמרתם נשארות בדפדפן הזה.":"Sign in to sync this job. Without an account, your saved jobs stay in this browser.")}</p>
     <WelcomeAccountAccess language={language} showEmailInitially={postSave} onContinueLocal={()=>setFirstSaveInviteId(null)} onBeforeSignIn={()=>{
       try{workspaceStorage().setItem(APPLICATIONS_KEY,JSON.stringify(applications));workspaceStorage().setItem(SEARCH_PROFILE_KEY,JSON.stringify(searchProfile));if(workspaceStorage().getItem(APPLICATIONS_KEY)!==JSON.stringify(applications))return false;localStorage.setItem(AUTH_RETURN_KEY,JSON.stringify({applicationId:firstSaveInviteId,language,expiresAt:Date.now()+86400000}));return true;}catch{return false;}
     }}/>
@@ -4302,7 +4302,7 @@ function WorkspaceHome() {
         {firstSaveInvite && cloudAccountStatus.configured && <details data-post-save-signup className="group min-w-0">
           <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-xl border border-teal-700 bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 [&::-webkit-details-marker]:hidden">
             <Cloud aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>{language === "he" ? "פתיחת חשבון חינם לסנכרון המשרה" : "Create a free account to sync this job"}</span>
+            <span>{language === "he" ? "פתיחת חשבון חינם לסנכרון המשרה" : "Create a free account to sync"}</span>
             <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
           </summary>
           {renderFirstSaveInvite(true)}
