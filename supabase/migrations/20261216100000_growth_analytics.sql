@@ -19,12 +19,36 @@ end;
 $$;
 revoke all on function carvio_telemetry.require_funnel_gateway(text,boolean) from public, anon, authenticated;
 
+-- Shared acceptance vocabulary for Phase 2. No browser-supplied dimensions.
+create function carvio_telemetry.phase2_stage_catalog()
+returns table(stage text, audience text) language sql immutable set search_path = '' as $$
+  values ('contextual_tool_impression','both'),
+    ('contextual_tool_opened','both'),
+    ('tool_started','both'),
+    ('tool_completed','both'),
+    ('autofill_used','both'),
+    ('job_radar_offer_viewed','both'),
+    ('job_radar_offer_dismissed','both'),
+    ('job_radar_opt_in_success','account'),
+    ('job_radar_opt_in_failed','account'),
+    ('whatsapp_channel_clicked','both'),
+    ('returning_user_home_viewed','both'),
+    ('new_jobs_since_last_visit_viewed','both'),
+    ('recommended_action_clicked','both'),
+    ('recommended_action_completed','both'),
+    ('continue_previous_activity','both'),
+    ('application_status_updated','both'),
+    ('follow_up_created','both');
+$$;
+revoke all on function carvio_telemetry.phase2_stage_catalog() from public, anon, authenticated;
+
 -- Restricted to the existing gateway and country-report admins. Nothing is backfilled.
 create table carvio_telemetry.growth_accounts (
   event_id uuid primary key,
   account_id uuid not null references auth.users(id) on delete cascade,
   is_test boolean not null,
   event_name text not null check (event_name in (
+    'phase2_contextual_tool_impression','phase2_contextual_tool_opened','phase2_tool_started','phase2_tool_completed','phase2_autofill_used','phase2_job_radar_offer_viewed','phase2_job_radar_offer_dismissed','phase2_job_radar_opt_in_success','phase2_job_radar_opt_in_failed','phase2_whatsapp_channel_clicked','phase2_returning_user_home_viewed','phase2_new_jobs_since_last_visit_viewed','phase2_recommended_action_clicked','phase2_recommended_action_completed','phase2_continue_previous_activity','phase2_application_status_updated','phase2_follow_up_created',
     'landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results',
     'session_started','return_visit','search_submitted','search_opened_by_source','radar_visit_verified',
     'career_tool_opened','job_opened','job_saved','opportunity_saved','application_created',
@@ -54,6 +78,8 @@ create table carvio_telemetry.growth_coverage (
   starts_at timestamptz not null,
   indexed_search_starts_at timestamptz,
   phase1_observed_starts_at timestamptz,
+  phase2_observed_starts_at timestamptz,
+  phase2_verified_stages text[] not null default '{}',
   funnel_starts_at timestamptz
 );
 alter table carvio_telemetry.growth_coverage enable row level security;
@@ -99,7 +125,9 @@ begin
        'application_updated','application_status_updated','application_action_completed','marked_applied',
        'interview_recorded','recommendation_completed','follow_up_completed','cv_analysis_completed',
        'cv_flow_completed','cv_exported','interview_answer_checked'
-     ) or (p_test is true and e.event_name in ('landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results'))
+     ) or (p_test is true and exists (select 1 from carvio_telemetry.phase2_stage_catalog() st
+       where e.event_name = 'phase2_' || st.stage))
+       or (p_test is true and e.event_name in ('landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results'))
        or (e.event_name = 'radar_visit_verified' and e.properties->>'method' = 'job_radar')
        or (e.event_name = 'search_completed' and e.properties->>'screen' = 'israel_jobs_index'
        and jsonb_typeof(e.properties->'usableResult') = 'boolean'))
@@ -246,7 +274,7 @@ grant execute on function public.carvio_growth_guest_report(text,date,boolean) t
 
 -- Keep the existing gateway and rate limits; extend only the coarse event vocabulary.
 alter table carvio_telemetry.events drop constraint allowed_guest_events;
-alter table carvio_telemetry.events add constraint allowed_guest_events check(event_name in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','job_opened','indexed_search_concrete','indexed_search_empty','first_meaningful_action','career_tool_opened','landing_cta_clicked','landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results'));
+alter table carvio_telemetry.events add constraint allowed_guest_events check(event_name in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','job_opened','indexed_search_concrete','indexed_search_empty','first_meaningful_action','career_tool_opened','landing_cta_clicked','landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results','phase2_contextual_tool_impression','phase2_contextual_tool_opened','phase2_tool_started','phase2_tool_completed','phase2_autofill_used','phase2_job_radar_offer_viewed','phase2_job_radar_offer_dismissed','phase2_whatsapp_channel_clicked','phase2_returning_user_home_viewed','phase2_new_jobs_since_last_visit_viewed','phase2_recommended_action_clicked','phase2_recommended_action_completed','phase2_continue_previous_activity','phase2_application_status_updated','phase2_follow_up_created'));
 CREATE OR REPLACE FUNCTION carvio_telemetry.collect(p_key text, p_guest uuid, p_action text, p_events jsonb, p_ip text, p_test boolean, p_expected uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -255,7 +283,7 @@ CREATE OR REPLACE FUNCTION carvio_telemetry.collect(p_key text, p_guest uuid, p_
 AS $function$
 declare actor uuid := auth.uid(); visitor carvio_telemetry.visitors%rowtype; e jsonb;
  amount integer; max_requests integer; limit_key text; requests integer; added integer:=0;
- minute_at timestamptz:=date_trunc('minute',now()); was_return boolean; row_id uuid; phase1 boolean;
+ minute_at timestamptz:=date_trunc('minute',now()); was_return boolean; row_id uuid; phase1 boolean; phase2 boolean;
 begin
  -- Preserve the existing gateway and authorize the separate key only for Preview events.
  if p_key is null or length(p_key)<40 or not exists(select 1 from carvio_telemetry.config where name='gateway' and secret_hash=encode(extensions.digest(p_key,'sha256'),'hex')) then
@@ -284,13 +312,15 @@ begin
  if p_action='identify' and (actor is null or actor is distinct from p_expected) then raise insufficient_privilege using message='Verified identity required'; end if;
  foreach e in array array(select value from jsonb_array_elements(p_events)) loop
   phase1 := coalesce(e->>'eventName' in ('landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results'), false);
-  if phase1 then
+  select exists(select 1 from carvio_telemetry.phase2_stage_catalog() st
+    where e->>'eventName' = 'phase2_' || st.stage and st.audience = 'both') into phase2;
+  if phase1 or phase2 then
    if p_test is not true or p_action is distinct from 'events' then raise insufficient_privilege; end if;
    perform carvio_telemetry.require_funnel_gateway(p_key,true);
   end if;
   -- Defense in depth behind the server validator, not an arbitrary JSON ingestion function.
   if e->>'id' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-   or (not phase1 and e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','job_opened','indexed_search_concrete','indexed_search_empty','first_meaningful_action','career_tool_opened','landing_cta_clicked'))
+   or (not (phase1 or phase2) and e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','job_opened','indexed_search_concrete','indexed_search_empty','first_meaningful_action','career_tool_opened','landing_cta_clicked'))
    or (e->>'eventName'='search_opened_by_source' and coalesce(e->>'sourceType','') not in ('linkedin','indeed','google','company','company-careers')) then raise invalid_parameter_value; end if;
   if e->>'eventName'='return_visit' then continue; end if; -- Returns are determined by server time, never by client claims.
   row_id:=(e->>'id')::uuid;
@@ -303,7 +333,7 @@ begin
    if was_return then insert into carvio_telemetry.events(id,visitor_id,event_name) values(md5(row_id::text||':return')::uuid,p_guest,'return_visit') on conflict do nothing; end if;
   end if;
   insert into carvio_telemetry.events(id,visitor_id,event_name,source_type,method,elapsed_seconds)
-   values(row_id,p_guest,e->>'eventName',case when e->>'eventName'='search_opened_by_source' then e->>'sourceType' end,case when not phase1 then e->>'method' end,case when not phase1 then (e->>'elapsedSeconds')::integer end) on conflict do nothing;
+   values(row_id,p_guest,e->>'eventName',case when e->>'eventName'='search_opened_by_source' then e->>'sourceType' end,case when not (phase1 or phase2) then e->>'method' end,case when not (phase1 or phase2) then (e->>'elapsedSeconds')::integer end) on conflict do nothing;
   get diagnostics amount=row_count; added:=added+amount;
  end loop;
  if p_action<>'bootstrap' then update carvio_telemetry.visitors set last_seen=now() where id=p_guest; end if;
@@ -330,11 +360,15 @@ declare
   coverage_at timestamptz;
   search_coverage_at timestamptz;
   observed_coverage_at timestamptz;
+  phase2_coverage_at timestamptz;
+  phase2_verified text[];
   result jsonb;
 begin
   perform carvio_telemetry.require_funnel_gateway(p_key,p_test);
   if p_day is null or p_test is null then raise invalid_parameter_value; end if;
-  select funnel_starts_at,indexed_search_starts_at,phase1_observed_starts_at into coverage_at,search_coverage_at,observed_coverage_at
+  select funnel_starts_at,indexed_search_starts_at,phase1_observed_starts_at,
+      phase2_observed_starts_at,phase2_verified_stages
+    into coverage_at,search_coverage_at,observed_coverage_at,phase2_coverage_at,phase2_verified
     from carvio_telemetry.growth_coverage where is_test = p_test;
   if coverage_at is null or coverage_at > from_at or thru_at <= from_at
      or from_at < statement_timestamp() - interval '89 days' then return null; end if;
@@ -388,6 +422,22 @@ begin
         'accounts', (select count(distinct account_id) from accounts where event_name = stage)))
       from unnest(array['landing_view','search_started','phase1_search_submitted','show_more_clicked','save_clicked','auth_prompt_viewed','auth_started','auth_cancelled','auth_failed','return_to_results']) stage
     ) end,
+    'phase2Observed', case when p_test and phase2_coverage_at <= from_at then (
+      select jsonb_object_agg(st.stage, jsonb_build_object(
+        'guestBrowsers', case when st.audience = 'both' and (st.stage || ':guest') = any(phase2_verified) then
+          (select count(distinct visitor_id) from guests where event_name = 'phase2_' || st.stage) end,
+        'accounts', case when (st.stage || ':account') = any(phase2_verified) then
+          (select count(distinct account_id) from accounts where event_name = 'phase2_' || st.stage) end
+      )) from carvio_telemetry.phase2_stage_catalog() st
+    ) end,
+    'phase2RadarLinkAcknowledgmentAccounts', case when p_test and phase2_coverage_at <= from_at
+      and 'radar_link_acknowledgment:account' = any(phase2_verified) then
+        (select count(distinct account_id) from accounts where event_name = 'radar_visit_verified') end,
+    'phase2Unavailable', jsonb_build_object(
+      'relevanceQualifiedOpen', null, 'toolUsageRate', null, 'toolCompletionRate', null,
+      'radarOptInRate', null, 'radarEmailReturnRate', null, 'actualRadarWorkspaceReturns', null,
+      'revisitD1D7D30', null, 'returningUserMeaningfulActionRate', null,
+      'saveToReportedApplicationRate', null, 'mobileNavigationImpact', null, 'whatsappJoins', null),
     'phase1Unavailable', jsonb_build_object('searchLatency', null, 'matchedProgressions', null,
       'authCompleted', null, 'jobSavedSuccess', null, 'jobSavedFailed', null),
     'newSignups', null,
