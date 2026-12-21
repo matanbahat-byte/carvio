@@ -78,7 +78,13 @@ for (const board of ISRAEL_WORKDAY_BOARDS) {
     while (offset < total && pages < 60) {
       const res = await fetch(workdayEndpoint(board), { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: workdayRequestBody(offset) });
       if (!res.ok) throw new Error('http ' + res.status);
-      const payload = await res.json(); total = Number(payload.total) || 0;
+      const payload = await res.json(); // Later pages can report zero even when more results exist.
+      if (!Array.isArray(payload.jobPostings)) throw new Error('Missing postings');
+      if (!offset) {
+        total = Number(payload.total);
+        if (!Number.isSafeInteger(total) || total < 0) throw new Error('Missing total');
+      }
+      if (offset + payload.jobPostings.length < total && payload.jobPostings.length < 20) throw new Error('Incomplete page');
       for (const job of parseWorkdayJobs(board, payload)) {
         if (!isIsraelLocation(job.location)) continue;
         if (!jobs.some(j => j.id === job.id)) { jobs.push(job); companies.add(job.company); }
