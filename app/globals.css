@@ -11613,6 +11613,9 @@ html[data-carvio-theme="light"] .insight-donut-core,
 @media(prefers-reduced-motion:reduce){.phase2-saved-pulse{animation:none}}
 @media(max-width:767px){
   .phase2-bottom-safe{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))!important}
+  html:has(.phase2-public-navigation){scroll-padding-block-end:calc(5.5rem + env(safe-area-inset-bottom,0px))}
+  /* Keep the public dock out of the manual form even when a text input loses focus. */
+  body:has(#track-job[open], #track-job > summary:focus-visible) .phase2-public-navigation{display:none!important}
   .calm-mobile-nav.phase2-mobile-nav,.phase2-public-navigation.phase2-mobile-nav{display:grid;position:fixed!important;z-index:35;top:auto!important;bottom:max(.4rem,env(safe-area-inset-bottom,0px))!important;left:max(.45rem,env(safe-area-inset-left,0px))!important;right:max(.45rem,env(safe-area-inset-right,0px))!important;width:auto!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.15rem!important;padding:.25rem!important;min-height:54px;border:1px solid #afd9ce!important;border-radius:.9rem;background:#fbfffd!important;color:#24554c!important;box-shadow:0 -5px 18px #17483b15;transform:none!important}
   .phase2-mobile-nav > :is(button,a){min-width:0!important;min-height:48px!important;padding:.15rem!important;display:flex!important;flex-direction:column;gap:.15rem;align-items:center;justify-content:center;font-size:clamp(.67rem,2.5vw,.84rem)!important;line-height:1.1;white-space:normal!important;text-align:center;color:#24554c!important;border-radius:.6rem;overflow-wrap:anywhere;text-decoration:none}
   .phase2-mobile-nav > .calm-mobile-tab-active{color:#093f37!important;background:#d1f6ea!important;font-weight:800}
