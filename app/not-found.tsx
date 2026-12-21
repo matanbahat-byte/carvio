@@ -39,7 +39,7 @@ export default function NotFound() {
   const copy = content[lang];
   const query = `?lang=${lang}`;
   return (
-    <main lang={lang} dir={lang === 'he' ? 'rtl' : 'ltr'} className="access-shell grid min-h-svh place-items-center px-5 py-12">
+    <main lang={lang} dir={lang === 'he' ? 'rtl' : 'ltr'} className="access-shell grid min-h-svh place-items-center px-5 py-12" style={{ direction: lang === 'he' ? 'rtl' : 'ltr', textAlign: 'start' }}>
       <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-sm sm:p-10">
         <p className="mb-3 text-sm font-bold tracking-wide text-[#0f766e]" dir="ltr">CARVIO · 404</p>
         <h1 className="text-3xl font-black">{copy.heading}</h1>
