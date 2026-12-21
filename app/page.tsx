@@ -67,7 +67,7 @@ import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-
 import { cleanJobDescription } from "@/lib/job-description";
 import { hasSavedJobText, withFetchedJobDescription } from "@/lib/saved-job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory, withLegacyRequirements } from "@/lib/job-requirements";
-import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -1281,45 +1281,52 @@ function Modal({
   const modalRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const layer = modalRef.current;
     if (!layer) return;
     if (!activeModalLayers.size) modalBodyOverflow = document.body.style.overflow;
     activeModalLayers.add(layer);
     const isTopLayer = () => Array.from(document.querySelectorAll<HTMLElement>(".modal-overlay [role='dialog']")).filter(item => activeModalLayers.has(item)).at(-1) === layer;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusableSelector = "button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
-    const focusTimer = window.setTimeout(() => {
-      if (!isTopLayer()) return;
-      const preferred = modalRef.current?.querySelector<HTMLElement>("[data-modal-autofocus], [autofocus]");
-      const first = modalRef.current?.querySelector<HTMLElement>(focusableSelector);
-      (preferred || first)?.focus();
-    }, 0);
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = "a[href], button, input, select, textarea, summary, [contenteditable='true'], [tabindex]";
+    const tabbable = () => Array.from(layer.querySelectorAll<HTMLElement>(focusableSelector)).filter(item => {
+      const closedDetails = item.closest("details:not([open])");
+      return item.tabIndex >= 0 && !item.matches(":disabled") && !item.closest("[hidden], [inert], [aria-hidden='true']")
+        && (!closedDetails || closedDetails.querySelector(":scope > summary") === item)
+        && item.getClientRects().length > 0 && getComputedStyle(item).visibility === "visible";
+    });
+    const focusEntry = () => {
+      const items = tabbable();
+      (items.find(item => item.matches("[data-modal-autofocus], [autofocus]")) || items[0] || layer).focus();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopLayer() || event.defaultPrevented) return;
       if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); }
-      if (event.key === "Tab" && modalRef.current) {
-        const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(focusableSelector));
-        const first = focusable[0];
-        const last = focusable.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
+      if (event.key !== "Tab") return;
+      const items = tabbable();
+      const active = document.activeElement;
+      const first = items[0] || layer;
+      const last = items.at(-1) || layer;
+      if (!items.some(item => item === active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      if (isTopLayer() && event.target instanceof Node && !layer.contains(event.target)) focusEntry();
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
     document.body.style.overflow = "hidden";
+    // Set focus in the same commit, before the visible dialog can receive a Tab.
+    if (!layer.contains(previouslyFocused)) focusEntry();
     return () => {
-      window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
       activeModalLayers.delete(layer);
       if (!activeModalLayers.size) document.body.style.overflow = modalBodyOverflow;
       const remaining = Array.from(document.querySelectorAll<HTMLElement>(".modal-overlay [role='dialog']")).filter(item => activeModalLayers.has(item)).at(-1);
@@ -1341,6 +1348,7 @@ function Modal({
         aria-modal="true"
         className={`modal-dialog-shell w-full rounded-t-3xl border border-white/10 bg-slate-900 shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"}`}
         role="dialog"
+        tabIndex={-1}
         ref={modalRef}
       >
         <div className="modal-dialog-header flex items-start justify-between gap-4">

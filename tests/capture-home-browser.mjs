@@ -39,6 +39,15 @@ for(const language of ['he','en'])for(const width of [320,360,390,430,768,1440])
  await entry.focus();await page.keyboard.press('Enter');
  const keyboardDialog=page.getByRole('dialog');await keyboardDialog.waitFor();await page.keyboard.press('Tab');
  assert.ok(await keyboardDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'Keyboard focus stays in the capture dialog');
+ const hasDialogFocus=()=>keyboardDialog.evaluate(dialog=>dialog.contains(document.activeElement));
+ await entry.evaluate(button=>button.focus());
+ assert.ok(await hasDialogFocus(),'The top dialog recaptures focus from the underlying trigger');
+ const firstControl=keyboardDialog.locator('button').first();
+ const lastControl=keyboardDialog.getByRole('button',{name:language==='he'?'בדיקת הפרטים':'Review details',exact:true});
+ await firstControl.focus();await page.keyboard.press('Shift+Tab');
+ assert.ok(await lastControl.evaluate(button=>button===document.activeElement),'Shift+Tab wraps to the last visible control');
+ await page.keyboard.press('Tab');
+ assert.ok(await firstControl.evaluate(button=>button===document.activeElement),'Tab wraps to the first visible control');
  await page.keyboard.press('Escape');await assertReturnedFocus();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:`artifacts/capture-home/${language}-${width}.png`,fullPage:true});
