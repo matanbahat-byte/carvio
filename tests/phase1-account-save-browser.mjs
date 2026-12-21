@@ -13,7 +13,7 @@ const session={access_token:token,refresh_token:'local-fixture',expires_in:3600,
 let receipt,row,writes=0,providerRequests=0;const unexpected=[];
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,auth),m=req.method;let raw='';for await(const c of req)raw+=c;let body;try{body=JSON.parse(raw);}catch{}
- const headers={'content-type':'application/json','access-control-allow-origin':base,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'};
+ const headers={'x-supabase-api-version':'2024-01-01','content-type':'application/json','access-control-allow-origin':base,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'};
  const send=(x,status=200)=>{res.writeHead(status,headers);res.end(status===204?undefined:JSON.stringify(x));};
  if(m==='OPTIONS')return send(null,204);
  if(u.pathname==='/auth/v1/otp'){assert.equal(body.email,email);receipt={to:u.searchParams.get('redirect_to'),challenge:body.code_challenge};providerRequests++;return send({});}
@@ -23,7 +23,9 @@ const server=createServer(async(req,res)=>{
   callback.searchParams.set('code','fixture-provider-code');res.writeHead(302,{location:callback.href});return res.end();
  }
  if(u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='pkce'){
-  if(body?.auth_code!=='fixture-provider-code'||typeof body?.code_verifier!=='string'||!body.code_verifier)return send({message:'fixture rejected callback'},400);
+  if(typeof body?.code_verifier!=='string'||!body.code_verifier)return send({message:'fixture rejected callback'},400);
+  if(body.auth_code==='fixture-expired-email')return send({code:'flow_state_expired',message:'fixture sign-in window expired'},422);
+  if(body.auth_code!=='fixture-provider-code')return send({message:'fixture rejected callback'},400);
   return send(session);
  }
  if(u.pathname==='/auth/v1/user')return req.headers.authorization===`Bearer ${token}`?send(user):send({message:'no session'},401);
@@ -43,6 +45,43 @@ const server=createServer(async(req,res)=>{
 let browser;
 try{
  browser=await chromium.launch({headless:true,...(process.env.CARVIO_CHROMIUM_PATH?{executablePath:process.env.CARVIO_CHROMIUM_PATH}:{})});
+ for (const [lang,width] of [['he',390],['en',1440]]) {
+  receipt=row=undefined;writes=providerRequests=0;
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',locale:lang==='he'?'he-IL':'en-US'});
+  await context.route('**/*',r=>[base,auth].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  let savePosts=0;
+  context.on('request',req=>{if(new URL(req.url()).pathname==='/api/israel-jobs/account-save'&&req.method()==='POST')savePosts++;});
+  const p=await context.newPage();p.setDefaultTimeout(14000);
+  const role=lang==='he'?'משרת סטודנט':'Student Position';const original=`${base}/find?${new URLSearchParams({lang,q:role,country:'Israel',utm_source:'linkedin',show:'5'})}`;
+  await p.goto(original);
+  const shownCard=p.locator('[data-find-indexed-job]').first();const firstTitle=(await shownCard.locator('a').innerText()).trim();
+  const requestLink=async(page)=>{
+   const dlg=page.getByRole('dialog');
+   await page.locator('[data-save-indexed-job]').first().click();await dlg.waitFor();
+   await dlg.getByText(lang==='he'?/לפני השליחה, פתחו את תיבת המייל/:/Before sending, have your inbox ready/).waitFor();
+   await dlg.getByRole('textbox',{name:/Email address|כתובת מייל/}).fill(email);
+   await dlg.getByRole('button',{name:/^Send link$|^שליחת קישור$/}).click();
+   await dlg.getByText(lang==='he'?/המשרה עדיין לא נשמרה/:/The job has not been saved yet/).waitFor();
+   return new URL(receipt.to);
+  };
+  const expired=await requestLink(p);assert.equal(providerRequests,1);expired.searchParams.set('code','fixture-expired-email');
+  const sameContextTab=await context.newPage();await sameContextTab.goto(expired.href);
+  await sameContextTab.waitForURL(v=>v.pathname==='/find'&&v.searchParams.has('focusJob')&&!v.searchParams.has('saveAuth'));
+  await sameContextTab.getByRole('status').filter({hasText:lang==='he'?/פג הזמן להשלמת הכניסה.*המשרה לא נשמרה/:/The sign-in window expired.*This job was not saved/}).waitFor();
+  assert.equal((await sameContextTab.locator('[data-find-indexed-job]').first().locator('a').innerText()).trim(),firstTitle);
+  await sameContextTab.locator('[data-save-indexed-job][aria-pressed=false]').first().waitFor();
+  assert.equal(await sameContextTab.locator('[data-save-indexed-job][aria-pressed=true]').count(),0);
+  assert.equal(providerRequests,1);assert.equal(savePosts,0);assert.equal(writes,0);assert.equal(row,undefined);
+  assert.equal(await sameContextTab.evaluate(()=>localStorage.getItem('carvio.phase1-indexed-save.v1')),null);
+  await sameContextTab.screenshot({path:`${out}/phase1-email-expired-${lang}.png`,style:'nextjs-portal{display:none!important}'});
+  const fresh=await requestLink(sameContextTab);assert.equal(providerRequests,2);assert.notEqual(fresh.searchParams.get('save'),expired.searchParams.get('save'));
+  fresh.searchParams.set('code','fixture-provider-code');await sameContextTab.goto(fresh.href);
+  await sameContextTab.getByRole('status').filter({hasText:/Job saved to your account|המשרה נשמרה בחשבון שלך/}).waitFor();
+  assert.equal(savePosts,1);assert.equal(writes,1);assert.equal(row.workspace_data.applications.length,1);
+  await sameContextTab.reload();await sameContextTab.locator('[data-save-indexed-job][aria-pressed=true]').first().waitFor();assert.equal(writes,1);
+  console.log(JSON.stringify({provider:'email-expiry',lang,width,synthetic:true,exactProviderError:true,restoredCard:true,noExpiredWrite:true,noAutoResend:true,clearsExpiredIntent:true,userRequestedFreshFlow:true,freshFlowDurableAfterReload:true}));
+  await context.close();
+ }
  for(const [provider,lang,width] of [['email','he',390],['google','en',1440]]){
   receipt=row=undefined;writes=providerRequests=0;
   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',locale:lang==='he'?'he-IL':'en-US'});

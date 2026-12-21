@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code");
   const flow = url.searchParams.get("save");
   const hasFlow = isIndexedSaveFlow(flow);
-  const result = (status: "connected"|"failed"|"unavailable") => hasFlow ? `/find?resumeSave=${flow}&saveAuth=${status}` : status === "connected" ? "/?workspace=1&cloud=connected" : `/?auth=${status}`;
+  const result = (status: "connected"|"failed"|"unavailable"|"expired") => hasFlow ? `/find?resumeSave=${flow}&saveAuth=${status}` : status === "connected" ? "/?workspace=1&cloud=connected" : `/?auth=${status}`;
   const redirect = (path: string) => {
     const response = new NextResponse(null, {status:307,headers:{Location:path}});
     response.headers.set("Cache-Control", "private, no-store");
@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (hasFlow && error?.code === "flow_state_expired") return redirect(result("expired"));
     if (error || !data.session) return redirect(result("failed"));
     const response = redirect(result("connected"));
     if (hasFlow) response.cookies.set(INDEXED_SAVE_RECEIPT, `${flow}:${data.session.user.id}`, {httpOnly:true,secure:url.protocol==="https:",sameSite:"lax",path:"/api/israel-jobs/account-save",maxAge:INDEXED_SAVE_TTL_MS/1000});

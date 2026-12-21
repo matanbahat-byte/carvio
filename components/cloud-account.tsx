@@ -135,7 +135,9 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     if (error) throw error;
     setSentTo(email.trim());
     setRetryAfter(60);
-    setMessage(language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed.");
+    setMessage(indexedAuthRedirect
+      ? (language === "he" ? "בדקו את תיבת הדואר עכשיו ופתחו מיד את הקישור באותו דפדפן. אם לא הגיע, בדקו בספאם. המשרה עדיין לא נשמרה." : "Check your inbox now and open the link right away in this same browser. Check spam if needed. The job has not been saved yet.")
+      : (language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed."));
     } catch (error) {
       if(indexedAuthRedirect)emitProductEvent("auth_failed");
       setMessage(authErrorMessage(error, language));
@@ -173,7 +175,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
         emailInputRef.current?.focus();
         emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
       }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "או קישור כניסה במייל" : "Or use a secure email link")}</button>}
-      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
+      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p>{indexedAuthRedirect && <p style={{gridColumn:"1 / -1"}}>{he ? "לפני השליחה, פתחו את תיבת המייל בלשונית נוספת באותו דפדפן. אחרי השליחה, פתחו את הקישור מיד." : "Before sending, have your inbox ready in another tab of this browser. Open the link as soon as it arrives."}</p>}<input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
         setEmail(event.target.value);
         if (showEmailInitially && !inlineEmailIntentTracked.current && event.target.value.trim()) {
           inlineEmailIntentTracked.current = true;

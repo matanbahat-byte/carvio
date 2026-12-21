@@ -22,8 +22,8 @@ const Context=createContext<null|{
 export const useIndexedSave=()=>useContext(Context);
 
 const labels = {
-  he: {saved:'המשרה נשמרה בחשבון שלך.',existing:'המשרה כבר שמורה בחשבון שלך.',failed:'השמירה טרם אומתה. אפשר לנסות שוב מהמשרה.',auth:'הכניסה לא הושלמה. אפשר לחזור למשרה ולנסות שוב.',lost:'לא הצלחנו לשחזר שמירה ממתינה בדפדפן הזה. חזרו לחיפוש ונסו שוב.'},
-  en: {saved:'Job saved to your account.',existing:'This job was already saved to your account.',failed:'The save could not be verified. You can try again from the job.',auth:'Sign-in wasn’t completed. Return to the job to try again.',lost:'We could not restore a pending save in this browser. Return to search to try again.'},
+  he: {saved:'המשרה נשמרה בחשבון שלך.',existing:'המשרה כבר שמורה בחשבון שלך.',failed:'השמירה טרם אומתה. אפשר לנסות שוב מהמשרה.',auth:'הכניסה לא הושלמה. אפשר לחזור למשרה ולנסות שוב.',expired:'פג הזמן להשלמת הכניסה. המשרה לא נשמרה. לחצו שוב על ״שמירה למעקב״ כדי לבקש קישור חדש ופתחו אותו מיד באותו דפדפן.',lost:'לא הצלחנו לשחזר שמירה ממתינה בדפדפן הזה. חזרו לחיפוש ונסו שוב.'},
+  en: {saved:'Job saved to your account.',existing:'This job was already saved to your account.',failed:'The save could not be verified. You can try again from the job.',auth:'Sign-in wasn’t completed. Return to the job to try again.',expired:'The sign-in window expired. This job was not saved. Choose Save to tracking to request a new link, then open it right away in the same browser.',lost:'We could not restore a pending save in this browser. Return to search to try again.'},
 };
 function describeResponse(data:unknown):Snapshot|null{
   const v=data as Partial<Snapshot>|null;
@@ -129,8 +129,8 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
         const intent=parseIndexedIntent(raw);
         if(!intent||intent.flow!==resumeFlow){setNotice(labels[language].lost);return;}
         let message:keyof typeof labels.en='failed';
-        if(authResult==='failed'||authResult==='unavailable'){
-          emitProductEvent('auth_failed');message='auth';
+        if(authResult==='failed'||authResult==='unavailable'||authResult==='expired'){
+          emitProductEvent('auth_failed');message=authResult==='expired'?'expired':'auth';
         }else if(authResult==='connected'){
           try {
             const url=JSON.parse(raw||'{}').url;
@@ -141,7 +141,7 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
         try{
           sessionStorage.setItem(NOTICE,JSON.stringify({message,until:Date.now()+30000}));
           sessionStorage.setItem('carvio.public-results-location.v1',JSON.stringify({jobId:intent.jobId,scrollY:intent.scrollY,until:Date.now()+30000}));
-          if(message==='saved'||message==='existing')localStorage.removeItem(INDEXED_SAVE_STORAGE_KEY);
+          if(message==='saved'||message==='existing'||message==='expired')localStorage.removeItem(INDEXED_SAVE_STORAGE_KEY);
         }catch{/* Canonical public return still works. */}
         const path=new URL(intent.path,location.origin);
         if(path.pathname==='/find') path.searchParams.set('focusJob',intent.jobId);
