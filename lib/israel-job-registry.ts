@@ -107,4 +107,7 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { provider: "greenhouse", token: "myheritage", company: "MyHeritage" },
   { provider: "greenhouse", token: "databricks", company: "Databricks" },
   { provider: "greenhouse", token: "rubrik", company: "Rubrik" },
+  { token: "instacart", company: "Instacart", provider: "greenhouse" },
+  { token: "veeva", company: "Veeva Systems", provider: "lever" },
+  { token: "zoox", company: "Zoox", provider: "lever" },
 ];

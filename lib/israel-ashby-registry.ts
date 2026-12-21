@@ -36,4 +36,7 @@ export const ISRAEL_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "stigg", company: "Stigg" },
   { token: "unit", company: "Unit" },
   { token: "zip", company: "Zip" },
+  { token: "clickhouse", company: "ClickHouse" },
+  { token: "cognition", company: "Cognition" },
+  { token: "melio-payments", company: "Melio" },
 ];
