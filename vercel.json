@@ -1,12 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {
-    "deploymentEnabled": {
-      "qa/radar-owner-online-proof": false
-    }
-  },
   "github": { "silent": true },
-  "ignoreCommand": "exit 0",
-  "installCommand": "",
-  "buildCommand": "exit 1"
+  "installCommand": "node scripts/radar-owner-preview-build-gate.mjs && npm ci --no-audit --no-fund",
+  "buildCommand": "node scripts/radar-owner-preview-build-gate.mjs && npm run build"
 }
