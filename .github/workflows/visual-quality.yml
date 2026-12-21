@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=10240
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
