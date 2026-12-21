@@ -1,3 +1,5 @@
+import { ISRAEL_WORKDAY_BOARDS } from '@/lib/israel-workday-registry';
+import { matchesWorkdayPosting, workdayDetail } from '@/lib/workday-jobs';
 import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '@/lib/israel-apply-board-registry';
 import { ISRAEL_JOB_BOARDS } from '@/lib/israel-job-registry';
 import { ISRAEL_COMEET_BOARDS } from '@/lib/israel-comeet-registry';
@@ -18,6 +20,21 @@ export async function POST(request: Request) {
   const he = data.get('lang') !== 'en';
   const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
   const known = israelJobsIndex.jobs.find(j => j.id === id);
+  const wd = known && ISRAEL_WORKDAY_BOARDS.find(b => id.startsWith('workday:' + b.tenant + ':'));
+  if (known && wd) {
+    const endpoint = workdayDetail(wd, known);
+    if (!endpoint) return new Response('Invalid job', { status: 400, headers });
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+      if (!response.ok && response.status !== 404) throw new Error('Unavailable');
+      if (response.ok && matchesWorkdayPosting(wd, known, await response.json())) {
+        return new Response(null, { status: 303, headers: { ...headers, Location: known.url } });
+      }
+      return html(he, back, 410, he ? 'המשרה אינה זמינה להגשה' : 'Posting unavailable', he ? 'חזרו למשרות דומות.' : 'Return to similar jobs.', headers);
+    } catch {
+      return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה' : 'Unable to verify posting', he ? 'אפשר לבדוק באתר המעסיק אם המשרה עדיין פתוחה.' : 'Check availability on the employer’s website.', headers, known.url);
+    }
+  }
   const comeet = known && id.startsWith('comeet:') ? ISRAEL_COMEET_BOARDS.find(b => id.startsWith(`comeet:${b.slug}:`)) : undefined;
   if (comeet) {
     try {
@@ -49,6 +66,6 @@ export async function POST(request: Request) {
   } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
 }
 const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-function html(he: boolean, back: string, status: number, title: string, note: string, headers: Record<string, string>) {
-  return new Response(`<!doctype html><html lang="${he ? 'he' : 'en'}" dir="${he ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CARVIO</title><main style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>${esc(title)}</h1><p>${esc(note)}</p><a href="${esc(back)}">${he ? 'חזרה לתוצאות' : 'Back to results'}</a></main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+function html(he: boolean, back: string, status: number, title: string, note: string, headers: Record<string, string>, employerUrl?: string) {
+  return new Response(`<!doctype html><html lang="${he ? 'he' : 'en'}" dir="${he ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CARVIO</title><main style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>${esc(title)}</h1><p>${esc(note)}</p>${employerUrl ? `<p><a rel="noreferrer" href="${esc(employerUrl)}">${he ? 'בדיקה באתר המעסיק' : 'Check employer posting'}</a></p>` : ''}<a href="${esc(back)}">${he ? 'חזרה לתוצאות' : 'Back to results'}</a></main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }

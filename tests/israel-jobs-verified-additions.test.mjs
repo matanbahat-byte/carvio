@@ -1,3 +1,4 @@
+import { ISRAEL_WORKDAY_BOARDS } from '../lib/israel-workday-registry.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -50,6 +51,7 @@ test('the matching snapshot gets additive, duplicate-free batches from registere
 // The index can render a manifest row even when the Apply route cannot resolve its board.
 test('every indexed job has a board supported by the employer-open route', () => {
   const prefixes = [
+    ...ISRAEL_WORKDAY_BOARDS.map(board => "workday:" + board.tenant + ":"),
     ...[...ISRAEL_JOB_BOARDS, ...ISRAEL_APPLY_PUBLIC_BOARDS].map(board => `${board.provider}:${board.token}:`),
     ...ISRAEL_COMEET_BOARDS.map(board => `comeet:${board.slug}:`),
     ...[...ISRAEL_ASHBY_BOARDS, ...ISRAEL_APPLY_ASHBY_BOARDS].map(board => `ashby:${board.token}:`),
