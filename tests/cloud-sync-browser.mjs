@@ -51,7 +51,7 @@ async function device(id,mobile=false,seed=[],handoff=""){
 }
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]'));
 const waitFor=async(check,label,limit=100)=>{for(let i=0;i<limit;i++){if(await check())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Timeout: '+label);};
-const navigateApplications=async page=>{const mobile=page.viewportSize().width<768;await page.locator(mobile?'.calm-mobile-nav button':'.calm-desktop-nav .calm-nav-button').nth(mobile?2:1).click();await page.locator('#applications').waitFor({state:'visible'});};
+const navigateApplications=async page=>{const mobile=page.viewportSize().width<768;const entry=mobile?page.locator('.calm-mobile-nav').getByRole('button',{name:'Applications',exact:true}):page.locator('.calm-desktop-nav .calm-nav-applications');await entry.click();await page.locator('#applications').waitFor({state:'visible'});};
 const add=async(page,company)=>{await navigateApplications(page);await page.getByRole('button',{name:'Add to tracking',exact:true}).first().click();await page.locator('#quick-add-company').fill(company);await page.locator('#quick-add-role').fill('Engineer');await page.getByRole('dialog').getByRole('button',{name:'Save to tracking',exact:true}).click();const saved=page.getByRole('button',{name:'Close modal'}).first();await saved.click({timeout:10000}).catch(()=>{});await page.getByRole('dialog').waitFor({state:'hidden',timeout:10000}).catch(()=>{});};
 try{
  const phone=await device(A,true,[{id:'phone-1',company:'Phone One',role:'Engineer'},{id:'phone-2',company:'Phone Two',role:'Designer'}]);
@@ -80,8 +80,10 @@ try{
  // A local-only reset must invalidate the baseline, not erase the cloud on re-enable.
  await phone.page.evaluate(()=>{window.dispatchEvent(new Event('carvio:disable-cloud-autosync'));localStorage.setItem('carvio.applications.v1','[]');});
  assert.equal(await phone.page.evaluate(id=>localStorage.getItem(`carvio.sync-checkpoint.v1:${id}`),A),null);
- await phone.page.reload();await phone.page.locator('.hero-cloud-button').waitFor();assert.equal(rows.get(A).workspace_data.applications.length,6);
+ await phone.page.reload();assert.equal(rows.get(A).workspace_data.applications.length,6);
  await waitFor(async()=>(await stored(phone.page)).length===6,'automatic resume after local reset without pressing any sync button');assert.equal(rows.get(A).workspace_data.applications.length,6);
+ await phone.page.locator('.phase2-mobile-utility').getByRole('button',{name:'Overview',exact:true}).click();
+ await waitFor(async()=>await phone.page.locator('.cloud-status-mobile').isVisible()&&(await phone.page.locator('.cloud-status-mobile').innerText())==='Synced','restored phone shows its synced status on Overview');
  // Explicit public-search intent survives initial authenticated cloud restoration.
  const handoff=await device(A,false,[], '&'+new URLSearchParams({findRole:'מנהל מוצר',findCountry:'Israel',findCity:'Tel Aviv',findLang:'he'}));
  await waitFor(async()=>(await stored(handoff.page)).length===6,'handoff preserves cloud applications');

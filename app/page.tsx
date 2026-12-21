@@ -1295,7 +1295,7 @@ function Modal({
     const focusableSelector = "button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
     const focusTimer = window.setTimeout(() => {
       if (!isTopLayer()) return;
-      const preferred = modalRef.current?.querySelector<HTMLElement>("[autofocus]");
+      const preferred = modalRef.current?.querySelector<HTMLElement>("[data-modal-autofocus], [autofocus]");
       const first = modalRef.current?.querySelector<HTMLElement>(focusableSelector);
       (preferred || first)?.focus();
     }, 0);
@@ -4560,7 +4560,7 @@ function WorkspaceHome() {
                 <p className="mt-2 text-sm leading-6 text-slate-600">{language === "he" ? "חזרו למשרות ששמרתם או פתחו חיפוש לפי ההעדפות שלכם." : "Your search is ready — pick a source to see live listings on its own website."}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setShowSmartCapture(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
+                <button type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setShowSmartCapture(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
               <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
               </div>
             </div>
@@ -5495,7 +5495,7 @@ function WorkspaceHome() {
               <div className="job-track-actions"><button className="primary-button job-track-submit" onClick={() => saveQuickAdd()} type="button"><CheckCircle2 className="h-4 w-4" />{applicationDraft.status === "Applied" ? (language === "he" ? "שמירה וסימון כהוגשה" : "Save as applied") : (language === "he" ? "שמירה למעקב" : "Save to tracking")}</button></div>
             </> : smartCaptureStep === "link" ? <>
               <div className="smart-capture-icon"><WandSparkles className="h-7 w-7" /></div>
-              <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input autoFocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
+              <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input data-modal-autofocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
               <button type="button" className="secondary-button w-full" onClick={async () => { try { const value = await navigator.clipboard.readText(); if (!/^https?:\/\//i.test(value.trim())) { setSmartCaptureError(language === "he" ? "בלוח ההעתקה לא נמצא קישור למשרה." : "No job URL found on your clipboard."); return; } setSmartCaptureUrl(value.trim()); setSmartCaptureError(""); } catch { setSmartCaptureError(language === "he" ? "לא ניתן לקרוא מהלוח. הדביקו את הקישור בשדה למעלה." : "Clipboard access unavailable. Paste the link above."); } }} >{language === "he" ? "הדבקת קישור מהלוח" : "Paste link from clipboard"}</button>
               <p className="text-xs text-slate-400">{language === "he" ? "בחלק מאתרי המשרות CARVIO יכול לזהות תפקיד ומיקום באופן אוטומטי. אם המידע אינו זמין, משלימים רק את החסר." : "CARVIO can detect role and location from some job boards. Fill only what cannot be verified."}</p>
               <details className="smart-capture-optional"><summary>{language === "he" ? "הוספת תיאור המשרה (אופציונלי)" : "Add the job description (optional)"}</summary><Field label={language === "he" ? "תיאור המשרה" : "Job description"}><textarea className="form-control smart-capture-description" onChange={(event) => setSmartCaptureText(event.target.value)} placeholder={language === "he" ? "אפשר להדביק את תוכן המודעה כדי לשמור צילום מצב ולזהות דרישות." : "Paste the listing to keep a snapshot and detect requirements."} value={smartCaptureText} /></Field></details>

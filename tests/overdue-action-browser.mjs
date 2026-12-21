@@ -20,7 +20,7 @@ try{for(const language of ['he','en'])for(const status of ['Considering','Applie
  await page.locator('.dashboard-v2-today-actions').getByRole('button',{name:language==='he'?'פתיחת המשרה':'Open opportunity'}).click();
  await page.getByRole('dialog').waitFor();assert.match(await page.getByRole('dialog').innerText(),/QA Primary/);await page.keyboard.press('Escape');
  await page.locator('.dashboard-v2-today-actions').getByRole('button',{name:language==='he'?'בוצע':'Done',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:language==='he'?'מעולה. מה הצעד הבא?':'Nice work. What comes next?'}).waitFor();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:language==='he'?'מה הצעד הבא?':'What’s the next move?'}).waitFor();
  assert.ok((await dialog.innerText()).includes(action));
  await dialog.getByRole('button',{name:language==='he'?'לא עכשיו':'Not now',exact:true}).click();
  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('carvio.applications.v1')).find(a=>a.id==='qa-primary').nextStep==='');
