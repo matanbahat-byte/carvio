@@ -9,7 +9,7 @@ let launch={headless:true};if(process.env.CARVIO_CHROMIUM_PACKAGE){const {defaul
 const base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:43661';
 const artifactDir=process.env.CARVIO_ARTIFACT_DIR||'artifacts/short-search';
 await mkdir(artifactDir,{recursive:true});
-for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
+for(const lang of ['he','en'])for(const width of [320,360,390,430,768,1024,1440]){
  const browser=await chromium.launch(launch);
  try {
  const context=await browser.newContext({serviceWorkers:"block",viewport:{width,height:900}}),page=await context.newPage();
@@ -35,10 +35,13 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  await page.reload();assert.equal(await page.locator('input[name=q]').inputValue(),'qa-fixture-unmatched-role-8432');
  const [external]=await Promise.all([context.waitForEvent('page'),sources.first().click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
  const manualRole=lang==='he'?'תפקיד בדיקה ידני':'QA manual role';
- await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill(manualRole);
- await page.locator('#public-track-company').fill(lang==='he'?'חברת בדיקה':'QA company');
- await page.locator('[data-track-status="Applied"]').click();
+ await page.locator('#track-job > summary').click();
+ if(width<768) assert.equal(await page.locator('.phase2-public-navigation').isVisible(),false,'Mobile dock does not cover the open manual form');
  await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
+ await page.locator('#public-track-role').fill(manualRole);
+ await page.locator('#public-track-company').fill(lang==='he'?'חברת בדיקה':'QA company');
+ // Do not wait for the selected-status DOM update before saving: verify the rapid click sequence.
+ await page.locator('[data-track-status="Applied"]').click();
  await page.locator('form[data-public-job-track] button[type=submit]').click();
  await page.getByTestId('capture-saved-status').waitFor();
  await page.addScriptTag({content:axeSource});
@@ -48,7 +51,7 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
   const box=await control.boundingBox();if(!box)continue;assert.ok(box.height>=44,'Saved dialog control touch target');assert.ok(box.x>=-1&&box.x+box.width<=width+1,'Saved dialog control not horizontally clipped');
  }
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')));assert.equal(saved.length,1);assert.equal(saved[0].role,manualRole);assert.equal(saved[0].status,'Applied');
- await page.getByTestId('capture-career-tools').locator('..').locator('summary').click();
+ await page.getByTestId('capture-career-tools').waitFor();
  await page.getByTestId('capture-career-tools').getByRole('button',{name:lang==='he'?'התאמת קורות חיים':'Match CV',exact:true}).click();
  await page.locator('#cv-lab').waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`No overflow ${lang} ${width}`);
