@@ -8,7 +8,14 @@ import { ContextualOffer, IndexedCareerTool } from '@/components/phase2-contextu
 import { emitProductEvent } from '@/lib/product-analytics';
 import { INDEXED_SAVE_STORAGE_KEY, parseIndexedIntent } from '@/lib/phase1-indexed-save';
 
-export function PhaseOneIndexedSave({ jobId,url,role,company,location="",language }: {jobId:string;url:string;role:string;company:string;location?:string;language:'en'|'he'}) {
+type IndexedSaveCardProps={jobId:string;url:string;role:string;company:string;location?:string;language:'en'|'he'};
+
+export function PhaseOneIndexedSave(props:IndexedSaveCardProps) {
+  const flow=useIndexedSave();
+  return <IndexedSaveCard key={flow?.accountRevision??0} {...props}/>;
+}
+
+function IndexedSaveCard({ jobId,url,role,company,location="",language }:IndexedSaveCardProps) {
   const flow=useIndexedSave();
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);

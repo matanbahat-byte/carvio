@@ -10,14 +10,16 @@ import { jobLinkIdentity } from '@/lib/job-search';
 const API='/api/israel-jobs/account-save';
 const NOTICE='carvio.phase1-save-notice.v1';
 type Snapshot={savedCount:number;savedJobIds:string[]};
-type Outcome={result:'saved'|'existing'|'removed';receipt?:string;firstWorkspaceSave?:boolean};
+type Outcome={result:'saved'|'existing'|'removed';receipt?:string;firstWorkspaceSave?:boolean;owner:string};
+type SaveFeedback={owner:string;last:string|null;first:string|null};
+type SaveNotice={text:string;owner?:string};
 type FailureCode='sign_in'|'account_changed'|'local_exists'|'not_found'|'unverified'|'unavailable'|'conflict'|'changed'|'return_expired';
 export class SaveFailure extends Error { constructor(public code:FailureCode){super(code);} }
 const EMPTY:Snapshot={savedCount:0,savedJobIds:[]};
 const Context=createContext<null|{
   enabled:boolean;snapshot:Snapshot; authState:'guest'|'account'|'unknown';
   save:(jobId:string,url:string)=>Promise<Outcome>;undo:(jobId:string,receipt:string)=>Promise<Outcome>;
-  prepare:(jobId:string,url:string)=>string|null;notice:string;lastSavedJob:string|null;firstSavedJob:string|null;
+  prepare:(jobId:string,url:string)=>string|null;notice:string;lastSavedJob:string|null;firstSavedJob:string|null;accountRevision:number;
 }>(null);
 export const useIndexedSave=()=>useContext(Context);
 
@@ -35,19 +37,21 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
 }){
   const [snapshot,setSnapshot]=useState<Snapshot>(EMPTY);
   const [authState,setAuthState]=useState<'guest'|'account'|'unknown'>('unknown');
-  const [notice,setNotice]=useState('');
-  const [lastSavedJob,setLastSavedJob]=useState<string|null>(null);
-  const [firstSavedJob,setFirstSavedJob]=useState<string|null>(null);
+  const [notice,setNotice]=useState<SaveNotice|null>(null);
+  const [feedback,setFeedback]=useState<SaveFeedback|null>(null);
+  const [identity,setIdentity]=useState<{id:string|null;revision:number}>({id:null,revision:0});
   const active=useRef(true);
   const account=useRef<string|null>(null);
+  const departedAccount=useRef(0);
   const consumed=useRef<string|null>(null);
   const clientRef=useRef<ReturnType<typeof createClient>>(null);
   const client=useCallback(()=>{ if(!enabled)return null; return clientRef.current??(clientRef.current=createClient()); },[enabled]);
   const refresh=useCallback(async(userId:string)=>{
+    const revision=departedAccount.current;
     try{
       const response=await fetch(API,{cache:'no-store'});
       const data=response.ok?describeResponse(await response.json()):null;
-      if(data&&active.current&&account.current===userId)setSnapshot(data);
+      if(data&&active.current&&departedAccount.current===revision&&account.current===userId)setSnapshot(data);
     }catch{/* No pending receipt is shown as success. */}
   },[]);
   useEffect(()=>{
@@ -57,10 +61,18 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
     if(!supabase){const t=window.setTimeout(()=>setAuthState('guest'),0);return ()=>{active.current=false;window.clearTimeout(t);};}
     function apply(id:string|null){
       if(!valid)return;
-      const changed=account.current!==id;
+      const previous=account.current;
       account.current=id;
       setAuthState(id?'account':'guest');
-      if(changed){setSnapshot(EMPTY);if(!id){setLastSavedJob(null);setFirstSavedJob(null);}}
+      if(previous!==id){
+        setIdentity(value=>({id,revision:value.revision+(previous===null?0:1)}));
+        setSnapshot(EMPTY);
+        if(previous!==null){
+          departedAccount.current++;
+          setFeedback(value=>value?.owner===previous?null:value);
+          setNotice(value=>!value?.owner||value.owner===previous?null:value);
+        }
+      }
       if(id)void refresh(id);
     }
     let changed=false;
@@ -76,9 +88,12 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
 
   const mutate=useCallback(async(jobId:string,url:string,action:'save'|'undo',receipt?:string,flow?:string):Promise<Outcome>=>{
     const sb=client(); if(!sb)throw new SaveFailure('unavailable');
+    const revision=departedAccount.current;
     const session=await sb.auth.getSession();
     const userId=session.data.session?.user.id;
     if(!userId||session.error)throw new SaveFailure('sign_in');
+    const stillCurrent=()=>active.current&&departedAccount.current===revision&&(account.current===null||account.current===userId);
+    if(!stillCurrent())throw new SaveFailure('account_changed');
     try{
       const owner=localStorage.getItem(LOCAL_WORKSPACE_OWNER_KEY);
       if(owner&&owner!==userId)throw new SaveFailure('account_changed');
@@ -93,16 +108,14 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
     if(!res.ok)throw new SaveFailure(result?.error||'unavailable');
     const data=describeResponse(result);
     if(!data||!['saved','existing','removed'].includes(result.result))throw new SaveFailure('unverified');
-    if(!active.current||(account.current!==null&&account.current!==userId))throw new SaveFailure('account_changed');
+    if(!stillCurrent())throw new SaveFailure('account_changed');
     setSnapshot(data);
     if(action==='save'&&result.result==='saved'){
-      setLastSavedJob(jobId);
-      if(result.firstWorkspaceSave===true)setFirstSavedJob(jobId);
+      setFeedback(prev=>({owner:userId,last:jobId,first:result.firstWorkspaceSave===true?jobId:prev?.owner===userId?prev.first:null}));
     }else if(action==='undo'&&result.result==='removed'){
-      setLastSavedJob(prev=>prev===jobId?null:prev);
-      setFirstSavedJob(prev=>prev===jobId?null:prev);
+      setFeedback(prev=>prev?.owner===userId?{owner:userId,last:prev.last===jobId?null:prev.last,first:prev.first===jobId?null:prev.first}:prev);
     }
-    return {result:result.result,firstWorkspaceSave:result.result==='saved'&&result.firstWorkspaceSave===true,...(typeof result.receipt==='string'?{receipt:result.receipt}:{})};
+    return {result:result.result,owner:userId,firstWorkspaceSave:result.result==='saved'&&result.firstWorkspaceSave===true,...(typeof result.receipt==='string'?{receipt:result.receipt}:{})};
   },[client,language,snapshot.savedJobIds]);
 
   const prepare=useCallback((jobId:string,url:string)=>{
@@ -120,7 +133,17 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
     const timer=window.setTimeout(()=>{
       try {
         const result=JSON.parse(sessionStorage.getItem(NOTICE)||'null');
-        if(result&&result.until>Date.now()&&Object.hasOwn(labels[language],result.message)){setNotice(labels[language][result.message as keyof typeof labels.en]);if(result.message==='saved'&&typeof result.jobId==='string'){setLastSavedJob(result.jobId);if(result.firstWorkspaceSave===true)setFirstSavedJob(result.jobId);}if(location.pathname==="/find")emitProductEvent("return_to_results");}
+        if(result&&result.until>Date.now()&&Object.hasOwn(labels[language],result.message)){
+          const success=result.message==='saved'||result.message==='existing';
+          const owner=typeof result.owner==='string'?result.owner:undefined;
+          if(!success||owner){
+            setNotice({text:labels[language][result.message as keyof typeof labels.en],...(success?{owner}:{})});
+            if(owner&&result.message==='saved'&&typeof result.jobId==='string'){
+              setFeedback({owner,last:result.jobId,first:result.firstWorkspaceSave===true?result.jobId:null});
+            }
+            if(location.pathname==='/find')emitProductEvent('return_to_results');
+          }
+        }
         sessionStorage.removeItem(NOTICE);
       }catch{/* No proof, no success message. */}
     },0);
@@ -136,20 +159,21 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
         let raw:string|null=null;
         try{raw=localStorage.getItem(INDEXED_SAVE_STORAGE_KEY);}catch{/* read is not permitted */}
         const intent=parseIndexedIntent(raw);
-        if(!intent||intent.flow!==resumeFlow){setNotice(labels[language].lost);return;}
+        if(!intent||intent.flow!==resumeFlow){setNotice({text:labels[language].lost});return;}
         let message:keyof typeof labels.en='failed';
         let firstWorkspaceSave=false;
+        let owner:string|undefined;
         if(authResult==='failed'||authResult==='unavailable'||authResult==='expired'){
           emitProductEvent('auth_failed');message=authResult==='expired'?'expired':'auth';
         }else if(authResult==='connected'){
           try {
             const url=JSON.parse(raw||'{}').url;
             const outcome=await mutate(intent.jobId,typeof url==='string'?url:'','save',undefined,resumeFlow);
-            message=outcome.result==='existing'?'existing':'saved';firstWorkspaceSave=outcome.firstWorkspaceSave===true;
+            message=outcome.result==='existing'?'existing':'saved';firstWorkspaceSave=outcome.firstWorkspaceSave===true;owner=outcome.owner;
           }catch{/* Return to the same card with an honest retry message. */}
         }
         try{
-          sessionStorage.setItem(NOTICE,JSON.stringify({message,jobId:intent.jobId,firstWorkspaceSave,until:Date.now()+30000}));
+          sessionStorage.setItem(NOTICE,JSON.stringify({message,owner,jobId:intent.jobId,firstWorkspaceSave,until:Date.now()+30000}));
           sessionStorage.setItem('carvio.public-results-location.v1',JSON.stringify({jobId:intent.jobId,scrollY:intent.scrollY,until:Date.now()+30000}));
           if(message==='saved'||message==='existing'||message==='expired')localStorage.removeItem(INDEXED_SAVE_STORAGE_KEY);
         }catch{/* Canonical public return still works. */}
@@ -161,7 +185,9 @@ export function IndexedSaveProvider({children,language,enabled,resumeFlow,authRe
     return ()=>window.clearTimeout(timer);
   },[authResult,language,mutate,resumeFlow]);
 
-  return <Context.Provider value={{enabled,snapshot,authState,notice,lastSavedJob,firstSavedJob,prepare,save:(jobId,url)=>mutate(jobId,url,'save'),undo:(jobId,receipt)=>mutate(jobId,'','undo',receipt)}}>{children}</Context.Provider>;
+  const visibleFeedback=feedback?.owner===identity.id?feedback:null;
+  const visibleNotice=notice&&(!notice.owner||notice.owner===identity.id)?notice.text:'';
+  return <Context.Provider value={{enabled,snapshot,authState,notice:visibleNotice,lastSavedJob:visibleFeedback?.last??null,firstSavedJob:visibleFeedback?.first??null,accountRevision:identity.revision,prepare,save:(jobId,url)=>mutate(jobId,url,'save'),undo:(jobId,receipt)=>mutate(jobId,'','undo',receipt)}}>{children}</Context.Provider>;
 }
 
 export function IndexedSaveStatus({language}:{language:'he'|'en'}){
