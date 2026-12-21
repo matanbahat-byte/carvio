@@ -1,3 +1,4 @@
+import {PHASE2_PREFIX, phase2ObservedStage, type Phase2ObservedStage} from "./growth-phase2-stages.ts";
 import {isPhase1ObservedStage} from "./growth-phase1-stages.ts";
 export const PRODUCT_EVENT_CHANNEL = "carvio:product-event";
 
@@ -66,8 +67,14 @@ export function isReturningVisit(lastVisit: string | null, today = localDateKey(
 export function emitProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(PRODUCT_EVENT_CHANNEL, {
-    detail: { eventName, properties: isPhase1ObservedStage(eventName) ? {} : sanitizeAnalyticsProperties(properties) },
+    detail: { eventName, properties: (isPhase1ObservedStage(eventName) || phase2ObservedStage(eventName) !== null) ? {} : sanitizeAnalyticsProperties(properties) },
   }));
+}
+
+/** Emit at the authoritative transition. No arguments beyond the allowlisted stage. */
+export function emitPhase2ObservedStage(stage: Phase2ObservedStage) {
+  const eventName = PHASE2_PREFIX + stage;
+  if (phase2ObservedStage(eventName) !== null) emitProductEvent(eventName);
 }
 
 const growthChannels = new Set(["direct", "linkedin", "facebook", "meta", "whatsapp", "community", "search", "referral", "email", "telegram"]);

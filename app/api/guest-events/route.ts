@@ -1,3 +1,4 @@
+import {phase2GuestStage} from "@/lib/growth-phase2-stages";
 import {isPhase1ObservedStage} from "@/lib/growth-phase1-stages";
 import {NextRequest,NextResponse} from "next/server";
 import {validateGuestEvent,type GuestEvent} from "@/lib/guest-analytics";
@@ -29,7 +30,7 @@ export async function POST(request:NextRequest){
  try{
   const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true";
   const growthEnabled = geoEnabled && growthGateway(config);
-  const eligibleEvents = (config.isTest && growthEnabled) ? events : events.filter(event => !isPhase1ObservedStage(event?.eventName));
+  const eligibleEvents = (config.isTest && growthEnabled) ? events : events.filter(event => !isPhase1ObservedStage(event?.eventName) && !phase2GuestStage(event?.eventName));
   const compatibleEvents = growthEnabled ? eligibleEvents : eligibleEvents.filter(event => event?.eventName !== "job_opened" && event?.eventName !== "indexed_search_concrete" && event?.eventName !== "indexed_search_empty");
   if (!compatibleEvents.length) return new NextResponse(null, {status:204});
   const upstream = await guestGatewayRpc(config, growthEnabled ? "carvio_collect_growth_guests" : geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {

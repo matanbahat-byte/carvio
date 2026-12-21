@@ -12,7 +12,17 @@ import { SampleApplicationsBoard } from "@/components/sample-applications-board"
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { PhaseOneLandingExposure } from "@/components/phase1-search-feedback";
 import { LandingPublicSearch } from "@/components/landing-public-search";
-import { WorkspaceAccessGate } from "@/components/workspace-access";
+import { LOCAL_WORKSPACE_OWNER_KEY } from "@/lib/workspace-access";
+import { WorkspaceAccessGate, useWorkspaceIdentity } from "@/components/workspace-access";
+import { ContextualOffer } from "@/components/phase2-contextual-tool";
+import { ContextJobEditor } from "@/components/phase2-cv-context";
+import { ReturningHome } from "@/components/phase2-returning-home";
+import { normalizeStudio } from '@/lib/cv-studio-state';
+import { CONTEXT_JOB_KEY, readContextJob, type ContextJob } from "@/lib/phase2-job-context";
+import { addActivity, enterJourney, journeySearch, weeklyCounts, RETURNING_PREFIX, writeJourney, type AccountJourney, type RecentActivity, type Recommendation } from "@/lib/phase2-returning";
+import { phase2Observe, type ProductObservedStage } from "@/lib/phase2-product-events";
+import { usePhase2RadarPreview } from "@/components/phase2-preview-scope";
+// Workspace access ownership remains in the existing gate.
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
 import { dnaEvidenceLines } from "@/lib/career-dna";
 const CvStudio = dynamic(() => import("@/components/cv-studio").then(m => m.CvStudio), { ssr: false });
@@ -57,14 +67,14 @@ import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-
 import { cleanJobDescription } from "@/lib/job-description";
 import { hasSavedJobText, withFetchedJobDescription } from "@/lib/saved-job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory, withLegacyRequirements } from "@/lib/job-requirements";
-import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, Fragment, ReactNode, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
   ArrowUp,
   BarChart3,
-  BriefcaseBusiness,
+  Bookmark, BriefcaseBusiness,
   CalendarPlus,
   CalendarClock,
   CheckCircle2,
@@ -173,6 +183,10 @@ type ContactSort = "next-action" | "meeting-soonest" | "recent-contact" | "name-
 const trafficLights = ["none", "green", "yellow", "red"] as const;
 type TrafficLight = (typeof trafficLights)[number];
 type AppView = "home" | "search" | "applications" | "networking" | "tools" | "more";
+type WorkspaceNav = AppView | 'saved' | 'insights' | 'preferences';
+function workspaceNav(value:string|null):WorkspaceNav|null {
+  return value && ['home','search','applications','networking','tools','saved','insights','preferences'].includes(value) ? value as WorkspaceNav : null;
+}
 type CareerTool = "studio" | "social" | "cv" | "interview" | "offer";
 type ApplicationViewMode = "table" | "kanban" | "calendar";
 type ProcessStage = { id: string; name: string; date: string; dateTime?: string; trafficLight: TrafficLight; note?: string; nextTask?: string };
@@ -1267,45 +1281,52 @@ function Modal({
   const modalRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const layer = modalRef.current;
     if (!layer) return;
     if (!activeModalLayers.size) modalBodyOverflow = document.body.style.overflow;
     activeModalLayers.add(layer);
     const isTopLayer = () => Array.from(document.querySelectorAll<HTMLElement>(".modal-overlay [role='dialog']")).filter(item => activeModalLayers.has(item)).at(-1) === layer;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusableSelector = "button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
-    const focusTimer = window.setTimeout(() => {
-      if (!isTopLayer()) return;
-      const preferred = modalRef.current?.querySelector<HTMLElement>("[autofocus]");
-      const first = modalRef.current?.querySelector<HTMLElement>(focusableSelector);
-      (preferred || first)?.focus();
-    }, 0);
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = "a[href], button, input, select, textarea, summary, [contenteditable='true'], [tabindex]";
+    const tabbable = () => Array.from(layer.querySelectorAll<HTMLElement>(focusableSelector)).filter(item => {
+      const closedDetails = item.closest("details:not([open])");
+      return item.tabIndex >= 0 && !item.matches(":disabled") && !item.closest("[hidden], [inert], [aria-hidden='true']")
+        && (!closedDetails || closedDetails.querySelector(":scope > summary") === item)
+        && item.getClientRects().length > 0 && getComputedStyle(item).visibility === "visible";
+    });
+    const focusEntry = () => {
+      const items = tabbable();
+      (items.find(item => item.matches("[data-modal-autofocus], [autofocus]")) || items[0] || layer).focus();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopLayer() || event.defaultPrevented) return;
       if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); }
-      if (event.key === "Tab" && modalRef.current) {
-        const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(focusableSelector));
-        const first = focusable[0];
-        const last = focusable.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
+      if (event.key !== "Tab") return;
+      const items = tabbable();
+      const active = document.activeElement;
+      const first = items[0] || layer;
+      const last = items.at(-1) || layer;
+      if (!items.some(item => item === active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
       }
     };
+    const onFocusIn = (event: FocusEvent) => {
+      if (isTopLayer() && event.target instanceof Node && !layer.contains(event.target)) focusEntry();
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
     document.body.style.overflow = "hidden";
+    // Set focus in the same commit, before the visible dialog can receive a Tab.
+    if (!layer.contains(previouslyFocused)) focusEntry();
     return () => {
-      window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
       activeModalLayers.delete(layer);
       if (!activeModalLayers.size) document.body.style.overflow = modalBodyOverflow;
       const remaining = Array.from(document.querySelectorAll<HTMLElement>(".modal-overlay [role='dialog']")).filter(item => activeModalLayers.has(item)).at(-1);
@@ -1327,6 +1348,7 @@ function Modal({
         aria-modal="true"
         className={`modal-dialog-shell w-full rounded-t-3xl border border-white/10 bg-slate-900 shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"}`}
         role="dialog"
+        tabIndex={-1}
         ref={modalRef}
       >
         <div className="modal-dialog-header flex items-start justify-between gap-4">
@@ -1379,6 +1401,24 @@ export default function Home() {
 }
 
 function WorkspaceHome() {
+  const accountId = useWorkspaceIdentity();
+  const radarPreview=usePhase2RadarPreview();
+  const [journey,setJourney]=useState<AccountJourney|null>(null);
+  const [personalAlert,setPersonalAlert]=useState<Parameters<typeof journeySearch>[0]|null>(null);
+  const readPersonalAlert=useCallback((owner:string, preferences:{role:string;country:string;city:string;seniority?:string;workModel?:string}|null)=>{
+    if(owner!==accountId)return;
+    setPersonalAlert(preferences?{q:preferences.role,country:preferences.country,city:preferences.city,seniority:preferences.seniority?.toLowerCase(),workMode:preferences.workModel?.toLowerCase()}:null);
+  },[accountId]);
+  const [contextCv,setContextCv]=useState<ContextJob|null>(null);
+  const [savedView,setSavedView]=useState(false);
+  const [statusAction,setStatusAction]=useState<{id:string;before:Application|null;status:ApplicationStatus;at:string}|null>(null);
+  const [radarFirstSaved,setRadarFirstSaved]=useState<Application|null>(null);
+  const pendingRadarSave=useRef<string|null>(null);
+  const appliedTransition=useRef<Array<{id:string; verify:(a:Application)=>boolean; stage:ProductObservedStage}>>([]);
+  const recommendedTarget=useRef<string|null>(null);
+  const mobileScroll=useRef<Record<string,number>>({});
+  const currentNav=useRef<WorkspaceNav>('home');
+  const publicContextConsumed=useRef(false);
   const [demoMode, setDemoMode] = useState(false);
   const [searchTasks, setSearchTasks] = useState<SearchTask[]>([]);
   const [showSearchTaskModal, setShowSearchTaskModal] = useState(false);
@@ -1463,7 +1503,6 @@ function WorkspaceHome() {
   const [contactMeetingFilter, setContactMeetingFilter] = useState<ContactMeetingFilter>("all");
   const [contactSort, setContactSort] = useState<ContactSort>("next-action");
   const [expandedContactId, setExpandedContactId] = useState<string | null>(null);
-  const [showMobileMore, setShowMobileMore] = useState(false);
   const [cloudAccountStatus, setCloudAccountStatus] = useState<CloudAccountStatus>({
     configured: false,
     email: "",
@@ -1537,7 +1576,6 @@ function WorkspaceHome() {
   },[hydrated,cloudAccountStatus.email,applications,demoMode]);
 
   const openCloudAccount = useCallback((entryPoint: "mobile_more" | "settings") => {
-    setShowMobileMore(false);
     window.dispatchEvent(new CustomEvent("carvio:open-cloud-account", { detail: { entryPoint } }));
   }, []);
 
@@ -1592,7 +1630,8 @@ function WorkspaceHome() {
       const handoff = readPublicSearchHandoff(incoming);
       publicHandoffRef.current = handoff;
       setSearchProfile(handoff?.profile || restoredSearch);
-      if (incoming.get("view") === "insights") { setActiveView("more"); setInsightPanel("analytics"); }
+      const requested=workspaceNav(incoming.get('view'));
+      if (requested) applyNavigationView(requested);
       if (handoff) {
         setActiveView("search");
         for (const key of ["findRole", "findCountry", "findCity", "findLang", "findSearchedAt"]) incoming.delete(key);
@@ -1620,7 +1659,13 @@ function WorkspaceHome() {
       setReturningVisit(isReturningVisit(lastVisit, today));
       window.localStorage.setItem(WORKSPACE_LAST_VISIT_KEY, today);
       workspaceStorage().removeItem(LANDING_KEY);
-      setShowLanding(landingVisibleForUrl(window.location.search));
+      setShowLanding(!accountId && landingVisibleForUrl(window.location.search));
+      if(accountId&&!isDemo){try{
+        const t=Date.now(),key=`carvio.account-visit.v1:${accountId}`;
+        const started=Number(sessionStorage.getItem(key)||0);
+        sessionStorage.setItem(key,String(t));
+        setJourney(writeJourney(localStorage,accountId,prev=>enterJourney(prev,t,started>0&&t-started<30*60_000)));
+      }catch{/* Do not show cross-account or unverified visit history. */}}
       setLandingIntent(new URLSearchParams(window.location.search).get("start") === "track" ? "track" : "search");
       const captureRecovery = readStored<{draft: ApplicationDraft; url:string; text:string; step:"quick"|"link"|"review"|"success"; savedId:string|null; edited:(keyof VerifiedJobDetails)[]} | null>("carvio.capture-review.v1", null);
       if (captureRecovery && typeof captureRecovery.url === "string" && captureRecovery.draft && ["quick","link","review","success"].includes(captureRecovery.step)) {
@@ -1639,19 +1684,28 @@ function WorkspaceHome() {
 
   useEffect(() => {
     const syncRoute = () => {
-      setShowLanding(landingVisibleForUrl(window.location.search));
+      const requested=workspaceNav(new URLSearchParams(window.location.search).get('view'))||'home';
+      setShowLanding(!accountId&&landingVisibleForUrl(window.location.search));
+      applyNavigationView(requested);
+      setWorkspaceApplicationId(null);
       setShowAppearance(false);
-      setShowMobileMore(false);
-      setActiveCalendarMenu(null);
-      window.scrollTo({ top: 0 });
+        setActiveCalendarMenu(null);
+      requestAnimationFrame(()=>window.scrollTo({top:mobileScroll.current[requested]||0,behavior:'instant'}));
     };
     window.addEventListener("popstate", syncRoute);
     return () => window.removeEventListener("popstate", syncRoute);
-  }, []);
+  }, [accountId]);
 
   useEffect(() => {
-    if (hydrated) workspaceStorage().setItem(APPLICATIONS_KEY, JSON.stringify(applications));
-  }, [applications, hydrated]);
+    if (!hydrated) return;
+    try {
+      workspaceStorage().setItem(APPLICATIONS_KEY, JSON.stringify(applications));
+      const candidate=pendingRadarSave.current;
+      if(candidate){pendingRadarSave.current=null;const saved=applications.find(a=>a.id===candidate);if(saved)queueMicrotask(()=>setRadarFirstSaved(saved));}
+      const pending=appliedTransition.current.splice(0);
+      if (!demoMode) for(const change of pending){if(applications.some(a=>a.id===change.id&&change.verify(a)))phase2Observe(change.stage);}
+    } catch { appliedTransition.current=[]; }
+  }, [applications, hydrated, demoMode]);
 
   useEffect(() => {
     if (hydrated) workspaceStorage().setItem(CONTACTS_KEY, JSON.stringify(contacts));
@@ -1905,6 +1959,64 @@ function WorkspaceHome() {
 
   const homeSteps = useMemo(() => (hydrated && !demoMode ? homeNextSteps(applications, language) : []), [applications, language, hydrated, demoMode]);
 
+  function applyNavigationView(view:WorkspaceNav){
+    currentNav.current=view;
+    setSavedView(view==='saved');
+    if(view==='saved'){setActiveView('applications');setApplicationScope('active');setApplicationStageFilter('all');setApplicationMeetingFilter('all');setApplicationQuery('');}
+    else if(view==='insights'||view==='preferences'){setActiveView('more');setInsightPanel(view==='insights'?'analytics':'preferences');}
+    else setActiveView(view);
+  }
+
+  function mobileNavigate(view:WorkspaceNav){
+    const previous=currentNav.current;
+    mobileScroll.current[previous]=window.scrollY;
+    if(view!==previous||showLanding){
+      const next=new URLSearchParams(window.location.search);
+      next.set('workspace','1');next.set('view',view);next.set('lang',language);
+      // Keep the research/demo flags, but never replay an already-consumed handoff.
+      next.delete('start');next.delete('captureReview');next.delete('careerContext');
+      window.history.pushState(window.history.state,'',`/?${next}`);
+    }
+    setShowLanding(false);
+    applyNavigationView(view);
+    requestAnimationFrame(()=>window.scrollTo({top:mobileScroll.current[view]||0,behavior:'instant'}));
+  }
+
+  function markJourney(activity:RecentActivity){
+    if(!accountId||demoMode) return;
+    try{if(localStorage.getItem(LOCAL_WORKSPACE_OWNER_KEY)===accountId)setJourney(writeJourney(localStorage,accountId,prev=>addActivity(prev,activity)));}catch{/* Optional history. */}
+  }
+
+  function visitApplication(id:string){
+    markJourney({kind:'application',id,at:Date.now()});
+    switchView('applications');setWorkspaceApplicationId(id);
+  }
+
+  function updateJourney(mutator:(p:AccountJourney)=>AccountJourney){
+    if(!accountId||demoMode) return;
+    try{if(localStorage.getItem(LOCAL_WORKSPACE_OWNER_KEY)===accountId)setJourney(writeJourney(localStorage,accountId,mutator));}catch{/* Keep the existing workspace usable. */}
+  }
+
+  function handleRecommendation(rec:Recommendation){
+    if(rec.kind==='cv'){switchView('tools');openCareerTool('cv');return;}
+    if(rec.kind==='task'&&rec.target){recommendedTarget.current=rec.target;navigateToSection('job-search');window.setTimeout(()=>document.getElementById(`search-task-${rec.target}`)?.focus(),140);return;}
+    const app=applications.find(a=>a.id===rec.target);if(!app)return;
+    recommendedTarget.current=app.id;
+    if(rec.kind==='interview'){openInterviewPreparation(app);return;}
+    if(rec.kind==='followup'){openOutreachForApplication(app,true);return;}
+    visitApplication(app.id);
+  }
+
+  function continueJourney(activity:RecentActivity){
+    if(activity.kind==='application'){visitApplication(activity.id);return;}
+    if(activity.kind==='cv'){switchView('tools');openCareerTool('cv');return;}
+    if(activity.kind==='job')window.location.assign(`/israel-jobs/job/${encodeURIComponent(activity.id)}?lang=${language}`);
+  }
+
+  function queuePersisted(id:string,stage:ProductObservedStage,verify:(a:Application)=>boolean){
+    appliedTransition.current.push({id,stage,verify});
+  }
+
   function enterWorkspace() {
     window.history.pushState({ carvioView: "workspace" }, "", demoMode ? "/?workspace=1&demo=1" : "/?workspace=1");
     setShowLanding(false);
@@ -1935,7 +2047,6 @@ function WorkspaceHome() {
   }
 
   function navigateToSection(target: string) {
-    setShowMobileMore(false);
     const tool = target === "message-studio" ? "studio" : target === "social-studio" ? "social" : target === "cv-lab" ? "cv" : target === "interview-prep" ? "interview" : target === "offer-decision" ? "offer" : target === "job-search" ? "search" : target === "analytics" ? "analytics" : null;
     const view: AppView = target === "job-search" ? "search" : target === "applications" ? "applications" : target === "networking" ? "networking" : tool && tool !== "analytics" ? "tools" : target === "dashboard" ? "home" : "more";
     setActiveView(view);
@@ -1945,7 +2056,7 @@ function WorkspaceHome() {
   }
 
   function switchView(view: AppView) {
-    setShowMobileMore(false);
+    currentNav.current=view;setSavedView(false);
     setActiveView(view);
     if (view === "more") {
       setInsightPanel("analytics");
@@ -1954,6 +2065,7 @@ function WorkspaceHome() {
   }
 
   function openCareerTool(tool: CareerTool) {
+    if(tool==='cv')markJourney({kind:'cv',at:Date.now()});
     // 80/20: when exactly one active role is saved there is nothing to choose, so start from it (visible and editable).
     // With several roles the user picks one; an existing selection or draft always wins and is never overwritten.
     const eligibleApplications = applications.filter(item => !isClosedApplicationStatus(item.status));
@@ -2357,7 +2469,7 @@ function WorkspaceHome() {
         (applicationMeetingFilter === "upcoming" && timestamp !== null && timestamp >= now) ||
         (applicationMeetingFilter === "past" && timestamp !== null && timestamp < now) ||
         (applicationMeetingFilter === "unscheduled" && timestamp === null);
-      return matchesScope && matchesQuery && matchesStage && matchesMeeting;
+      return matchesScope && matchesQuery && matchesStage && matchesMeeting && (!savedView || (application.status==='Considering'&&!application.appliedDate));
     });
 
     return [...filtered].sort((a, b) => {
@@ -2385,7 +2497,7 @@ function WorkspaceHome() {
       const secondRank = second !== null && second >= now ? second : Number.MAX_SAFE_INTEGER;
       return firstRank - secondRank || a.company.localeCompare(b.company);
     });
-  }, [applicationMeetingFilter, applicationQuery, applicationScope, applicationSort, applicationStageFilter, applications]);
+  }, [applicationMeetingFilter, applicationQuery, applicationScope, applicationSort, applicationStageFilter, applications, savedView]);
 
   const activeApplicationCount = applications.filter((application) => !isClosedApplicationStatus(application.status)).length;
   const closedApplicationCount = applications.length - activeApplicationCount;
@@ -2639,14 +2751,48 @@ function WorkspaceHome() {
   const captureHandoffConsumed = useRef(false);
   const firstUseCapture = useRef(false);
   const [firstUseSaved, setFirstUseSaved] = useState<Application | null>(null);
+  const consumePublicCareerContext = useEffectEvent(() => {
+    const params=new URLSearchParams(window.location.search);
+    const tool=params.get('careerContext');
+    if(!hydrated||publicContextConsumed.current||(tool!=='cv'&&tool!=='message'))return;
+    publicContextConsumed.current=true;
+    try{
+      const job=readContextJob(sessionStorage.getItem(CONTEXT_JOB_KEY));
+      sessionStorage.removeItem(CONTEXT_JOB_KEY);
+      params.delete('careerContext');window.history.replaceState(window.history.state,'',`/?${params}`);
+      if(!job)return;
+      if(tool==='cv'){
+        const identity=jobLinkIdentity(job.jobUrl);
+        const existing=identity?applications.find(a=>jobLinkIdentity(a.jobUrl)===identity):undefined;
+        setContextCv({...job,jobDescription:existing?.jobDescription||'',requirements:existing?.requirements||''});
+        setExpandedTools(prev=>({...prev,cv:true}));navigateToSection('cv-lab');
+        markJourney({kind:'cv',at:Date.now()});
+      }else{
+        const identity=jobLinkIdentity(job.jobUrl);
+        const match=identity?applications.find(a=>jobLinkIdentity(a.jobUrl)===identity):undefined;
+        if(match)openOutreachForApplication(match,true);
+        else{
+          setMessageProfile({...emptyMessageProfile,...savedCareerMessageFields(userProfile,{role:job.role}),company:job.company,role:job.role,recipientType:'Recruiter',intent:'Introduce myself'});
+          setMessageContext({applicationLabel:`${job.role} · ${job.company}`,contactLabel:'',loadedFields:['company','role']});
+          setExpandedTools(prev=>({...prev,studio:true}));navigateToSection('message-studio');
+          phase2Observe('autofill_used');
+        }
+      }
+    }catch{/* A missing handoff never creates or changes a workspace record. */}
+  });
+  useEffect(()=>{if(!hydrated)return;const timeout=window.setTimeout(()=>consumePublicCareerContext(),0);return()=>window.clearTimeout(timeout);},[hydrated]);
   const consumeCaptureHandoff = useEffectEvent(() => {
     if (!hydrated || captureHandoffConsumed.current) return;
-    captureHandoffConsumed.current = true;
     if (new URLSearchParams(window.location.search).get("captureReview") !== "1") return;
     try {
       const raw = sessionStorage.getItem("carvio.capture-handoff.v1");
       if (!raw) return;
       const pending = JSON.parse(raw);
+      if(accountId&&pending.indexed&&pending.status==='Applied'&&cloudAccountStatus.syncState!=='saved'){
+        if(cloudAccountStatus.syncState==='error')setNotice(language==='he'?'לא הצלחנו לבדוק אם המשרה כבר במעקב. סנכרנו את החשבון ונסו שוב.':'We couldn’t check whether you already track this job. Sync your workspace, then retry.');
+        return;
+      }
+      captureHandoffConsumed.current = true;
       firstUseCapture.current = pending.firstUse === true;
       if (pending.quick) {
         // Public search page "add to tracking" form: the workspace gate has already checked ownership, so saving here is safe.
@@ -2655,7 +2801,7 @@ function WorkspaceHome() {
         quick.nextStep = captureReviewAction(handoffLanguage);
         if (pending.indexed && typeof pending.url === "string") {
           const { jobUrl, source } = captureJobLink(pending.url);
-          Object.assign(quick, { jobUrl, source, location: typeof pending.location === "string" ? pending.location.slice(0, 240) : "" });
+          Object.assign(quick, { jobUrl, source, country:"Israel", location: typeof pending.location === "string" ? pending.location.slice(0, 240) : "" });
         }
         setLanguage(handoffLanguage);
         setSmartCaptureUrl("");
@@ -2669,7 +2815,13 @@ function WorkspaceHome() {
         quickParams.delete("captureReview");
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?${quickParams}`);
         if (pending.commit) {
-          if (pending.indexed) saveSmartCapture(quick, handoffLanguage);
+          if (pending.indexed&&quick.status==='Applied') {
+            const key=jobLinkIdentity(quick.jobUrl), existing=key?applications.find(a=>jobLinkIdentity(a.jobUrl)===key):null;
+            if(existing){
+              if(existing.status==='Considering') updateApplicationStatus(existing,'Applied');
+              visitApplication(existing.id);resetSmartCapture();
+            } else saveSmartCapture(quick,handoffLanguage);
+          } else if (pending.indexed) saveSmartCapture(quick, handoffLanguage);
           else saveQuickAdd(quick, handoffLanguage);
         }
         if (pending.openCv) { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ role: quick.role, company: quick.company })); setActiveView("tools"); setExpandedTools((current) => ({ ...current, cv: true })); }
@@ -2690,7 +2842,7 @@ function WorkspaceHome() {
     if (!hydrated) return;
     const timer = window.setTimeout(() => consumeCaptureHandoff(), 0);
     return () => window.clearTimeout(timer);
-  }, [hydrated]);
+  }, [hydrated,cloudAccountStatus.syncState]);
 
   function quickAddDraft(input: { role?: string; company?: string; status?: "Considering" | "Applied" } = {}): ApplicationDraft {
     return {
@@ -2772,6 +2924,9 @@ function WorkspaceHome() {
       lastActivityAt: new Date().toISOString(),
     });
     setApplications((items) => [savedApplication, ...items]);
+    if(savedApplication.status==='Applied')setStatusAction({id:savedApplication.id,before:null,status:'Applied',at:savedApplication.lastActivityAt||''});
+    if(!applications.length&&savedApplication.status==='Considering'&&savedApplication.country&&radarPreview)pendingRadarSave.current=savedApplication.id;
+    markJourney({kind:'application',id:savedApplication.id,at:Date.now()});
     recordActionEvent("application_created", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
     try {
       const started = Number(sessionStorage.getItem("carvio.journey-start"));
@@ -2834,6 +2989,7 @@ function WorkspaceHome() {
   }
 
   function completeApplicationAction(application: Application) {
+    if(recommendedTarget.current===application.id){recommendedTarget.current=null;queuePersisted(application.id,'recommended_action_completed',a=>!a.nextStep&&!a.nextStepDue);}
     setApplications((items) => items.map((item) => item.id === application.id ? { ...item, nextStep: "", nextStepDue: "", lastActivityAt: new Date().toISOString(), trafficLight: item.trafficLight === "red" ? "yellow" : item.trafficLight } : item));
     recordActionEvent("application_action_completed", application.id, { company: application.company, status: application.status });
     emitProductEvent("next_action_prompt_opened", { status: application.status });
@@ -2847,6 +3003,7 @@ function WorkspaceHome() {
   function saveCompletionLoopAction() {
     if (!nextActionLoop?.nextAction.trim() || !nextActionLoop.due) return;
     setApplications((items) => items.map((item) => item.id === nextActionLoop.applicationId ? { ...item, nextStep: nextActionLoop.nextAction.trim(), nextStepDue: nextActionLoop.due, lastActivityAt: new Date().toISOString(), trafficLight: item.trafficLight === "red" ? "yellow" : item.trafficLight } : item));
+    queuePersisted(nextActionLoop.applicationId,'follow_up_created',a=>a.nextStepDue===nextActionLoop.due&&a.nextStep===nextActionLoop.nextAction.trim());
     recordActionEvent("follow_up_planned", nextActionLoop.applicationId, { method: "completion_loop" });
     emitProductEvent("next_action_scheduled", { method: "completion_loop" });
     setNextActionLoop(null);
@@ -2893,6 +3050,9 @@ function WorkspaceHome() {
     if (!quickUpdateId) return;
     if (patch.status) recordActionEvent("application_updated", quickUpdateId, { status: patch.status });
     const application = applications.find((item) => item.id === quickUpdateId);
+    const activityAt=new Date().toISOString();
+    if(application&&patch.status&&patch.status!==application.status){queuePersisted(application.id,'application_status_updated',a=>a.status===patch.status);setStatusAction({id:application.id,before:application,status:patch.status,at:activityAt});}
+    if(application&&patch.nextStepDue&&application.nextStep&&patch.nextStepDue!==application.nextStepDue)queuePersisted(application.id,'follow_up_created',a=>a.nextStepDue===patch.nextStepDue);
     const actionPatch = application && patch.status ? captureStageChange(application, patch.status, language) : {};
     setQuickUpdateDraft((current) => current ? { ...current, ...actionPatch, ...patch } : current);
     setApplications((items) => items.map((item) => item.id === quickUpdateId ? {
@@ -2900,8 +3060,8 @@ function WorkspaceHome() {
       ...(patch.status ? captureStageChange(item, patch.status, language) : {}),
       ...patch,
       ...(patch.nextStep !== undefined ? { captureNextStepEdited: true } : {}),
-      ...(patch.status === "Applied" && !item.appliedDate ? { appliedDate: new Date().toISOString().slice(0, 10) } : {}),
-      lastActivityAt: new Date().toISOString(),
+      ...(patch.status === "Applied" && !item.appliedDate ? { appliedDate: localDateKey() } : {}),
+      lastActivityAt: activityAt,
     } : item));
   }
 
@@ -2947,6 +3107,7 @@ function WorkspaceHome() {
 
   function openInterviewPreparation(application: Application, from: "tool" | "workspace" = "tool") {
     emitProductEvent("career_tool_opened", {method:"interview"});
+    if(application.company&&application.role)phase2Observe('autofill_used');
     setInterviewPrepFromWorkspace(from === "workspace");
     setWorkspaceApplicationId(null);
     setInterviewPrepApplicationId(application.id);
@@ -2990,6 +3151,7 @@ function WorkspaceHome() {
     if (!interviewPrepApplicationId) return;
     const application = applications.find((item) => item.id === interviewPrepApplicationId);
     const savedPreparation = { ...interviewPreparationDraft, updatedAt: new Date().toISOString() };
+    if(recommendedTarget.current===interviewPrepApplicationId){recommendedTarget.current=null;queuePersisted(interviewPrepApplicationId,'recommended_action_completed',a=>a.interviewPreparation.updatedAt===savedPreparation.updatedAt);}
     setApplications((items) => items.map((item) => item.id === interviewPrepApplicationId ? {
       ...item,
       interviewPreparation: savedPreparation,
@@ -3028,6 +3190,9 @@ function WorkspaceHome() {
   function openCvSupport(application: Application, preserveDraft = false) {
     emitProductEvent("career_tool_opened", {method:"cv"});
     if (!preserveDraft && !replaceRewriteDraft("")) return;
+    setContextCv(null);
+    markJourney({kind:'cv',at:Date.now()});
+    if(application.company&&application.role)phase2Observe('autofill_used');
     setWorkspaceApplicationId(null);
     setCvEvidenceApplicationId(application.id);
     try { sessionStorage.setItem("carvio.cv-job-hint.v1", JSON.stringify({ applicationId: application.id })); } catch { /* Keep the evidence panel usable when session storage is unavailable. */ }
@@ -3204,6 +3369,8 @@ function WorkspaceHome() {
       savedApplication.nextStepDue = savedApplication.offerDetails.responseDeadline;
     }
     if (editingApplicationId) {
+      if(previousApplication&&previousApplication.status!==savedApplication.status){queuePersisted(savedApplication.id,'application_status_updated',a=>a.status===savedApplication.status);setStatusAction({id:savedApplication.id,before:previousApplication,status:savedApplication.status,at:savedApplication.lastActivityAt||''});}
+      if(previousApplication&&savedApplication.nextStep&&savedApplication.nextStepDue&&previousApplication.nextStepDue!==savedApplication.nextStepDue)queuePersisted(savedApplication.id,'follow_up_created',a=>a.nextStepDue===savedApplication.nextStepDue);
       setApplications((items) => items.map((item) => item.id === editingApplicationId ? savedApplication : item));
       recordActionEvent("application_updated", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
       if (decisionChanged && closureOutcome !== "Undecided") {
@@ -3234,6 +3401,7 @@ function WorkspaceHome() {
   }
 
   function updateApplicationStatus(application: Application, status: ApplicationStatus) {
+    if (application.status===status) return;
     if (status === "Accepted" && application.status !== "Accepted") {
       const confirmed = window.confirm(language === "he" ? `לסמן שההצעה עבור ${application.role} ב־${application.company} התקבלה ולסגור את הפעולות הפתוחות?` : `Mark the ${application.role} offer at ${application.company} as accepted and close open actions?`);
       if (!confirmed) return;
@@ -3253,8 +3421,11 @@ function WorkspaceHome() {
     };
     setApplications((items) => items.map((item) => item.id === application.id ? updated : item));
     recordActionEvent("application_updated", application.id, { status });
-    if (status === "Accepted") setOfferClosureUndo(application);
-    setNotice(status === "Interview" ? `${application.company} moved to Interview — take a moment to celebrate 🎉` : status === "Offer" ? `An offer from ${application.company} — what a milestone! ✨` : status === "Accepted" ? (language === "he" ? `ההצעה מ־${application.company} התקבלה — מזל טוב! אפשר לבטל את השינוי כעת.` : `Offer from ${application.company} accepted—congratulations! You can undo now.`) : `${application.company} moved to ${status}.`);
+    queuePersisted(application.id,'application_status_updated',a=>a.status===status);
+    if(status==='Applied'&&updated.nextStepDue&&updated.nextStep&&updated.nextStepDue!==application.nextStepDue)queuePersisted(application.id,'follow_up_created',a=>a.nextStepDue===updated.nextStepDue);
+    if (status === 'Accepted') setOfferClosureUndo(application);
+    else setStatusAction({id:application.id,status,before:application,at:updated.lastActivityAt||''});
+    setNotice(language==='he'?`עודכן לשלב: ${statusLabel(status)}`:`Moved to ${statusLabel(status)}.`);
     if (status === "Rejected" && application.status !== "Rejected" && !recoveryEntries.some((entry) => entry.applicationId === application.id)) {
       window.setTimeout(() => setRecoveryApplication(updated), 250);
     }
@@ -3553,6 +3724,8 @@ function WorkspaceHome() {
       return;
     }
     const linkedContact = contactOverride || linkedOutreachContact(application, contacts);
+    if(application.company&&application.role)phase2Observe('autofill_used');
+    markJourney({kind:'application',id:application.id,at:Date.now()});
     const evidence = firstApplicationEvidence(application);
     // With no linked evidence, offer the saved CV line that best matches the role's requirements (verbatim, editable) instead of the generic summary.
     const cvForLine = (application.linkedResumeId ? resumes.find(item => item.id === application.linkedResumeId)?.extractedText : "") || (resumes.length === 1 ? resumes[0].extractedText : "") || "";
@@ -3786,7 +3959,10 @@ function WorkspaceHome() {
       document.getElementById("message-personal-anchor")?.focus();
       return;
     }
-    setGeneratedMessage(generateOutreachMessage(messageProfile, language));
+    phase2Observe('tool_started');
+    const result=generateOutreachMessage(messageProfile,language);
+    setGeneratedMessage(result);
+    if(result.trim())phase2Observe('tool_completed');
     setDraftProvenance(messageProvenance(messageProfile, language));
     setDraftManuallyEdited(false);
     recordActionEvent("message_draft_created", messageContext?.applicationId || messageContext?.contactId || "draft", { method: "local_template" });
@@ -3889,6 +4065,7 @@ function WorkspaceHome() {
     if (target.kind === "contact") {
       setContacts(items => items.map(item => item.id === target.id ? { ...item, nextAction: action, nextActionDue: due } : item));
     } else {
+      queuePersisted(target.id,'follow_up_created',a=>a.nextStep===action&&a.nextStepDue===due);
       setApplications(items => items.map(item => item.id === target.id ? { ...item, nextStep: action, nextStepDue: due } : item));
     }
     setNotice(language === "he" ? `תזכורת נוספה ל${target.kind === "contact" ? "איש הקשר" : "מועמדות"} לעוד שבעה ימים. לא תועדה שליחה.` : `Reminder added to the ${target.kind === "contact" ? "contact" : "application"} for seven days from now. No message was marked as sent.`);
@@ -4018,6 +4195,7 @@ function WorkspaceHome() {
     window.localStorage.setItem("carvio.cloud-autosync.v1", "off");
     window.dispatchEvent(new Event("carvio:disable-cloud-autosync"));
     setSearchTasks([]);
+    if(accountId&&!demoMode){try{localStorage.removeItem(RETURNING_PREFIX+accountId);sessionStorage.removeItem(`carvio.account-visit.v1:${accountId}`);}catch{/* Existing trust controls remain. */}setJourney(null);}
     setApplications([]); setContacts([]); setResumes([]); setRecoveryEntries([]); setActionEvents([]); setSearchProfile(emptySearchProfile); setUserProfile(emptyUserProfile); setDailyMood(""); setShowTrustCenter(false); setShowDeleteLocalConfirm(false);
     setNotice(language === "he" ? "הנתונים המקומיים בסביבה הנוכחית נמחקו." : "Local data in this workspace was deleted.");
   }
@@ -4158,21 +4336,21 @@ function WorkspaceHome() {
       <section className="home-career-tools" id={where === "workspace" ? "home-career-tools" : "home-career-tools-landing"} aria-labelledby={`home-career-tools-title-${where}`}>
         <div className="home-career-tools-heading">
           <div>
-            <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
-            <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "הצעד הבא בקריירה שלך" : "Your next career move"}</h2>
-            <p>{language === "he" ? "להתבלט, להגיע מוכנים ולהתקדם בקריירה." : "Stand out. Feel prepared. Get ahead."}</p>
+            <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
+            <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "כל הכלים לקריירה שלך. בחינם." : "Free tools for your career."}</h2>
           </div>
           
         </div>
         <div className="home-career-tools-grid">
-          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
+          {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title, detail }) => (
             <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
               <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
-              <span className="home-career-tool-copy"><strong>{title}</strong><small>{language === "he" ? (id === HOME_TOOL_IDS[0] ? "ליצור רושם ראשוני חזק" : id === HOME_TOOL_IDS[1] ? "להתכונן בביטחון" : "לגלות חוזקות ופערים") : (id === HOME_TOOL_IDS[0] ? "Make a stronger first impression" : id === HOME_TOOL_IDS[1] ? "Practice with confidence" : "Discover your strengths and gaps")}</small></span>
+              <span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span>
               <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-x-4"><button className="phase2-text-control" type="button" onClick={()=>{if(where==='landing')enterWorkspace();switchView('applications');}}>{language==='he'?'ניהול מועמדויות':'Track applications'}</button><button className="phase2-text-control" type="button" onClick={()=>{if(where==='landing')enterWorkspace();switchView('networking');}}>{language==='he'?'קשרים מקצועיים':'Networking tools'}</button></div>
       </section>
     );
   }
@@ -4216,33 +4394,62 @@ function WorkspaceHome() {
   }
 
   function renderMobileNavigation(isLanding: boolean) {
-    const openMobileView = (view: AppView) => {
-      if (isLanding) enterWorkspace();
-      switchView(view);
-    };
-    return (
-      <>
-      <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
-        {([
-          ["home", House, copy.overview],
-          ["search", Search, copy.search],
-          ["applications", BriefcaseBusiness, copy.applications],
-          ["networking", Users2, copy.networking],
-                  ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-        <button aria-current={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "page" : undefined} className={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "calm-mobile-tab-active" : ""} data-insights-tab onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setActiveView("more"); setInsightPanel("analytics"); window.scrollTo({ top: 0 }); }} type="button"><BarChart3 className="h-5 w-5" /><span>{language === "he" ? "תובנות" : "Insights"}</span></button>
-        <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || (activeView === "more" && insightPanel !== "analytics"))) ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
-        
-      </nav>
-      {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => openMobileView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button onClick={() => openMobileView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => { if (isLanding) enterWorkspace(); openCloudAccount("mobile_more"); }} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => { if (isLanding) enterWorkspace(); navigateToSection("preferences"); }} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
+    const he=language==='he';
+    const selected=activeView==='applications'&&savedView?'saved':activeView;
+    const savedCount=hydrated?applications.filter(a=>a.status==='Considering'&&!a.appliedDate).length:0;
+    const primary=[['saved',Bookmark,he?'שמורות':'Saved'],['applications',BriefcaseBusiness,he?'הגשות':'Applications'],['tools',Wrench,he?'כלים':'Tools']] as const;
+    const search=journey?.activities.find(a=>a.kind==='search');
+    const searchHref=search?.kind==='search'?`/find?${new URLSearchParams({lang:language,q:search.search.q,country:search.search.country,city:search.search.city,...(search.search.posted?{posted:search.search.posted}:{}),...(search.search.seniority?{seniority:search.search.seniority}:{}),...(search.search.workMode?{workMode:search.search.workMode}:{}),...(search.search.experience?{experience:search.search.experience}:{})})}`:`/find?lang=${language}`;
+    return <nav aria-label={he?'ניווט במובייל':'Mobile navigation'} className="calm-mobile-nav phase2-mobile-nav">
+      <a href={searchHref}><Search className="h-5 w-5" aria-hidden="true"/><span>{he?'חיפוש':'Search'}</span></a>
+      {primary.map(([view,Icon,label])=><button type="button" key={view} aria-current={!isLanding&&selected===view?'page':undefined} className={!isLanding&&selected===view?'calm-mobile-tab-active':''} onClick={()=>mobileNavigate(view)}><Icon className="h-5 w-5" aria-hidden="true"/><span>{label}{view==='saved'&&savedCount>0&&<b className="phase2-nav-count" aria-label={he?`${savedCount} משרות שמורות`:`${savedCount} saved jobs`}>{savedCount>99?'99+':savedCount}</b>}</span></button>)}
+    </nav>;
+  }
 
-      </>
-    );
+  function renderMobileUtilities(){
+    const he=language==='he';
+    return <nav className="phase2-mobile-utility" aria-label={he?'קיצורי דרך בסביבת העבודה':'Workspace shortcuts'}>
+      <button type="button" onClick={()=>mobileNavigate('home')} aria-label={he?'סקירה':'Overview'}><House size={18} aria-hidden="true"/><span>{he?'סקירה':'Overview'}</span></button>
+      <button type="button" onClick={()=>mobileNavigate('networking')}><Users2 size={18} aria-hidden="true"/><span>{he?'קשרים':'Network'}</span></button>
+      <button type="button" data-insights-tab onClick={()=>mobileNavigate('insights')}><BarChart3 size={18} aria-hidden="true"/><span>{he?'תובנות':'Insights'}</span></button>
+      <button type="button" onClick={()=>mobileNavigate('preferences')}><Settings size={18} aria-hidden="true"/><span>{he?'הגדרות':'Settings'}</span></button>
+    </nav>;
+  }
+
+  function statusActions(){
+    if(!statusAction)return null;
+    const app=applications.find(a=>a.id===statusAction.id);
+    if(!app||app.status!==statusAction.status)return null;
+    const he=language==='he';
+    const undo=statusAction.before&&app.lastActivityAt===statusAction.at;
+    const useful=app.status==='Applied'||app.status==='Interview';
+    return <section className="mx-auto my-3 grid w-full max-w-3xl gap-2 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-teal-950" data-phase2-status-actions>
+      <p role="status" className="break-words text-sm font-semibold"><bdi>{app.company}</bdi> · {statusLabel(app.status)}</p>
+      {useful&&<ContextualOffer id={`status:${app.id}:${app.status}`} label={app.status==='Interview'?(he?'יש לך ראיון? בואו נתכונן אליו יחד.':'Have an interview? Let’s get ready together.'):(he?'הצעד הבא אחרי ההגשה':'Your next step after applying')}><div className="flex flex-wrap gap-2">
+        {app.status==='Interview'?<button type="button" className="phase2-text-control" onClick={()=>{phase2Observe('contextual_tool_opened');openInterviewPreparation(app);}}>{he?'הכנה לראיון בחינם':'Prepare for an interview for free'}</button>:<>
+          <button type="button" className="phase2-text-control" onClick={()=>visitApplication(app.id)}>{he?'ניהול המועמדות':'Manage application'}</button>
+          <button type="button" className="phase2-text-control" onClick={()=>openFollowupSetup(app)}>{app.nextStepDue?(he?'עריכת תזכורת מעקב':'Edit follow-up reminder'):(he?'יצירת תזכורת למעקב':'Add a follow-up reminder')}</button>
+          <button type="button" className="phase2-text-control" onClick={()=>{phase2Observe('contextual_tool_opened');openOutreachForApplication(app,true);}}>{he?'הכנת הודעת מעקב':'Draft a follow-up'}</button>
+        </>}
+      </div></ContextualOffer>}
+      <div className="flex gap-2">{undo&&<button className="phase2-text-control" type="button" onClick={()=>{
+        const previous=statusAction.before;
+        if(!previous)return;
+        setApplications(items=>items.map(a=>a.id===app.id&&a.lastActivityAt===statusAction.at?previous:a));
+        setStatusAction(null);setNotice(he?'שינוי הסטטוס בוטל.':'Status change undone.');
+      }}>{he?'ביטול השינוי':'Undo status change'}</button>}<button type="button" className="phase2-text-control" onClick={()=>setStatusAction(null)}>{he?'סגירה':'Dismiss'}</button></div>
+    </section>;
+  }
+
+  function openFollowupSetup(app:Application){
+    setShowSmartCapture(false);setWorkspaceApplicationId(null);
+    setNextActionLoop({applicationId:app.id,completedAction:'',nextAction:app.nextStep||(language==='he'?'לבדוק אם התקבלה תשובה למועמדות':'Check for a response to the application'),due:app.nextStepDue?(app.nextStepDue.includes('T')?app.nextStepDue:`${app.nextStepDue}T10:00`):nextActionDueTomorrow()});
   }
 
   if (showLanding) {
     const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
     return (
-      <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
+      <main className={`carvio-welcome phase2-bottom-safe welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
         <PhaseOneLandingExposure />
         <header className="welcome-nav carvio-language-bar" dir="ltr">
           <strong>CARVIO</strong>
@@ -4285,7 +4492,11 @@ function WorkspaceHome() {
 
   const hl = <T extends { label: string }>(data: T[]): T[] => language === "he" ? data.map((item) => ({ ...item, label: HE_CHART_LABELS[item.label] ?? item.label })) : data;
   const onInsights = activeView === "more" && insightPanel === "analytics";
-  const jobRadarEl = <JobRadar language={language} profile={submittedSearchProfile || searchProfile} savedJob={(() => { const j = uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0]; return j ? { role: j.role, country: j.country, city: j.location, workModel: j.workModel } : null; })()} successfulSearch={showSearchResults && !!submittedSearchProfile} onSelectJob={job => {
+  const lastJourneySearch=journey?.activities.find(a=>a.kind==='search');
+  const priorSearch=lastJourneySearch?.kind==='search'?lastJourneySearch.search:searchProfile.lastSearchedAt?journeySearch({q:searchProfile.role,country:searchProfile.country,city:searchProfile.location,language}):personalAlert?journeySearch({...personalAlert,language}):null;
+  const personalOverview=!!(accountId&&journey&&journey.previousVisit&&!demoMode&&hydrated);
+  const phase2FirstJob=radarFirstSaved&&applications.find(a=>a.id===radarFirstSaved.id);
+  const jobRadarEl = <JobRadar onActiveSearch={readPersonalAlert} contextualOffer={radarPreview?(phase2FirstJob?'first_save':showSearchResults&&submittedSearchProfile?'meaningful_search':null):undefined} language={language} profile={submittedSearchProfile || searchProfile} savedJob={(() => { const j = phase2FirstJob || uniqueSavedJobs(applications.filter(item => item.role.trim() && item.company.trim() && isActiveApplicationStatus(item.status)).sort((a, b) => (Date.parse(b.lastActivityAt || b.capturedAt || b.appliedDate || "") || 0) - (Date.parse(a.lastActivityAt || a.capturedAt || a.appliedDate || "") || 0)))[0]; return j ? { role: j.role, country: j.country, city: j.location, workModel: j.workModel } : null; })()} successfulSearch={showSearchResults && !!submittedSearchProfile} onSelectJob={job => {
         const existing=applications.find(item=>jobLinkIdentity(item.jobUrl)===jobLinkIdentity(job.source_url));
         if(existing){switchView("applications");setWorkspaceApplicationId(existing.id);return;}
         if(!job.is_active||Date.parse(job.expires_at)<=Date.now()){setNotice(language==="he"?"אין מועמדות שמורה למשרה הזו, והיא כבר אינה זמינה לשמירה חדשה.":"No saved application exists for this job, and it is no longer available to save.");return;}
@@ -4294,8 +4505,9 @@ function WorkspaceHome() {
       }} />;
 
   return (
-    <main className={`carvio-shell min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
+    <main className={`carvio-shell phase2-bottom-safe min-h-screen px-4 py-6 text-slate-100 sm:px-6 sm:py-8 lg:px-8 ${theme === "light" ? "carvio-light" : theme === "ocean" ? "carvio-ocean" : theme === "plum" ? "carvio-plum" : ""}`} dir={language === "he" ? "rtl" : "ltr"}>
       <div className="carvio-language-bar carvio-workspace-language" dir="ltr">{languageSwitcher}</div>
+      {renderMobileUtilities()}
       <a href={`/find?lang=${language}`} className="carvio-public-search-shortcut mx-auto mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-700 bg-teal-700 px-5 py-2 text-sm font-extrabold text-white shadow-lg transition hover:bg-teal-800"><Search className="h-4 w-4" />{language === "he" ? "חיפוש המשרות החדש ✦" : "New job search ✦"}</a>
       {firstUseSaved && <section data-first-use-saved className="mx-auto my-4 grid max-w-xl gap-3 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]">
         <div role="status" className="grid gap-1"><strong className="text-lg">{cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device")}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
@@ -4308,16 +4520,16 @@ function WorkspaceHome() {
           </summary>
           {renderFirstSaveInvite(true)}
         </details>}
-        <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job"}</summary>
+        <ContextualOffer id={`saved-local:${firstUseSaved.id}`} label={language==='he'?'רוצה להגדיל את הסיכוי להגיע לראיון?':'Want a better chance of landing an interview?'}>
           <div className="flex flex-wrap gap-2" data-testid="capture-career-tools">
-            <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openCvSupport(firstUseSaved, true); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
-            <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openOutreachForApplication(firstUseSaved); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
-            <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openInterviewPreparation(firstUseSaved, "workspace"); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "הכנה לראיון" : "Prepare for interview"}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { phase2Observe('contextual_tool_opened'); openCvSupport(firstUseSaved, true); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { phase2Observe('contextual_tool_opened'); openOutreachForApplication(firstUseSaved); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "כתיבת פנייה" : "Write outreach"}</button>
           </div>
-        </details>
+        </ContextualOffer>
       </section>}
+      {statusActions()}
       {!demoMode && <RadarAttribution workspace/>}
-      {!demoMode && !onInsights && jobRadarEl}
+      {!demoMode && !onInsights && !personalOverview && jobRadarEl}
       {!showSmartCapture&&!firstUseSaved&&firstSaveInvite}
       <div className="calm-content mx-auto flex max-w-7xl flex-col gap-8">
         {demoMode && <aside className="demo-mode-banner" role="status"><strong>{language === "he" ? "מצב דמו · נתונים פיקטיביים בלבד" : "Demo mode · fictional data only"}</strong><p>{language === "he" ? "נתוני הדמו נשארים בסיור. סביבת העבודה האישית נשמרת במכשיר הזה, ואפשר להתחבר בה כדי לסנכרן." : "Demo changes stay in this session. Your personal workspace is saved on this device. Sign in there to sync across devices."}</p><button className="secondary-button" type="button" onClick={() => { window.localStorage.setItem(LANGUAGE_KEY, JSON.stringify(language)); window.location.assign("/?workspace=1"); }}>{language === "he" ? "פתיחת סביבת עבודה במכשיר הזה" : "Open workspace on this device"}</button></aside>}
@@ -4335,6 +4547,8 @@ function WorkspaceHome() {
         </nav>
 
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
+          {activeView==='home'&&personalOverview&&journey&&<ReturningHome language={language} name={userProfile.name} journey={journey} hasCv={normalizeStudio(userProfile.cvStudio).docs.length>0} search={priorSearch} weekly={weeklyCounts(applications,actionEvents,Date.now())} applications={applications} tasks={searchTasks} now={Date.now()} onAction={handleRecommendation} onContinue={continueJourney} onSnooze={id=>updateJourney(p=>({...p,snoozed:{...p.snoozed,[id]:Date.now()+86_400_000}}))} onHideJob={id=>updateJourney(p=>({...p,hiddenJobs:[...p.hiddenJobs.filter(x=>x!==id),id].slice(-100)}))}/>}
+          {personalOverview&&!onInsights&&jobRadarEl}
           <section className="home-search-first" aria-labelledby="home-search-first-title">
             <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "חיפוש העבודה שלכם, במקום אחד" : "Your job search, all in one place"}</h2><p>{language === "he" ? "חפשו משרות באתרי דרושים, התאימו קורות חיים והתכוננו לראיונות — בחינם." : "Search on job sites, tailor your CV and prepare for interviews — for free."}</p></div>
             <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { window.location.assign(`/find?lang=${language}&q=${encodeURIComponent(resolvedSearch.role)}&country=${encodeURIComponent(resolvedSearch.country)}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(new Date().toISOString())}`); } }}>
@@ -4354,7 +4568,7 @@ function WorkspaceHome() {
                 <p className="mt-2 text-sm leading-6 text-slate-600">{language === "he" ? "חזרו למשרות ששמרתם או פתחו חיפוש לפי ההעדפות שלכם." : "Your search is ready — pick a source to see live listings on its own website."}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setShowSmartCapture(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
+                <button type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setShowSmartCapture(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold !text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><LinkIcon className="h-4 w-4" />{language === "he" ? "שמירת משרה מקישור" : "Save a job from a link"}</button>
               <a href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role || userProfile.targetRole || "")}&country=${encodeURIComponent(searchProfile.country || "")}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-slate-100"><Search className="h-4 w-4" />{language === "he" ? "שינוי חיפוש" : "Edit search"}</a>
               </div>
             </div>
@@ -4398,7 +4612,7 @@ function WorkspaceHome() {
               <small><ShieldCheck className="h-4 w-4" />{language === "he" ? "נשמר בסביבת העבודה שלכם. לא נמציא התאמה או ניסיון." : "Saved in your workspace. We never invent fit or experience."}</small>
             </div>
           </section>}
-          {applications.length > 0 && <section aria-label={language === "he" ? "המשך מהנקודה שבה עצרתם" : "Pick up where you left off"} className="mb-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4 sm:p-5">
+          {!personalOverview && applications.length > 0 && <section aria-label={language === "he" ? "המשך מהנקודה שבה עצרתם" : "Pick up where you left off"} className="mb-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4 sm:p-5">
             <p className="text-xs font-semibold text-emerald-300">{language === "he" ? "ברוכים השבים · ממשיכים מכאן" : "Welcome back · pick up here"}</p>
             <h2 className="mt-2 text-lg font-semibold text-slate-100">{language === "he" ? (applications.length === 1 ? "המשרה ששמרתם מחכה לכם" : "המשרות ששמרתם מחכות לכם") : (applications.length === 1 ? "Your saved opportunity is waiting" : "Your saved opportunities are waiting")}</h2>
             <p className="mt-1 text-sm text-slate-300">{language === "he" ? `${applications.length === 1 ? "יש לכם משרה שמורה אחת" : `יש לכם ${applications.length} משרות שמורות`}. פתחו את המעקב ובחרו את הצעד הבא — בלי להתחיל חיפוש מחדש.` : `You have ${applications.length} saved ${applications.length === 1 ? "opportunity" : "opportunities"}. Open your tracker and choose your next step — no need to start searching again.`}</p>
@@ -4424,10 +4638,10 @@ function WorkspaceHome() {
               </div>
             </div>
           </div>
-          {renderNextStepArea("workspace")}
-          {returningVisit && (applications.length > 0 || contacts.length > 0) && <section className="returning-user-card" aria-label={language === "he" ? "המשך מהביקור הקודם" : "Continue from your last visit"}><div><span>{language === "he" ? "טוב שחזרתם" : "Welcome back"}</span><strong>{language === "he" ? "יש לכם צעד ברור להמשך." : "A clear next step is ready."}</strong><small>{todayActionPresentation.headline}</small></div><button onClick={() => { emitProductEvent("return_card_continued", { screen: "home" }); setReturningVisit(false); executeTodayPrimaryAction(); }} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowUpRight className="h-4 w-4" /></button><button aria-label={language === "he" ? "סגירת הודעת החזרה" : "Dismiss welcome back message"} onClick={() => { emitProductEvent("return_card_dismissed", { screen: "home" }); setReturningVisit(false); }} type="button"><X className="h-4 w-4" /></button></section>}
-          {weeklySavedOpportunities > 0 && <section className="search-return-capture" aria-label={language === "he" ? "התקדמות בשבעת הימים האחרונים" : "Progress in the last seven days"}><strong>{language === "he" ? "התקדמתם השבוע" : "Your progress this week"}</strong><p>{language === "he" ? `נשמרו ${weeklySavedOpportunities} הזדמנויות בשבעת הימים האחרונים. זה צעד ממשי בתהליך.` : `${weeklySavedOpportunities} opportunities recorded in the last seven days. That's real progress.`}</p><small>{language === "he" ? "מבוסס על תאריכי המשרות השמורות בלבד, לא על הגשות שבוצעו." : "Based on saved job dates only, not submitted applications."}</small><button type="button" className="secondary-button" onClick={() => switchView("search")}>{language === "he" ? "למצוא את ההזדמנות הבאה" : "Find your next opportunity"}<ArrowUpRight className="h-4 w-4" /></button></section>}
-          {(applications.length > 0 || contacts.length > 0) && <section className="dashboard-v2-today" aria-labelledby="dashboard-v2-today-title">
+          {!personalOverview&&renderNextStepArea("workspace")}
+          {!personalOverview && returningVisit && (applications.length > 0 || contacts.length > 0) && <section className="returning-user-card" aria-label={language === "he" ? "המשך מהביקור הקודם" : "Continue from your last visit"}><div><span>{language === "he" ? "טוב שחזרתם" : "Welcome back"}</span><strong>{language === "he" ? "יש לכם צעד ברור להמשך." : "A clear next step is ready."}</strong><small>{todayActionPresentation.headline}</small></div><button onClick={() => { emitProductEvent("return_card_continued", { screen: "home" }); setReturningVisit(false); executeTodayPrimaryAction(); }} type="button">{language === "he" ? "המשך מהמקום שבו עצרתי" : "Continue where I left off"}<ArrowUpRight className="h-4 w-4" /></button><button aria-label={language === "he" ? "סגירת הודעת החזרה" : "Dismiss welcome back message"} onClick={() => { emitProductEvent("return_card_dismissed", { screen: "home" }); setReturningVisit(false); }} type="button"><X className="h-4 w-4" /></button></section>}
+          {!personalOverview && weeklySavedOpportunities > 0 && <section className="search-return-capture" aria-label={language === "he" ? "התקדמות בשבעת הימים האחרונים" : "Progress in the last seven days"}><strong>{language === "he" ? "התקדמתם השבוע" : "Your progress this week"}</strong><p>{language === "he" ? `נשמרו ${weeklySavedOpportunities} הזדמנויות בשבעת הימים האחרונים. זה צעד ממשי בתהליך.` : `${weeklySavedOpportunities} opportunities recorded in the last seven days. That's real progress.`}</p><small>{language === "he" ? "מבוסס על תאריכי המשרות השמורות בלבד, לא על הגשות שבוצעו." : "Based on saved job dates only, not submitted applications."}</small><button type="button" className="secondary-button" onClick={() => switchView("search")}>{language === "he" ? "למצוא את ההזדמנות הבאה" : "Find your next opportunity"}<ArrowUpRight className="h-4 w-4" /></button></section>}
+          {!personalOverview && (applications.length > 0 || contacts.length > 0) && <section className="dashboard-v2-today" aria-labelledby="dashboard-v2-today-title">
             <button className="text-button" type="button" onClick={() => navigateToSection("preferences")}>{language === "he" ? "שינוי המטרה" : "Change goal"}</button>
             <div className="dashboard-v2-today-layout">
               <div className="dashboard-v2-today-content">
@@ -4521,7 +4735,9 @@ function WorkspaceHome() {
           </div>
         </section>
 
-        <section className={`calm-view applications-v2 ${activeView !== "applications" ? "calm-view-hidden" : ""}`}>
+        <section className={`calm-view applications-v2 ${activeView !== "applications" ? "calm-view-hidden" : ""}`} data-phase2-workspace-saved={savedView||undefined}>
+          {savedView&&<h2 className="phase2-saved-title">{language==='he'?'המשרות ששמרתם':'Your saved jobs'}</h2>}
+          {savedView&&visibleApplications.length===0&&<p role="status" className="phase2-saved-title">{language==='he'?'המשרה הראשונה שתשמרו תופיע כאן.':'The first job you save will show up here.'}</p>}
           <InsightsTeaser compact language={language} data={analytics.conversionFunnel} onOpen={() => switchView("more")} />
           <div className="panel application-table-panel xl:col-span-2" id="applications">
             <div className="section-heading">
@@ -4886,7 +5102,8 @@ function WorkspaceHome() {
         </section>
 
         <section className={`calm-view panel overflow-hidden ${activeView !== "tools" || !expandedTools.cv ? "calm-view-hidden" : ""}`} id="cv-lab">
-          {expandedTools.cv && <CvStudio language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} jobs={applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
+          {expandedTools.cv && contextCv && <ContextJobEditor key={contextCv.id} job={contextCv} onChange={patch=>setContextCv(c=>c?{...c,...patch}:c)} language={language}/>}
+          {expandedTools.cv && <CvStudio language={language} contextJobId={contextCv?.id} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} jobs={[...applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription })),...(contextCv?[contextCv]:[])]} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
           <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
             <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
             {!reqs.length ? <><p>{he ? "אם הדרישות לא מופיעות כאן, אפשר להדביק אותן ידנית." : "If the requirements do not appear here, you can paste them manually."}</p><button type="button" className="secondary-button" onClick={() => openEditApplication(item)}>{he ? "הדבקת דרישות המשרה" : "Paste job requirements"}</button></> : !resumeText.trim() ? <ul data-cv-saved-requirements aria-label={he ? "דרישות מהמשרה השמורה" : "Requirements from the saved job"}>{reqs.map((requirement, index) => <li key={index} dir="auto">{requirement}</li>)}</ul> : <>
@@ -4979,7 +5196,11 @@ function WorkspaceHome() {
           </div>
 
           {searchProfile.lastSearchedAt && !showSearchResults && <div className="search-return-capture"><strong>{language === "he" ? "ממשיכים מהחיפוש הקודם" : "Continue your search"}</strong><p>{searchProfile.role} · {[searchProfile.location, localizedSearchFilter(searchProfile.country, language)].filter(Boolean).join(", ")}</p><button type="button" className="secondary-button" disabled={!resolvedSearch.role || !resolvedSearch.country || resolvedSearch.country === "Other"} onClick={runJobSearch}>{language === "he" ? "פתיחת המקורות עם ההעדפות השמורות" : "Open sources with saved preferences"}</button><a className="secondary-button" href={`/find?lang=${language}&q=${encodeURIComponent(searchProfile.role)}&country=${encodeURIComponent(searchProfile.country)}&city=${encodeURIComponent(searchProfile.location)}&searchedAt=${encodeURIComponent(searchProfile.lastSearchedAt || "")}`}>{language === "he" ? "שינוי חיפוש" : "Edit search"}</a></div>}
-          {searchTasks.length > 0 && <section className="mt-5 space-y-3" aria-label={language === "he" ? "משימות החיפוש" : "Search tasks"}><h3>{language === "he" ? "משימות החיפוש שלכם" : "Your search tasks"}</h3>{searchTasks.map((task) => <article className="content-card" key={task.id}><strong>{task.role} · {task.location}</strong><p>{task.action}</p><small>{task.due ? formatDate(language, task.due, true) : (language === "he" ? "ללא מועד" : "No date")}</small><button className="secondary-button" onClick={() => setSearchTasks((items) => items.map((item) => item.id === task.id ? { ...item, completed: !item.completed } : item))} type="button">{task.completed ? (language === "he" ? "בוצע · פתיחה מחדש" : "Done · reopen") : (language === "he" ? "סימון כבוצע" : "Mark done")}</button></article>)}</section>}
+          {searchTasks.length > 0 && <section className="mt-5 space-y-3" aria-label={language === "he" ? "משימות החיפוש" : "Search tasks"}><h3>{language === "he" ? "משימות החיפוש שלכם" : "Your search tasks"}</h3>{searchTasks.map((task) => <article className="content-card" key={task.id} id={`search-task-${task.id}`} tabIndex={-1}><strong>{task.role} · {task.location}</strong><p>{task.action}</p><small>{task.due ? formatDate(language, task.due, true) : (language === "he" ? "ללא מועד" : "No date")}</small><button className="secondary-button" onClick={() => {
+    const next=searchTasks.map(item=>item.id===task.id?{...item,completed:!item.completed}:item);
+    if(recommendedTarget.current===task.id&&!task.completed){try{workspaceStorage().setItem(SEARCH_TASKS_KEY,JSON.stringify(next));phase2Observe('recommended_action_completed');recommendedTarget.current=null;}catch{/* No completion event on a failed write. */}}
+    setSearchTasks(next);
+  }} type="button">{task.completed ? (language === "he" ? "בוצע · פתיחה מחדש" : "Done · reopen") : (language === "he" ? "סימון כבוצע" : "Mark done")}</button></article>)}</section>}
 
           {expandedTools.search && (<div className={`advanced-section-body mobile-search-flow mobile-search-flow-${searchStep}`}>
 
@@ -5247,9 +5468,9 @@ function WorkspaceHome() {
         </div>
       </Modal>}
 
-      {nextActionLoop && nextActionLoopApplication && <Modal title={language === "he" ? "מעולה. מה הצעד הבא?" : "Nice work. What comes next?"} description={`${nextActionLoopApplication.role} · ${nextActionLoopApplication.company}`} onClose={dismissCompletionLoop} closeLabel={language === "he" ? "סגירת בחירת הפעולה הבאה" : "Close next-action choice"}>
+      {nextActionLoop && nextActionLoopApplication && <Modal title={nextActionLoop.completedAction?(language === "he" ? "מה הצעד הבא?" : "What’s the next move?"):(language==='he'?'תזכורת למעקב':'Follow-up reminder')} description={`${nextActionLoopApplication.role} · ${nextActionLoopApplication.company}`} onClose={dismissCompletionLoop} closeLabel={language === "he" ? "סגירת בחירת הפעולה הבאה" : "Close next-action choice"}>
         <div className="completion-loop">
-          <div className="completion-loop-success"><CheckCircle2 className="h-5 w-5" /><span><strong>{language === "he" ? "הפעולה הושלמה" : "Action completed"}</strong><small>{nextActionLoop.completedAction || (language === "he" ? "ההתקדמות נשמרה" : "Your progress is saved")}</small></span></div>
+          {nextActionLoop.completedAction&&<div className="completion-loop-success"><CheckCircle2 className="h-5 w-5" /><span><strong>{language === "he" ? "הפעולה הושלמה" : "Action completed"}</strong><small>{nextActionLoop.completedAction}</small></span></div>}
           <fieldset><legend>{language === "he" ? "בחרו פעולה אחת" : "Choose one next move"}</legend><div className="completion-loop-options">{nextActionLoopOptions.map((option) => <button aria-pressed={nextActionLoop.nextAction === option} className={nextActionLoop.nextAction === option ? "is-selected" : ""} key={option} onClick={() => setNextActionLoop((current) => current ? { ...current, nextAction: option } : current)} type="button">{option}</button>)}</div></fieldset>
           <Field label={language === "he" ? "או כתבו פעולה משלכם" : "Or write your own"}><input autoFocus className="form-control" onChange={(event) => setNextActionLoop((current) => current ? { ...current, nextAction: event.target.value } : current)} value={nextActionLoop.nextAction} /></Field>
           <Field label={language === "he" ? "מתי ממשיכים?" : "When will you continue?"}><input className="form-control" onChange={(event) => setNextActionLoop((current) => current ? { ...current, due: event.target.value } : current)} type="datetime-local" value={nextActionLoop.due} /></Field>
@@ -5282,7 +5503,7 @@ function WorkspaceHome() {
               <div className="job-track-actions"><button className="primary-button job-track-submit" onClick={() => saveQuickAdd()} type="button"><CheckCircle2 className="h-4 w-4" />{applicationDraft.status === "Applied" ? (language === "he" ? "שמירה וסימון כהוגשה" : "Save as applied") : (language === "he" ? "שמירה למעקב" : "Save to tracking")}</button></div>
             </> : smartCaptureStep === "link" ? <>
               <div className="smart-capture-icon"><WandSparkles className="h-7 w-7" /></div>
-              <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input autoFocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
+              <Field label={language === "he" ? "קישור למשרה" : "Job URL"}><input data-modal-autofocus className="form-control" onChange={(event) => { setSmartCaptureUrl(event.target.value); setSmartCaptureError(""); }} onKeyDown={(event) => { if (event.key === "Enter") smartCaptureApplication(); }} placeholder="https://www.linkedin.com/jobs/view/…" type="url" value={smartCaptureUrl} /></Field>
               <button type="button" className="secondary-button w-full" onClick={async () => { try { const value = await navigator.clipboard.readText(); if (!/^https?:\/\//i.test(value.trim())) { setSmartCaptureError(language === "he" ? "בלוח ההעתקה לא נמצא קישור למשרה." : "No job URL found on your clipboard."); return; } setSmartCaptureUrl(value.trim()); setSmartCaptureError(""); } catch { setSmartCaptureError(language === "he" ? "לא ניתן לקרוא מהלוח. הדביקו את הקישור בשדה למעלה." : "Clipboard access unavailable. Paste the link above."); } }} >{language === "he" ? "הדבקת קישור מהלוח" : "Paste link from clipboard"}</button>
               <p className="text-xs text-slate-400">{language === "he" ? "בחלק מאתרי המשרות CARVIO יכול לזהות תפקיד ומיקום באופן אוטומטי. אם המידע אינו זמין, משלימים רק את החסר." : "CARVIO can detect role and location from some job boards. Fill only what cannot be verified."}</p>
               <details className="smart-capture-optional"><summary>{language === "he" ? "הוספת תיאור המשרה (אופציונלי)" : "Add the job description (optional)"}</summary><Field label={language === "he" ? "תיאור המשרה" : "Job description"}><textarea className="form-control smart-capture-description" onChange={(event) => setSmartCaptureText(event.target.value)} placeholder={language === "he" ? "אפשר להדביק את תוכן המודעה כדי לשמור צילום מצב ולזהות דרישות." : "Paste the listing to keep a snapshot and detect requirements."} value={smartCaptureText} /></Field></details>
@@ -5402,6 +5623,7 @@ function WorkspaceHome() {
           <div className="application-workspace application-workspace-v2">
             <header><span aria-hidden="true" className={`application-company-logo ${workspaceApplication.logoUrl ? "application-company-logo-image" : ""}`} style={workspaceApplication.logoUrl ? { backgroundImage: `url("${workspaceApplication.logoUrl}")` } : undefined}>{workspaceApplication.logoUrl ? "" : workspaceApplication.company.slice(0, 1)}</span><div><span className={statusStyles[workspaceApplication.status]}>{statusLabel(workspaceApplication.status)}</span><h3>{workspaceApplication.role}</h3><p>{workspaceApplication.company}{workspaceApplication.location ? ` · ${workspaceApplication.location}` : ""}</p></div><i className={trafficLightMeta[workspaceApplication.trafficLight].dot} /></header>
             <section className="workspace-next-action"><div><span>⚡ {language === "he" ? "הפעולה המומלצת עכשיו" : "Recommended now"}</span><strong>{workspaceApplication.nextStep || (language === "he" ? "הגדירו את הצעד הבא" : "Define the next move")}</strong><small>{workspaceApplication.nextStepDue ? formatDate(language, workspaceApplication.nextStepDue) : (language === "he" ? "ללא תאריך יעד" : "No due date")}</small><p className="workspace-action-reason"><CircleHelp className="h-4 w-4" /><span><b>{language === "he" ? "למה עכשיו?" : "Why this?"}</b>{workspaceActionReason(workspaceApplication, language)}</span></p></div><div className="workspace-primary-action"><button className="workspace-action-primary" onClick={() => workspaceApplication.nextStep ? completeApplicationAction(workspaceApplication) : openEditApplication(workspaceApplication)} type="button">{workspaceApplication.nextStep ? <CheckCircle2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{workspaceApplication.nextStep ? (language === "he" ? "סימון כבוצע" : "Mark done") : (language === "he" ? "הגדרת פעולה" : "Set action")}</button></div></section>
+            {workspaceApplication.status==='Applied'&&workspaceApplication.appliedDate&&Date.now()-Math.max(Date.parse(workspaceApplication.appliedDate)||0,Date.parse(workspaceApplication.lastActivityAt||'')||0)>=7*86_400_000&&<ContextualOffer id={`followup:${workspaceApplication.id}`} label={language==='he'?'אולי הגיע הזמן לבדוק מה קורה עם המועמדות?':'It might be time to check in on this application.'}><button type="button" className="secondary-button" onClick={()=>{phase2Observe('contextual_tool_opened');openOutreachForApplication(workspaceApplication,true);}}>{language==='he'?'הכנת הודעת מעקב':'Draft a follow-up'}</button></ContextualOffer>}
             {workspaceTool && (OFFER_REVIEW_ENABLED || workspaceTool !== "offer") && <button className="primary-button workspace-context-tool" data-application-context-tool={workspaceTool} type="button" onClick={() => {
               if (workspaceTool === "interview") openInterviewPreparation(workspaceApplication, "workspace");
               else if (workspaceTool === "offer") openOfferDecision(workspaceApplication);

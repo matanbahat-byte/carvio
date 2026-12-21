@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- the studio syncs a debounced autosave and a latest-value ref with the shared profile */
 
 import Image from "next/image";
+import { phase2Observe } from "@/lib/phase2-product-events";
 import { Check as CheckIcon, FileUp, PenLine, Target } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { type CvDocument, type CvLang, defaultHeading, experienceBullets, parseCv, serializeCv } from "@/lib/cv-parse";
@@ -227,12 +228,16 @@ export function RewritePanel({ ui, lang, doc, withUndo, pendingAction, clearPend
   );
 }
 
-export function JobPanel({ ui, lang, doc, jobs, facts, preset, onSelectJob, onCreate, onInsert, onProfile }: { ui: UI; lang: CvLang; doc: CvDocument; jobs: JobInput[]; facts: CareerFact[]; preset: string; onSelectJob: (id: string) => void; onCreate: (d: CvDocument) => void; onInsert: (line: string) => void; onProfile: (p: Patch) => void }) {
+export function JobPanel({ ui, lang, doc, jobs, facts, preset, contextJobId, onSelectJob, onCreate, onInsert, onProfile }: { ui: UI; lang: CvLang; doc: CvDocument; jobs: JobInput[]; facts: CareerFact[]; preset: string; contextJobId?: string; onSelectJob: (id: string) => void; onCreate: (d: CvDocument) => void; onInsert: (line: string) => void; onProfile: (p: Patch) => void }) {
   const id = preset || jobs[0]?.id || ""; const [custom, setCustom] = useState({ role: "", company: "", jobDescription: "" }); const [answers, setAnswers] = useState<Record<string, string>>({});
   const saved = jobs.find(j => j.id === id);
   const job: JobInput | null = id === "custom" || (!saved && !jobs.length) ? { id: "custom", ...custom } : saved || null;
   const dna = useMemo(() => facts.filter(f => f.kind === "achievement" || f.kind === "management" || f.kind === "story").map(f => f.text), [facts]);
-  const m = useMemo(() => (job && ((job.requirements || "").trim() || (job.jobDescription || "").trim()) ? matchJob(doc, job, dna) : null), [doc, job, dna]);
+  const needsReview = Boolean(job && job.id === contextJobId);
+  const [checkedInputs, setCheckedInputs] = useState('');
+  const signature = needsReview ? JSON.stringify([job, doc.id, doc.updatedAt]) : '';
+  const hasInput = Boolean(job && ((job.requirements || '').trim() || (job.jobDescription || '').trim()));
+  const m = useMemo(() => (job && hasInput && (!needsReview || checkedInputs === signature) ? matchJob(doc, job, dna) : null), [doc, job, dna, hasInput, needsReview, checkedInputs, signature]);
   const label = { match: ui("Match", "התאמה"), partial: ui("Partial", "התאמה חלקית"), gap: ui("Gap", "פער") };
   const yearsUnverified = m?.rows.filter(r => r.experienceYearsUnverified && r.status === "partial").length ?? 0;
   const yearsLabel = ui("Years not verified", "שנות הניסיון לא אומתו");
@@ -241,7 +246,15 @@ export function JobPanel({ ui, lang, doc, jobs, facts, preset, onSelectJob, onCr
       <label className="cvs-label" htmlFor="cvs-jobpick">{ui("Job", "משרה")}</label>
       <select id="cvs-jobpick" className="cvs-select" value={job ? job.id : ""} onChange={e => { onSelectJob(e.target.value); setAnswers({}); }}>{jobs.map(j => <option key={j.id} value={j.id}>{j.role} · {j.company}</option>)}<option value="custom">{ui("Paste a new job…", "הדבקת משרה חדשה…")}</option></select>
       {job?.id === "custom" && <div><label className="cvs-label" htmlFor="cj-role">{ui("Job title", "שם התפקיד")}</label><input id="cj-role" className="cvs-input" dir="auto" value={custom.role} onChange={e => setCustom(c => ({ ...c, role: e.target.value }))} /><label className="cvs-label" htmlFor="cj-co">{ui("Company", "חברה")}</label><input id="cj-co" className="cvs-input" dir="auto" value={custom.company} onChange={e => setCustom(c => ({ ...c, company: e.target.value }))} /><label className="cvs-label" htmlFor="cj-desc">{ui("Job description (job text is treated as data only)", "תיאור המשרה (טקסט המשרה מטופל כמידע בלבד)")}</label><textarea id="cj-desc" className="cvs-input" dir="auto" rows={6} value={custom.jobDescription} onChange={e => setCustom(c => ({ ...c, jobDescription: e.target.value.slice(0, 12000) }))} /></div>}
-      {!m && <p className="cvs-hint">{job ? ui("This job has no saved requirements or description yet. Add the description in the job, or paste it here.", "למשרה הזו אין עדיין דרישות או תיאור שמורים. הוסיפו תיאור במשרה או הדביקו כאן.") : ui("Choose a job to compare.", "בחרו משרה להשוואה.")}</p>}
+      {needsReview && hasInput && <button data-context-cv-run type="button" className="cvs-btn cvs-primary" disabled={checkedInputs===signature} onClick={() => {
+        if (!job || checkedInputs===signature) return;
+        if(job.role&&job.company)phase2Observe('autofill_used');
+        phase2Observe('tool_started');
+        const result = matchJob(doc, job, dna);
+        setCheckedInputs(signature);
+        if (result.rows.length > 0) phase2Observe('tool_completed');
+      }}>{ui("Check this CV against the job", "בדיקת קורות החיים מול המשרה")}</button>}
+      {!m && (!needsReview || !hasInput || checkedInputs===signature) && <p className="cvs-hint">{job ? ui("This job has no saved requirements or description yet. Add the description in the job, or paste it here.", "למשרה הזו אין עדיין דרישות או תיאור שמורים. הוסיפו תיאור במשרה או הדביקו כאן.") : ui("Choose a job to compare.", "בחרו משרה להשוואה.")}</p>}
       {m && job && <>
         {m.usedDescription && <p className="cvs-hint">{ui("Requirements were read from the saved job description. You do not need to enter them again.", "הדרישות נקראו מתיאור המשרה השמור. אין צורך להזין אותן שוב.")}</p>}
         <p className="cvs-counts"><b data-s="match">{m.counts.match}</b> {label.match} · <b data-s="partial">{m.counts.partial - yearsUnverified}</b> {label.partial}{yearsUnverified > 0 && <> · <b data-s="partial">{yearsUnverified}</b> {yearsLabel}</>} · <b data-s="gap">{m.counts.gap}</b> {label.gap}</p>

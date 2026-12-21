@@ -46,35 +46,48 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
   report.push({name,label,...scan});
   await writeFile(`${output}/report.json`,JSON.stringify(report,null,2));
  };
+ const he=language==='he', mobile=viewport.width<768;
+ const mobileDock=()=>page.locator('.calm-mobile-nav');
+ const shortcut=(name)=>page.locator('.phase2-mobile-utility').getByRole('button',{name,exact:true});
+ const dockButton=(name)=>mobileDock().getByRole('button',{name,exact:true});
  const navigate=async index=>{
-  if(viewport.width>=768)await page.locator('.calm-desktop-nav .calm-nav-button').nth(index).click();
-  else if(index<4){const positions=[0,2,1,3];await page.locator('.calm-mobile-nav button').nth(positions[index]).click();}
-  else{await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').nth(index===4?2:3).click();}
+  if(!mobile){await page.locator('.calm-desktop-nav .calm-nav-button').nth(index).click();return;}
+  if(index===0)await shortcut(he?'סקירה':'Overview').click();
+  if(index===1)await dockButton(he?'הגשות':'Applications').click();
+  // Keep visual coverage for the internal search panel as well as the public Search dock.
+  if(index===2){await page.goto(`${base}/?workspace=1&demo=1&view=search&lang=${language}`);await page.locator('#job-search').waitFor({state:'visible'});}
+  if(index===3)await shortcut(he?'קשרים':'Network').click();
+  if(index===4)await dockButton(he?'כלים':'Tools').click();
+  if(index===5)await shortcut(he?'תובנות':'Insights').click();
  };
  const closeDialog=async()=>{await page.keyboard.press('Escape');const dialog=page.getByRole('dialog').filter({visible:true}).last();if(await dialog.isVisible().catch(()=>false)){const close=dialog.getByRole('button',{name:/close|סגיר/i}).first();if(await close.isVisible().catch(()=>false))await close.click();}};
  await page.goto(`${base}/`);await page.locator('.carvio-welcome').waitFor();await capture('landing');
- if(viewport.width<768){
+ if(mobile){
    const mobileNav=page.locator('.carvio-welcome .calm-mobile-nav');
    await mobileNav.waitFor({state:'visible'});
-   assert.equal(await mobileNav.locator('button').count(),6,name+': welcome screen must have six bottom tabs');
+   assert.equal(await mobileNav.locator('a,button').count(),4,name+': welcome screen must have four bottom tabs');
    const position=await mobileNav.boundingBox();
    assert.ok(position&&position.y>=viewport.height-140&&position.y+position.height<=viewport.height+2,name+': welcome navigation must sit at viewport bottom');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': welcome nav overflow');
-   await mobileNav.locator('button').nth(5).click();
-   const moreMenu=page.locator('.carvio-welcome .mobile-more-menu');
-   await moreMenu.waitFor({state:'visible'});
-   await capture('landing-more');
-   await moreMenu.locator('button').nth(2).click();
-   await page.locator('.tools-picker').waitFor({state:'visible'});
-   assert.equal(await page.locator('.calm-mobile-nav button').count(),6,name+': tabs must remain after entering Tools');
-   for(const [tab,target] of [[2,'#applications'],[1,'#job-search'],[3,'#networking'],[0,'#dashboard']]){
-     await page.goto(`${base}/?welcome=1`);
-     await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
-     await page.locator('.carvio-welcome .calm-mobile-nav button').nth(tab).click();
+   for(const target of await mobileNav.locator('a,button').all()) assert.ok((await target.boundingBox()).height>=44,name+': accessible mobile target');
+   await mobileNav.getByRole('link',{name:he?'חיפוש':'Search',exact:true}).click();
+   await page.waitForURL(u=>u.pathname==='/find');
+   await page.locator('form[data-find-search] input[name=q]').waitFor({state:'visible'});
+   assert.equal(await page.locator('form[data-find-search] input[name=q]').inputValue(),'');
+   await capture('landing-public-search');
+   for(const [label,view,target] of [[he?'שמורות':'Saved','saved','#applications'],[he?'הגשות':'Applications','applications','#applications'],[he?'כלים':'Tools','tools','.tools-picker']]){
+     await page.goto(`${base}/?welcome=1&lang=${language}`);
+     await mobileNav.waitFor({state:'visible'});
+     await mobileNav.getByRole('button',{name:new RegExp('^'+label)}).click();
      await page.locator(target).waitFor({state:'visible'});
-     if(tab===1)assert.ok(await page.locator('#job-search input[list="carvio-role-options"]').isVisible(),name+': search form should be ready before a query');
-     assert.equal(new URL(page.url()).searchParams.get('workspace'),'1',name+': welcome tab must enter workspace');
+     const u=new URL(page.url());assert.equal(u.searchParams.get('workspace'),'1',name+': welcome tab must enter workspace');
+     assert.equal(u.searchParams.get('view'),view,name+': correct workspace view');
+     assert.equal(await mobileDock().locator('a,button').count(),4,name+': tabs remain in the workspace');
+     assert.equal(await mobileDock().locator('[aria-current=page]').count(),1,name+': one current tab');
    }
+   await navigate(3);await page.locator('#networking').waitFor({state:'visible'});
+   await navigate(0);await page.locator('#dashboard').waitFor({state:'visible'});
+   await capture('mobile-workspace-shortcuts');
  }
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  if(!process.env.CARVIO_VISUAL_REPORT_ONLY)assert.equal(await page.evaluate(()=>document.documentElement.dataset.carvioTheme),'light',name+': legacy theme overrode light');
@@ -87,11 +100,11 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
  }
  // Settings, privacy and feedback dialogs use existing navigation only.
  if(viewport.width>=768)await page.getByRole('button',{name:/^Settings and backup$|^הגדרות וגיבוי$/}).first().click();
- else{await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').last().click();}
+ else await shortcut(he?'הגדרות':'Settings').click();
  await capture('settings');
  for(const [index,label] of [[1,'privacy'],[2,'feedback']]){await page.locator('.calm-setting-button').nth(index).click();await capture(label);await closeDialog();}
  await navigate(0);await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();await capture('appearance');await page.getByRole('button',{name:language==='he'?'צבעים ונגישות':'Colors and accessibility'}).click();
- if(viewport.width<768){await page.locator('.calm-mobile-nav button').nth(5).click();await page.locator('.mobile-more-menu button').first().click();await page.getByRole('dialog').waitFor();await capture('quick-add');await page.keyboard.press('Escape');}
+ if(mobile){await navigate(1);await page.getByRole('button',{name:he?'הוספה למעקב':'Add to tracking',exact:true}).first().click();await page.getByRole('dialog').waitFor();await capture('quick-add');await closeDialog();}
  await page.reload();await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(['carvio.applications.v1','carvio.contacts.v1','carvio.resumes.v1'].map(key=>[key,sessionStorage.getItem(key)]))),storedData,name+': visual navigation changed saved data');
  await page.goto(`${base}/find?q=Software+Engineer&country=Israel&city=Tel+Aviv&lang=${language}`);await capture('public-search');assert.equal(await page.locator('main').getAttribute('dir'),language==='he'?'rtl':'ltr');

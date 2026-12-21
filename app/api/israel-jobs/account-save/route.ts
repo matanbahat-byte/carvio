@@ -82,7 +82,7 @@ export async function POST(request:NextRequest){
       const readback=post.data.workspace_data.applications as StoredIndexedApplication[];
       if(input.action==='save'&&!readback.some(a=>a.id===id&&indexedMatch(a,job.id,urlKey)))return respond({error:'unverified'},503);
       if(input.action==='undo'&&readback.some(a=>a.id===existing?.id))return respond({error:'unverified'},503);
-      return respond({...indexedSummary(readback),result:input.action==='save'?'saved':'removed',...(input.action==='save'?{receipt:id}:{})});
+      return respond({...indexedSummary(readback),result:input.action==='save'?'saved':'removed',...(input.action==='save'?{receipt:id,firstWorkspaceSave:apps.length===0}:{})});
     }
     return respond({error:'conflict'},409);
   }catch{return respond({error:'unavailable'},503);}

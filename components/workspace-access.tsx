@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { LandingPublicSearch } from "@/components/landing-public-search";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+
+const WorkspaceIdentity = createContext<string|null>(null);
+export const useWorkspaceIdentity = () => useContext(WorkspaceIdentity);
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
 export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
@@ -86,7 +89,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
     } catch (error) { setMessage(authErrorMessage(error, language)); setBusy(false); }
   }
 
-  if (access === "ready" && !searchInProgress) return <div key={identity || "local"}>{children}</div>;
+  if (access === "ready" && !searchInProgress) return <WorkspaceIdentity.Provider key={identity || "local"} value={identity}>{children}</WorkspaceIdentity.Provider>;
   if (access === "loading" || (access === "ready" && searchInProgress)) return <main className="access-shell" aria-label="Public job search">
     <div className="mx-auto w-full max-w-xl text-center" onInputCapture={() => setSearchInProgress(true)}>
       <p className="access-shell-brand !mb-3">CARVIO</p>

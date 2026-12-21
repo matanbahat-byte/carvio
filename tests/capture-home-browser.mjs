@@ -5,7 +5,7 @@ let launch={headless:true};if(process.env.CARVIO_CHROMIUM_PACKAGE){const {defaul
 const browser=await chromium.launch(launch),base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:3120';
 await mkdir('artifacts/capture-home',{recursive:true});
 try{
-for(const language of ['he','en'])for(const width of [390,1440]){
+for(const language of ['he','en'])for(const width of [320,360,390,430,768,1440]){
  const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await context.addInitScript(language=>{sessionStorage.setItem('carvio.language.v1',JSON.stringify(language));},language);
@@ -25,12 +25,30 @@ for(const language of ['he','en'])for(const width of [390,1440]){
  await page.locator('#capture-role').fill('QA Reviewed Engineer');
  await dialog.getByRole('button',{name:language==='he'?'שמירת המשרה':'Save job',exact:true}).click();
  await page.getByRole('heading',{name:language==='he'?'המשרה נשמרה':'Job saved',exact:true}).waitFor();
- assert.equal(await count(),before+1);await page.keyboard.press('Escape');
+ const assertReturnedFocus=async()=>{
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  assert.ok(await entry.evaluate(button=>button===document.activeElement),'Closing returns keyboard focus to the capture button');
+  assert.ok(await entry.evaluate(button=>{const r=button.getBoundingClientRect();return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'Returned focus and button center are clear of the dock');
+ };
+ assert.equal(await count(),before+1);await page.keyboard.press('Escape');await assertReturnedFocus();
  dialog=await open(url);await page.getByRole('heading',{name:language==='he'?'המשרה נשמרה':'Job saved',exact:true}).waitFor();assert.equal(await count(),before+1,'Duplicate URL must reuse the record');await page.keyboard.press('Escape');
  dialog=await open('https://www.linkedin.com/jobs/view/999999999');
  await page.locator('#capture-role').waitFor();await page.locator('#capture-role').fill('QA Manual Role');await page.locator('#capture-company').fill('QA Manual Company');
  await dialog.getByRole('button',{name:language==='he'?'שמירת המשרה':'Save job',exact:true}).click();await page.getByRole('heading',{name:language==='he'?'המשרה נשמרה':'Job saved',exact:true}).waitFor();assert.equal(await count(),before+2);await page.keyboard.press('Escape');
  dialog=await open('https://www.linkedin.com/jobs/search/?keywords=Engineer');await dialog.getByRole('alert').waitFor();assert.equal(await count(),before+2);await page.keyboard.press('Escape');
+ await entry.focus();await page.keyboard.press('Enter');
+ const keyboardDialog=page.getByRole('dialog');await keyboardDialog.waitFor();await page.keyboard.press('Tab');
+ assert.ok(await keyboardDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'Keyboard focus stays in the capture dialog');
+ const hasDialogFocus=()=>keyboardDialog.evaluate(dialog=>dialog.contains(document.activeElement));
+ await entry.evaluate(button=>button.focus());
+ assert.ok(await hasDialogFocus(),'The top dialog recaptures focus from the underlying trigger');
+ const firstControl=keyboardDialog.locator('button').first();
+ const lastControl=keyboardDialog.getByRole('button',{name:language==='he'?'בדיקת הפרטים':'Review details',exact:true});
+ await firstControl.focus();await page.keyboard.press('Shift+Tab');
+ assert.ok(await lastControl.evaluate(button=>button===document.activeElement),'Shift+Tab wraps to the last visible control');
+ await page.keyboard.press('Tab');
+ assert.ok(await firstControl.evaluate(button=>button===document.activeElement),'Tab wraps to the first visible control');
+ await page.keyboard.press('Escape');await assertReturnedFocus();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:`artifacts/capture-home/${language}-${width}.png`,fullPage:true});
  assert.deepEqual(errors,[]);console.log(`PASS capture ${language} ${width}: direct home entry, review, edit, save, duplicate, manual fallback, invalid link`);

@@ -1,3 +1,4 @@
+import {PHASE2_PREFIX, phase2ObservedStage} from "./growth-phase2-stages.ts";
 import {isPhase1ObservedStage} from "./growth-phase1-stages.ts";
 import { sanitizeAnalyticsProperties, type AnalyticsProperties } from "./product-analytics.ts";
 
@@ -40,12 +41,14 @@ export function createAnalyticsDelivery(options: {
     enqueue(eventName: string, properties: Record<string, unknown> = {}, eventId?: string) {
       // Do not infer which account owns interactions captured before auth resolves.
       if (!owner || !eventName.trim()) return;
-      const phase1 = isPhase1ObservedStage(eventName);
-      if (phase1 && options.phase1Enabled !== true) return;
+      const phase2 = phase2ObservedStage(eventName);
+      if (eventName.startsWith(PHASE2_PREFIX) && phase2 === null) return;
+      const previewStage = isPhase1ObservedStage(eventName) || phase2 !== null;
+      if (previewStage && options.phase1Enabled !== true) return;
       try {
         queue = [...queue.slice(-99), {
           id: eventId || options.id(), user_id: owner, event_name: eventName.slice(0, 80),
-          properties: phase1 ? {} : sanitizeAnalyticsProperties(properties), created_at: new Date().toISOString(),
+          properties: previewStage ? {} : sanitizeAnalyticsProperties(properties), created_at: new Date().toISOString(),
         }];
       } catch { /* Broken optional identifiers/properties must not break an interaction. */ }
     },

@@ -11592,3 +11592,40 @@ html[data-carvio-theme="light"] .insight-donut-core,
 .carvio-shell .calm-mobile-nav:has([data-insights-tab]),
 .calm-mobile-nav:has([data-insights-tab]) { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0.05rem !important; }
 .calm-mobile-nav:has([data-insights-tab]) > button:not(.calm-quick-add) { padding-inline: 0.1rem; font-size: 0.56rem; }
+
+/* Phase 2: one compact touch dock, shared between the workspace and index. */
+.phase2-mobile-nav,.phase2-mobile-utility{display:none}
+.phase2-returning{display:grid;gap:.9rem;margin-block:.5rem 1rem;padding:clamp(.75rem,3vw,1.4rem);min-width:0;border:1px solid #a7ddd0;border-radius:1.25rem;background:#f3fcf9;color:#173d37;overflow-wrap:anywhere}
+.phase2-returning h2{font-size:clamp(1.2rem,5vw,1.6rem);line-height:1.2;color:#183d3a;font-weight:800}
+.phase2-return-kicker{font-size:.75rem;font-weight:750;color:#245e54;margin-bottom:.25rem}
+.phase2-return-fresh,.phase2-return-row{display:flex;justify-content:space-between;align-items:center;gap:.3rem .7rem;flex-wrap:wrap;min-width:0;background:white;border:1px solid #cae7de;border-radius:.75rem;padding:.4rem .65rem}
+.phase2-return-fresh p{font-size:.82rem;color:#365d56}
+.phase2-text-control,.phase2-recommend-button{display:inline-flex;min-height:44px;max-width:100%;align-items:center;gap:.45rem;text-align:start;font-size:.88rem;font-weight:650;color:#07584f;overflow-wrap:anywhere}
+.phase2-text-control{text-decoration:underline;text-underline-offset:3px}
+.phase2-recommend-button{flex:1 1 11rem}
+.phase2-recommend-button svg{flex:none}
+.phase2-recommend-button small{display:block;white-space:normal;font-weight:500;color:#456057}
+.phase2-context-input{width:100%;display:block;min-width:0;min-height:44px;border:1px solid #86baad;border-radius:.65rem;background:white;padding:.45rem .6rem;font-size:1rem;font-weight:400;color:#163d36}
+.phase2-context-input:disabled{background:#e9f3ef;color:#40665b}
+.phase2-saved-title{font-weight:750;font-size:1.15rem;color:#0f4f45;margin-bottom:.45rem}
+.phase2-saved-pulse{animation:phase2-saved-pulse 190ms ease-out}
+@keyframes phase2-saved-pulse{from{transform:scale(.985);background:#c9f4e8}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.phase2-saved-pulse{animation:none}}
+@media(max-width:767px){
+  .phase2-bottom-safe{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))!important}
+  html:has(.phase2-mobile-nav){scroll-padding-block-end:calc(5.5rem + env(safe-area-inset-bottom,0px))}
+  /* Keep the public dock out of the manual form even when a text input loses focus. */
+  body:has(#track-job[open], #track-job > summary:focus-visible) .phase2-public-navigation{display:none!important}
+  .calm-mobile-nav.phase2-mobile-nav,.phase2-public-navigation.phase2-mobile-nav{display:grid;position:fixed!important;z-index:35;top:auto!important;bottom:max(.4rem,env(safe-area-inset-bottom,0px))!important;left:max(.45rem,env(safe-area-inset-left,0px))!important;right:max(.45rem,env(safe-area-inset-right,0px))!important;width:auto!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.15rem!important;padding:.25rem!important;min-height:54px;border:1px solid #afd9ce!important;border-radius:.9rem;background:#fbfffd!important;color:#24554c!important;box-shadow:0 -5px 18px #17483b15;transform:none!important}
+  .phase2-mobile-nav > :is(button,a){min-width:0!important;min-height:48px!important;padding:.15rem!important;display:flex!important;flex-direction:column;gap:.15rem;align-items:center;justify-content:center;font-size:clamp(.67rem,2.5vw,.84rem)!important;line-height:1.1;white-space:normal!important;text-align:center;color:#24554c!important;border-radius:.6rem;overflow-wrap:anywhere;text-decoration:none}
+  .phase2-mobile-nav > .calm-mobile-tab-active{color:#093f37!important;background:#d1f6ea!important;font-weight:800}
+  .phase2-mobile-nav > :is(button,a) > span{display:flex;max-width:100%;align-items:center;justify-content:center;gap:.2rem;white-space:normal!important}
+  .phase2-nav-count{font-size:.66rem;border-radius:999px;padding:.15rem .24rem;background:#187066;color:white;line-height:1}
+  .phase2-mobile-utility{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.1rem .5rem;margin-bottom:.35rem;color:#14574e}
+  .phase2-mobile-utility button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:.25rem;padding:.25rem;font-size:.82rem;font-weight:650;color:#14574e}
+  body:has(input:focus,textarea:focus,select:focus,dialog[open],.modal-overlay) .phase2-mobile-nav{display:none!important}
+  .phase2-bottom-safe :is(input:not([type=checkbox]):not([type=radio]), select, textarea){font-size:1rem}
+}
+
+/* Status feedback must not cover the next action inside its attached dialog. */
+body:has(.modal-overlay) .toast{visibility:hidden}

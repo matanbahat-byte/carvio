@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type
 import { emitProductEvent } from "@/lib/product-analytics";
 import { storeIndexedSearchAttempt, INDEXED_SEARCH_ATTEMPT } from "@/lib/indexed-search-analytics";
 import { SEARCH_UTM_KEYS } from "@/lib/public-search-context";
+import { FIND_RADAR_RECEIPT } from "@/lib/phase2-radar-offer";
+import { SEARCH_RECEIPT_KEY } from "@/lib/phase2-returning";
 import { publicSearchHandoffProfile } from "@/lib/job-search";
 import { LOCAL_WORKSPACE_OWNER_KEY } from "@/lib/workspace-access";
 
@@ -68,6 +70,7 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     setPending(true);
     emitProductEvent("phase1_search_submitted");
     try{
+      sessionStorage.setItem(FIND_RADAR_RECEIPT,searchedAt);
       const hidden=form.elements.namedItem(INDEXED_SEARCH_ATTEMPT) as HTMLInputElement|null;
       const id=crypto.randomUUID();
       if(hidden&&storeIndexedSearchAttempt(sessionStorage,role,id,Date.now())){hidden.value=id;hidden.disabled=false;}
@@ -75,7 +78,8 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     try {
       // Public pages must never overwrite a workspace owned by a signed-in account.
       // The explicit URL handoff is applied only after the workspace access gate.
-      if (localStorage.getItem(LOCAL_WORKSPACE_OWNER_KEY)) return;
+      const owner = localStorage.getItem(LOCAL_WORKSPACE_OWNER_KEY);
+      if (owner) { sessionStorage.setItem(SEARCH_RECEIPT_KEY, JSON.stringify({owner,at:searchedAt})); return; }
       const profile = publicSearchHandoffProfile(role, countries[country] || country, cities[city] || city, searchedAt);
       localStorage.setItem("carvio.search-profile.v1", JSON.stringify(profile));
     } catch { /* Native GET navigation and URL handoff still work without storage. */ }
