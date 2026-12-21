@@ -11,7 +11,11 @@ try{for(const {i,language,width}of scenarios){
  for(const [name,value]of [['q',role],['country',country],['city',city]])name==='country' ? await page.locator('select[name=country]').selectOption(({ישראל:'Israel',גרמניה:'Germany',הולנד:'Netherlands',אירלנד:'Ireland',ספרד:'Spain',פורטוגל:'Portugal',קנדה:'Canada',בלגיה:'Belgium','ארצות הברית':'United States',italy:'Italy',israel:'Israel'})[value]||value) : await page.locator(`input[name=${name}]`).fill(value);
  await Promise.all([page.waitForURL(u=>u.searchParams.get('q')===role&&u.hash===''&&u.searchParams.has('searchedAt')),page.locator('form[data-find-search] button[type=submit]').click()]);
  const links=await page.locator('[data-search-provider]').evaluateAll(els=>els.map(el=>({id:el.dataset.searchProvider,url:el.href})));
- assert.equal(links.length,5);assert.deepEqual(links.slice(0,3).map(l=>l.id),['linkedin','indeed','glassdoor']);await page.locator('#search-sources details').first().locator('summary').click();
+ assert.equal(links.length,5);assert.deepEqual(links.slice(0,3).map(l=>l.id),['linkedin','indeed','glassdoor']);
+ const outer=page.locator('details:has(> #search-sources)'),hasMatches=await page.locator('[data-find-indexed-job]').count()>0;
+ assert.equal(await outer.evaluate(el=>el.open),!hasMatches,'External sources open without index results, collapsed when there are results');
+ if(hasMatches)await outer.locator(':scope > summary').click();
+ await page.locator('#search-sources details').first().locator('summary').click();
  const sourceText=await page.locator('#search-sources').innerText();
  const externalSearchNote=language==='he'?'הקישורים פותחים חיפוש באתר אחר, לא מודעת משרה.':'These links open searches on other sites, not individual jobs.';
  const availabilityNote=language==='he'?'בדקו זמינות באתר המקור.':'Check availability at the source.';

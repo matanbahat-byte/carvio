@@ -50,7 +50,7 @@ const subscribeToBrowser = () => () => {};
 const browserSnapshot = () => /Instagram|WhatsApp|LinkedInApp|\bLinkedIn\/|FBAN|FBAV|;\s*wv\)/i.test(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, indexedAuthRedirect, onContinueSignedIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; indexedAuthRedirect?:()=>string|null; onContinueSignedIn?:()=>void }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -88,21 +88,29 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     };
   }, []);
 
+  function readyRedirect() {
+    if(onBeforeSignIn&&!onBeforeSignIn())return null;
+    return indexedAuthRedirect ? indexedAuthRedirect() : `${window.location.origin}/auth/callback`;
+  }
+
   async function signInWithGoogle() {
     const supabase = supabaseRef.current;
     if (!supabase || busy || inAppBrowser) return;
-    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const redirect=readyRedirect();
+    if(!redirect){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    if(indexedAuthRedirect)emitProductEvent("auth_started");
     setBusy(true);
     setMessage("");
     try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true },
+      options: { redirectTo: redirect, skipBrowserRedirect: true },
     });
     if (error) throw error;
     if (data.url) window.location.assign(data.url);
     else throw new Error("Missing sign-in URL");
     } catch (error) {
+      if(indexedAuthRedirect)emitProductEvent("auth_failed");
       setMessage(authErrorMessage(error, language));
     } finally {
       setBusy(false);
@@ -113,20 +121,25 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     event.preventDefault();
     const supabase = supabaseRef.current;
     if (!supabase || !email.trim() || busy || retryAfter > 0) return;
-    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const redirect=readyRedirect();
+    if(!redirect){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    if(indexedAuthRedirect)emitProductEvent("auth_started");
     setBusy(true);
     setMessage("");
     setSentTo("");
     try {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: redirect },
     });
     if (error) throw error;
     setSentTo(email.trim());
     setRetryAfter(60);
-    setMessage(language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed.");
+    setMessage(indexedAuthRedirect
+      ? (language === "he" ? "בדקו את תיבת הדואר עכשיו ופתחו מיד את הקישור באותו דפדפן. אם לא הגיע, בדקו בספאם. המשרה עדיין לא נשמרה." : "Check your inbox now and open the link right away in this same browser. Check spam if needed. The job has not been saved yet.")
+      : (language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed."));
     } catch (error) {
+      if(indexedAuthRedirect)emitProductEvent("auth_failed");
       setMessage(authErrorMessage(error, language));
     } finally {
       setBusy(false);
@@ -136,7 +149,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   if (session) {
     return <div className="welcome-account-access welcome-account-session">
       <span><CheckCircle2 />{language === "he" ? "מחוברים בתור" : "Signed in as"} <strong>{session.user.email}</strong></span>
-      <button className="welcome-google-button" onClick={onContinueLocal} type="button">{language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace"}<ArrowUpRight /></button>
+      <button className="welcome-google-button" onClick={onContinueSignedIn||onContinueLocal} type="button">{onContinueSignedIn ? (language === "he" ? "שמירה למעקב" : "Save to tracking") : (language === "he" ? "כניסה לסביבת העבודה" : "Open my Carvio workspace")}<ArrowUpRight /></button>
     </div>;
   }
 
@@ -144,7 +157,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
-    {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
+    {configured && !onBeforeSignIn && !indexedAuthRedirect && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "בלי סיסמה, בלי כרטיס אשראי. אפשר לעצור בכל רגע" : "No password, no card. Stop anytime"}</li>
@@ -162,7 +175,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
         emailInputRef.current?.focus();
         emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
       }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "או קישור כניסה במייל" : "Or use a secure email link")}</button>}
-      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
+      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p>{indexedAuthRedirect && <p style={{gridColumn:"1 / -1"}}>{he ? "לפני השליחה, פתחו את תיבת המייל בלשונית נוספת באותו דפדפן. אחרי השליחה, פתחו את הקישור מיד." : "Before sending, have your inbox ready in another tab of this browser. Open the link as soon as it arrives."}</p>}<input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
         setEmail(event.target.value);
         if (showEmailInitially && !inlineEmailIntentTracked.current && event.target.value.trim()) {
           inlineEmailIntentTracked.current = true;
@@ -173,9 +186,9 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
-    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : (showEmailInitially ? "Continue without an account" : "Continue on this device without an account")}</button>
+    <button className="welcome-local-button" onClick={onContinueLocal} type="button">{indexedAuthRedirect ? (he ? "חזרה לחיפוש" : "Back to search") : language === "he" ? "המשך ללא חשבון במכשיר הזה" : (showEmailInitially ? "Continue without an account" : "Continue on this device without an account")}</button>
     {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
-    <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
+    {!indexedAuthRedirect&&<small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>}
   </div>;
 }
 

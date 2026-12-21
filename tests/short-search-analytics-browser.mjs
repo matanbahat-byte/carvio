@@ -16,6 +16,8 @@ for(const lang of ['he','en']){
  await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel&searchedAt=2026-11-28T10:00:00Z`);
  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]').some(e=>e.eventName==='search_submitted'));
  await page.reload();await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
+ const sourcesDetails=page.locator('#search-sources').locator('..');
+ if(!await page.locator('[data-search-provider=linkedin]').isVisible())await sourcesDetails.locator('> summary').click();
  const [external]=await Promise.all([context.waitForEvent('page'),page.locator('[data-search-provider=linkedin]').click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
  await page.locator('#track-job > summary').click();await page.locator('#public-track-role').fill('QA role');await page.locator('#public-track-company').fill('QA company');
  await page.locator('form[data-public-job-track] button[type=submit]').click();

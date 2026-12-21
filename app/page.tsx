@@ -10,6 +10,8 @@ import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@
 import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
+import { PhaseOneLandingExposure } from "@/components/phase1-search-feedback";
+import { LandingPublicSearch } from "@/components/landing-public-search";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
 import { dnaEvidenceLines } from "@/lib/career-dna";
@@ -4241,21 +4243,25 @@ function WorkspaceHome() {
     const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
     return (
       <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
+        <PhaseOneLandingExposure />
         <header className="welcome-nav carvio-language-bar" dir="ltr">
           <strong>CARVIO</strong>
           {languageSwitcher}
         </header>
         <section className="welcome-hero">
           <div className="welcome-copy">
-            <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
-            <h1>{language === "he" ? "מצאו משרות." : "Find jobs."}<span>{language === "he" ? "נהלו את ההגשות במקום אחד." : "Track applications in one place."}</span></h1>
-            <p className="welcome-value-line">{language === "he" ? "שמרו משרות, התאימו קורות חיים ודעו למי לחזור." : "Save jobs, tailor your CV and see who to follow up with."}</p>
-            <span className="welcome-free-note">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span>
-            {renderNextStepArea("landing")}
-            <div className="welcome-primary-actions" data-landing-intent={landingIntent}>
-              <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
-              <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
+            <h1>{language === "he" ? "העבודה הבאה שלך מתחילה כאן." : "Your next job starts here."}</h1>
+            <p className="welcome-value-line">{language === "he" ? "חיפוש משרות וכלים לקריירה, במקום אחד ובחינם." : "Job search and career tools, together and free."}</p>
+            <LandingPublicSearch language={language} />
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4" data-landing-intent={landingIntent}>
+              <a href={`/find?lang=${language}`} className="inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline underline-offset-4" data-landing-action="search">{language === "he" ? "לכל אפשרויות החיפוש" : "All search options"}</a>
+              <a href={`/find?lang=${language}#paste-job`} className="inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
             </div>
+            <details className="welcome-signin-details mx-auto w-full max-w-sm" onToggle={(event) => { if (event.currentTarget.open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}>
+              <summary className="mx-auto">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
+              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            </details>
+            {renderNextStepArea("landing")}
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
             <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
@@ -4263,11 +4269,6 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-          <div className="mx-auto w-full max-w-sm px-4 text-center">
-            <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="mx-auto">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
-              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
-            </details>
-          </div>
         <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />
         <section className="welcome-benefits">
           {[

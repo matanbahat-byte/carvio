@@ -1,3 +1,4 @@
+import {isPhase1ObservedStage} from "./growth-phase1-stages.ts";
 export const PRODUCT_EVENT_CHANNEL = "carvio:product-event";
 
 export type AnalyticsProperty = string | number | boolean;
@@ -17,25 +18,18 @@ const allowedProperties = new Set([
   "sessionId",
   "sourceType",
   "status",
+  "usableResult",
 ]);
 
-export function acquisitionChannel(search = "", referrer = "") {
-  const params = new URLSearchParams(search);
-  const tagged = `${params.get("utm_source") || ""} ${params.get("utm_medium") || ""}`.toLowerCase();
-  const source = `${tagged} ${referrer}`.toLowerCase();
-  if (/linkedin/.test(source)) return "linkedin";
-  if (/facebook|fb\b|instagram|meta/.test(source)) return "meta";
-  if (/whatsapp|wa\.me/.test(source)) return "whatsapp";
-  // Campaign partner links use a coarse category, never a partner name or full URL.
-  if (/\bcommunity\b/.test(tagged)) return "community";
-  if (/google|bing|duckduckgo|search/.test(source)) return "search";
-  return referrer || tagged.trim() ? "referral" : "direct";
+export function acquisitionChannel(search = "", referrer = "", origin = "") {
+  return guestAttribution(search, referrer, origin);
 }
 
 export function sanitizeAnalyticsProperties(properties: Record<string, unknown> = {}) {
   return Object.fromEntries(
     Object.entries(properties).filter(
       ([key, value]) => allowedProperties.has(key)
+        && (key !== "usableResult" || typeof value === "boolean")
         && (typeof value === "boolean"
           || (typeof value === "number" && Number.isFinite(value))
           || (typeof value === "string" && value.length <= 128)),
@@ -72,6 +66,36 @@ export function isReturningVisit(lastVisit: string | null, today = localDateKey(
 export function emitProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(PRODUCT_EVENT_CHANNEL, {
-    detail: { eventName, properties: sanitizeAnalyticsProperties(properties) },
+    detail: { eventName, properties: isPhase1ObservedStage(eventName) ? {} : sanitizeAnalyticsProperties(properties) },
   }));
+}
+
+const growthChannels = new Set(["direct", "linkedin", "facebook", "meta", "whatsapp", "community", "search", "referral", "email", "telegram"]);
+export function guestChannel(value: unknown): string | null {
+  return typeof value === "string" && growthChannels.has(value) ? value : null;
+}
+
+/** Map only known categories; never return a URL, arbitrary UTM value, or campaign name. */
+export function guestAttribution(search = "", referrer = "", origin = "") {
+  const params = new URLSearchParams(search);
+  const normalize = (v: string | null) => (v || "").trim().toLowerCase();
+  const source = normalize(params.get("utm_source"));
+  const medium = normalize(params.get("utm_medium"));
+  if (source === "email" || medium === "email") return "email";
+  if (["linkedin", "meta", "whatsapp", "community", "telegram"].includes(source)) return source;
+  if (["facebook", "fb"].includes(source)) return "facebook";
+  if (["instagram", "ig"].includes(source)) return "meta";
+  if (["google", "bing", "duckduckgo"].includes(source)) return "search";
+  if (medium === "community") return "community";
+  if (source || medium) return "referral";
+  let host = "";
+  try { const inbound = new URL(referrer); if (inbound.origin === origin) return "direct"; host = inbound.hostname.toLowerCase(); } catch { return referrer ? "referral" : "direct"; }
+  const from = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+  if (from("linkedin.com")) return "linkedin";
+  if (from("facebook.com") || from("fb.com") || from("fb.me")) return "facebook";
+  if (from("instagram.com")) return "meta";
+  if (["wa.me", "whatsapp.com"].some(from)) return "whatsapp";
+  if (from("t.me") || from("telegram.org")) return "telegram";
+  if (["google.com", "google.co.il", "bing.com", "duckduckgo.com"].some(from)) return "search";
+  return "referral";
 }

@@ -10,11 +10,14 @@ const rows=new Map(),errors=[],requests=[],analytics=[],deniedRequests=[];let sl
 const jwt=id=>Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture-signature';
 async function device(id,mobile=false,seed=[],handoff=""){
  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000}});
+ let fixtureOffline=false;
  const user={id,email:`${id===A?'alice':'bob'}@example.test`,aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
  const session={access_token:jwt(id),refresh_token:'isolated-fixture-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user};
  await context.addCookies([{name:'sb-cloud-fixture-auth-token',value:'base64-'+Buffer.from(JSON.stringify(session)).toString('base64url'),url:base,sameSite:'Lax'}]);
  await context.addInitScript(({seed})=>{if(!localStorage.getItem('fixture-seeded')){localStorage.setItem('carvio.applications.v1',JSON.stringify(seed));localStorage.setItem('carvio.language.v1','"en"');localStorage.setItem('fixture-seeded','1');localStorage.setItem('carvio.cloud-autosync.v1','off');localStorage.setItem('carvio.cloud-autosync.v3:11111111-1111-4111-8111-111111111111','off');}},{seed});
  await context.route('https://cloud-fixture.invalid/**',async route=>{
+  // Playwright's offline setting does not consistently apply to intercepted fixture requests.
+  if(fixtureOffline)return route.abort('internetdisconnected');
   const req=route.request(),url=new URL(req.url()),method=req.method();
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS','content-type':'application/json'};
   const send=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
@@ -44,7 +47,7 @@ async function device(id,mobile=false,seed=[],handoff=""){
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`${base}/?workspace=1${handoff}`);await page.locator('.hero-cloud-button').waitFor({timeout:30000,state:handoff?'attached':'visible'});
- return {context,page,id};
+ return {context,page,id,async setOffline(next){fixtureOffline=next;await context.setOffline(next);}};
 }
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.applications.v1')||'[]'));
 const waitFor=async(check,label,limit=100)=>{for(let i=0;i<limit;i++){if(await check())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Timeout: '+label);};
@@ -72,8 +75,8 @@ try{
  await desktop.page.reload();await desktop.page.locator('#workspace-locked-title').waitFor();assert.ok(!(await desktop.page.locator('body').innerText()).includes('Phone One'));assert.equal((await stored(desktop.page)).length,5);
  await desktop.page.screenshot({path:`${output}/account-switch-preserved-and-locked.png`});
  // A simulated network interruption preserves the phone record and retries on reconnect.
- await phone.context.setOffline(true);await add(phone.page,'Offline Six');assert.equal((await stored(phone.page)).length,6);assert.equal(rows.get(A).workspace_data.applications.length,5);
- await phone.context.setOffline(false);await waitFor(()=>rows.get(A)?.workspace_data.applications.length===6,'online recovery');
+ await phone.setOffline(true);await add(phone.page,'Offline Six');assert.equal((await stored(phone.page)).length,6);assert.equal(rows.get(A).workspace_data.applications.length,5);
+ await phone.setOffline(false);await waitFor(()=>rows.get(A)?.workspace_data.applications.length===6,'online recovery');
  // A local-only reset must invalidate the baseline, not erase the cloud on re-enable.
  await phone.page.evaluate(()=>{window.dispatchEvent(new Event('carvio:disable-cloud-autosync'));localStorage.setItem('carvio.applications.v1','[]');});
  assert.equal(await phone.page.evaluate(id=>localStorage.getItem(`carvio.sync-checkpoint.v1:${id}`),A),null);
@@ -87,7 +90,10 @@ try{
  assert.equal(await handoff.page.evaluate(()=>JSON.parse(localStorage.getItem('carvio.language.v1'))),'he');
  await handoff.context.close();
  assert.deepEqual(errors,[]);assert.ok(requests.every(r=>r.actor===r.owner));
- const aSessions=new Set(analytics.filter(e=>e.user_id===A).map(e=>e.properties.sessionId));const bSessions=new Set(analytics.filter(e=>e.user_id===B).map(e=>e.properties.sessionId));assert.ok(aSessions.size&&bSessions.size);assert.ok([...aSessions].every(id=>!bSessions.has(id)));
- await writeFile(`${output}/report.json`,JSON.stringify({environment:'isolated Auth/PostgREST fixture; no real credentials or production writes',checks:['phone two applications -> desktop','desktop -> phone after reload','slow-write replay','second-account isolation','account switch locks private workspace without deleting it','offline local recovery -> online sync','local reset preserves cloud on re-enable'],requests:requests.length,analyticsEvents:analytics.length,deniedCrossAccountRequests:deniedRequests.length,analyticsAccountIsolation:true,browserErrors:errors},null,2));
+ const analyticsEnabled=process.env.CARVIO_TEST_EXPECT_ANALYTICS==='1';
+ if(analyticsEnabled){
+  const aSessions=new Set(analytics.filter(e=>e.user_id===A).map(e=>e.properties.sessionId));const bSessions=new Set(analytics.filter(e=>e.user_id===B).map(e=>e.properties.sessionId));assert.ok(aSessions.size&&bSessions.size);assert.ok([...aSessions].every(id=>!bSessions.has(id)));
+ }else assert.equal(analytics.length,0,'Cloud sync works without telemetry in the unconfigured local build');
+ await writeFile(`${output}/report.json`,JSON.stringify({environment:'isolated Auth/PostgREST fixture; no real credentials or production writes',checks:['phone two applications -> desktop','desktop -> phone after reload','slow-write replay','second-account isolation','account switch locks private workspace without deleting it','offline local recovery -> online sync','local reset preserves cloud on re-enable'],requests:requests.length,analyticsEvents:analytics.length,deniedCrossAccountRequests:deniedRequests.length,analyticsAccountIsolation:analyticsEnabled?true:null,analyticsDisabledByDefault:!analyticsEnabled,browserErrors:errors},null,2));
  console.log('PASS: two browser contexts, six preserved applications, account isolation, slow writes and offline recovery');
 }finally{await browser.close();}
