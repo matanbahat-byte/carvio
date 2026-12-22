@@ -78,3 +78,12 @@ test('guest visibility accepts only bounded control data and retains a larger co
  resolve('accepted');await second;
  assert.equal(delivery.count(),0);
 });
+
+
+test('server index measurement runs once and does not read the clock when off',async()=>{
+ const {runPublicIndexLookup}=await import('../lib/advanced-analytics-transport-server.ts');
+ let calls=0;
+ const values=[2,9];
+ assert.deepEqual(runPublicIndexLookup(()=>++calls,true,()=>values.shift()),{result:1,elapsedMs:7});
+ assert.deepEqual(runPublicIndexLookup(()=>++calls,false,()=>{throw new Error('unexpected clock read');}),{result:2,elapsedMs:null});
+});

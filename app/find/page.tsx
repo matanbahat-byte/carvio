@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { guestGateway } from "@/lib/guest-gateway";
-import { advancedPublicSearchEnabled } from "@/lib/advanced-analytics-transport-server";
+import { advancedPublicSearchEnabled,runPublicIndexLookup } from "@/lib/advanced-analytics-transport-server";
 import { issuePublicSearchProof } from "@/lib/advanced-search-proof";
 import { respectsAnalyticsPrivacy } from "@/lib/advanced-analytics-dimensions";
 import { searchResult } from "@/lib/advanced-search-metrics";
@@ -41,15 +41,15 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const searchedAt = typeof p.searchedAt === "string" && Number.isFinite(Date.parse(p.searchedAt)) ? new Date(p.searchedAt).toISOString() : "";
  const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
  const useIsraelIndex = Boolean(q) && providerCountry(country) === "Israel";
- const searchStarted=performance.now();
- const matches = useIsraelIndex ? searchIsraelJobs(israelJobsIndex, { role: q, city: cities[city] || city, exact: true, limit: 3 }) : null;
- const searchElapsed=performance.now()-searchStarted;
+ const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
+ const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);
+ const lookup=useIsraelIndex?runPublicIndexLookup(()=>searchIsraelJobs(israelJobsIndex,{role:q,city:cities[city]||city,exact:true,limit:3}),analyticsAllowed):null;
+ const matches=lookup?.result??null;
  let analyticsProof:string|null=null;
- if(q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()) {
-   const config=guestGateway();
-   if(config&&respectsAnalyticsPrivacy(await headers(),true)) analyticsProof=issuePublicSearchProof(config.secret,{
+ if(config&&analyticsAllowed) {
+   analyticsProof=issuePublicSearchProof(config.secret,{
      role:q,country:providerCountry(country),location:cities[city]||city,submittedAt:searchedAt,
-     result:matches?searchResult({state:"indexed",total:matches.total,direct:matches.directTotal,companies:matches.companies,elapsedMs:searchElapsed}):searchResult({state:"external_unknown"}),
+     result:matches?searchResult({state:"indexed",total:matches.total,direct:matches.directTotal,companies:matches.companies,elapsedMs:lookup?.elapsedMs??undefined}):searchResult({state:"external_unknown"}),
    });
  }
  const widerMatches = matches && !matches.total && city ? searchIsraelJobs(israelJobsIndex, { role: q, exact: true, limit: 1 }).total : 0;

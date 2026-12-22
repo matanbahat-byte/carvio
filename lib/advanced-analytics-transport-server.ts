@@ -39,3 +39,11 @@ export function workspaceForCollector(headers:Headers,eventId:string,opaque:unkn
  if(!submittedAt)return null;
  return {...fields,nonce,state:'external_unknown' as const,total:null,shown:null,companies:null,direct:null,elapsedMs:null};
 }
+
+// Keep server-only instrumentation outside React rendering; do not time the OFF path.
+export function runPublicIndexLookup<T>(lookup:()=>T,measure:boolean,clock=()=>performance.now()){
+ if(!measure)return {result:lookup(),elapsedMs:null};
+ const start=clock();
+ const result=lookup();
+ return {result,elapsedMs:Math.max(0,clock()-start)};
+}
