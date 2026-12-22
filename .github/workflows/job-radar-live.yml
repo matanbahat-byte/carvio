@@ -34,6 +34,8 @@ on:
         required: false
         default: ''
   schedule:
+    # Queue independent UTC ticks. Gate on actual local time even when Actions starts hours late.
+    - cron: '3,23,43 * * * *'
     # Start at 09:00 Jerusalem time. Later ticks catch up within the same database slot.
     - cron: '0,17,47 9 * * *'
       timezone: Asia/Jerusalem
@@ -80,13 +82,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Check actual Jerusalem time before scheduled delivery
+        id: clock
+        env:
+          EVENT: ${{ github.event_name }}
+          TICK: ${{ github.event.schedule }}
+        run: |
+          hhmm=$(TZ=Asia/Jerusalem date +%H%M)
+          if [[ "$EVENT" != schedule || ( "$hhmm" > 0859 && "$hhmm" < 1030 ) ]]; then
+            echo "run_sender=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$TICK" == '3,23,43 * * * *' ]]; then
+            echo "Clock probe outside delivery hours ($hhmm), no sender started."
+          else
+            echo "::error::Scheduled sender missed Jerusalem window ($hhmm)"
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        if: steps.clock.outputs.run_sender == 'true'
       - uses: actions/setup-node@v4
+        if: steps.clock.outputs.run_sender == 'true'
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+        if: steps.clock.outputs.run_sender == 'true'
       - name: Send consented Job Radar emails
+        if: steps.clock.outputs.run_sender == 'true'
         run: node scripts/job-radar-live-prod.mjs --live
         env:
           RADAR_LIVE_ENABLED: 'yes-send-real-email'
