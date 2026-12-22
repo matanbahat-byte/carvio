@@ -3,6 +3,7 @@ import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
 import {selectRadarJobs,radarJobUrlKey} from './job-radar-selection.ts';
 import {radarScheduleSlot,radarDueToday,radarJerusalemDate,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
+import {radarReceiptKeys} from './job-radar-receipt-keys.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
 export type DispatchMode='dry-run'|'live';
@@ -54,6 +55,7 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     if(mode==='live') {
       const verified:PublicJob[]=[];
       const seenUrls=new Set((initial.sent||[]).map(job=>radarJobUrlKey(job.url)));
+      const seenAliases=new Set((initial.sent||[]).flatMap(job=>radarReceiptKeys(job.url)));
       const verify=deps.verifyApplication;
       if(verify)for(let i=0;i<picked.jobs.length&&verified.length<3;i+=3) {
         const group=picked.jobs.slice(i,i+3);
@@ -61,8 +63,8 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
         for(const [index,url] of urls.entries()) {
           if(!url||verified.length===3)continue;
           const key=radarJobUrlKey(url);
-          if(seenUrls.has(key))continue;
-          seenUrls.add(key);
+          if(seenUrls.has(key)||radarReceiptKeys(url).some(x=>seenAliases.has(x)))continue;
+          seenUrls.add(key);for(const a of radarReceiptKeys(url))seenAliases.add(a);
           verified.push({...group[index],url});
         }
       }
@@ -70,10 +72,14 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
         await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');
         return {status:'skipped',code:'no_active_relevant_jobs'};
       }
+      if (verified.every(job => picked.closeMatchIds?.includes(job.id))) {
+        await deps.store.finish(dispatchId,'skipped','only_close_matches');
+        return {status:'skipped',code:'only_close_matches'};
+      }
       picked.jobs=verified;
     }
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
-    const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
+    const input={jobs:picked.jobs,closeMatchIds:picked.closeMatchIds,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
     // Dry run never writes public catalog rows or invokes Gmail (including OAuth).
     const message=mode==='dry-run'?renderRadarEmail(input):await deps.publish(input);
     if(!message)throw new Error('empty_message');

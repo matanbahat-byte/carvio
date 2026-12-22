@@ -1,5 +1,6 @@
 // Server-side selection foundation. No requests, scheduler or sender.
 import { normalizePublicBoardJobs, type PublicBoard, type PublicJob } from './free-job-sources.ts';
+import {radarReceiptKeys} from './job-radar-receipt-keys.ts';
 import { linkedInRoleTerms, providerCountry, suggestedRoleAlternatives } from './job-search.ts';
 
 export type RadarPreferences = { role: string; country: string; city: string; seniority: string; workModel?: string; employmentType?: string };
@@ -63,7 +64,7 @@ export const radarJobUrlKey = (s: string) => {
   u.hash = '';
   return u.href.replace(/\/$/, '');
 };
-const cities = [['תל אביב', 'tel aviv', 'tel aviv yafo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
+const cities = [['רמת גן', 'ramat gan'], ['תל אביב', 'tel aviv', 'tel aviv yafo', 'tel aviv yaffo'], ['ירושלים', 'jerusalem'], ['חיפה', 'haifa'], ['ברלין', 'berlin'], ['אמסטרדם', 'amsterdam']];
 // Owner instruction 2026-12-09 (Matan): "Tel Aviv should not block Ramat Gan; allow relatively
 // nearby towns." A subscriber's city admits the neighboring cities of the same metro area.
 const METRO_AREAS: string[][] = [
@@ -75,7 +76,7 @@ const METRO_AREAS: string[][] = [
 // A foreign country marker anywhere in the location voids the city evidence ("Tel Aviv, Germany").
 const ISRAEL_CITY_EVIDENCE = ['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'herzliya', 'hertzelia', 'ramat gan', 'petah tikva', 'petach tikva', 'raanana', 'ra anana', 'netanya', 'kfar saba', 'hod hasharon', 'rehovot', 'yokneam', 'beer sheva', 'be er sheva', 'haifa', 'jerusalem', 'modiin', 'rosh haayin', 'givatayim', 'holon', 'bat yam', 'ramat hasharon', 'caesarea', 'kiryat ono', 'or yehuda', 'nes ziona', 'rishon lezion', 'rishon leziyon', 'ashdod', 'beersheba', 'karmiel', 'nazareth', 'eilat', 'tiberias'];
 const FOREIGN_COUNTRY_MARKERS = ['germany', 'united states', 'usa', 'u.s', 'uk', 'united kingdom', 'england', 'france', 'spain', 'portugal', 'netherlands', 'poland', 'ukraine', 'india', 'china', 'japan', 'brazil', 'australia', 'canada', 'singapore', 'korea', 'italy', 'austria', 'switzerland', 'ireland', 'lithuania', 'estonia', 'czech', 'romania', 'bulgaria', 'greece', 'turkey', 'cyprus', 'united arab emirates', 'dubai', 'hong kong', 'japan', 'mexico', 'argentina', 'chile', 'colombia'];
-function locationMatches(job: PublicJob, p: RadarPreferences) {
+function locationQuality(job: PublicJob, p: RadarPreferences): 1 | 2 | null {
   // Require explicit country evidence, or an allowlisted Israel-only city when the country is Israel.
   const country = providerCountry(p.country);
   const countryAliases = [country, p.country, ...(country === 'Israel' ? ['ישראל'] : country === 'Germany' ? ['גרמניה'] : country === 'Netherlands' ? ['הולנד'] : [])];
@@ -83,12 +84,13 @@ function locationMatches(job: PublicJob, p: RadarPreferences) {
   const israelCity = country === 'Israel'
     && !FOREIGN_COUNTRY_MARKERS.some(m => contains(job.location, m))
     && ISRAEL_CITY_EVIDENCE.some(c => contains(job.location, c));
-  if (!hasCountry && !israelCity) return false;
-  if (!p.city.trim()) return true;
+  if (!hasCountry && !israelCity) return null;
+  if (!p.city.trim()) return 1;
   const aliases = cities.find(group => group.some(c => normalized(c) === normalized(p.city))) || [p.city];
-  if (aliases.some(c => contains(job.location, c))) return true;
-  const metro = METRO_AREAS.find(area => area.some(c => normalized(c) === normalized(p.city)));
-  return metro ? metro.some(c => contains(job.location, c)) : false;
+  if (aliases.some(c => contains(job.location, c))) return 1;
+  // Preserve the specifically approved Tel Aviv → nearby towns preference, not its inverse.
+  const telAviv = cities[1].some(c => normalized(c) === normalized(p.city));
+  return telAviv && METRO_AREAS[0].some(c => contains(job.location, c)) ? 2 : null;
 }
 function level(s: string): string | null {
   if (/\b(executive|chief|vp|vice president)\b|סמנכל|סמנכ״ל/.test(normalized(s))) return 'executive';
@@ -108,13 +110,16 @@ const ROLE_ALIASES: Record<string, string[]> = {
   'data science': ['data scientist', 'applied data scientist', 'applied scientist'],
   'backend engineer': ['backend developer', 'back end engineer', 'server side engineer'],
   'user acquisition': ['user acquisition manager', 'senior performance marketing manager', 'paid acquisition manager'],
+  'מנהלת גיוס': ['Talent Acquisition Manager', 'Recruitment Manager', 'Recruiting Manager'],
   'hrbp': ['hr business partner', 'people business partner', 'people partner'],
   'supply chain manager': ['supply chain planner', 'head of supply chain', 'strategic sourcing manager', 'senior technology procurement', 'global procurement manager'],
 };
 function matchesRequirements(record: Record<string, unknown>, p: RadarPreferences) {
   const categories = record.categories as Record<string, unknown> | undefined;
-  const employment = normalized(String(record.employmentType ?? categories?.commitment ?? ''));
-  if (/^(full time|משרה מלאה)$/.test(normalized(p.employmentType || '')) && /part time|intern/.test(employment)) return false;
+  const employmentEvidence = [record.employmentType, categories?.commitment, ...(Array.isArray(record.metadata) ? record.metadata.flatMap(m => /^(employment type|job type|commitment)$/i.test(String(m?.name ?? '')) ? [m?.value] : []) : [])].flat().filter(x => typeof x === 'string').map(x => normalized(String(x)));
+  const wantedEmployment = normalized(p.employmentType || '');
+  const employmentRule = /^(full time|משרה מלאה)$/.test(wantedEmployment) ? /^(full time|משרה מלאה)$/ : /^(part time|משרה חלקית)$/.test(wantedEmployment) ? /^(part time|משרה חלקית)$/ : null;
+  if (wantedEmployment && (!employmentRule || !employmentEvidence.length || !employmentEvidence.every(x => employmentRule.test(x)))) return false;
   const requested = normalized(p.workModel || '');
   if (!requested) return true;
   const explicit = normalized(String(record.workplaceType ?? categories?.workplaceType ?? ''));
@@ -127,8 +132,10 @@ function matchesRequirements(record: Record<string, unknown>, p: RadarPreference
 }
 function createMatcher(p: RadarPreferences) {
   const roles = p.role.split(/[,;]/).map(s => s.trim()).filter(Boolean);
-  const primary = roles.flatMap(role => [...linkedInRoleTerms(role), ...(ROLE_ALIASES[normalized(role)] || [])]);
-  const related = roles.length === 1 ? roles.flatMap(suggestedRoleAlternatives) : [];
+  const primary = roles.flatMap(role => ['hrbp','hr business partner','people business partner','people partner'].includes(normalized(role))
+    ? ['HRBP','HR Business Partner','People Business Partner','People Partner'] : [...linkedInRoleTerms(role), ...(ROLE_ALIASES[normalized(role)] || [])]);
+  const hrbpOnly = roles.length === 1 && ['hrbp','hr business partner','people business partner','people partner'].includes(normalized(roles[0]));
+  const related = roles.length === 1 && !hrbpOnly ? roles.flatMap(suggestedRoleAlternatives) : [];
   const roleTokens = [...primary, ...related].map(term => normalized(term).split(' ').filter(token => token.length > 2 && !ROLE_TOKEN_STOPWORDS.has(token))).filter(tokens => tokens.length > 0);
   const desired = level(p.seniority);
   return (title: string, days: number, record: Record<string, unknown>): 1 | 2 | 3 | null => {
@@ -142,9 +149,10 @@ function createMatcher(p: RadarPreferences) {
     if (exact && p.workModel?.trim()) return 1;
     if (expected ? actual === expected : !actual) {
       // Existing translated title variants are still exact enough to rank with direct matches.
-      if (days <= RADAR_DIRECT_WINDOW_DAYS && [...primary, ...related].some(term => contains(title, term))) return 1;
+      if (days <= RADAR_DIRECT_WINDOW_DAYS && exact) return 1;
     }
     if (exact) return 2;
+    if (hrbpOnly) return null;
     if (related.some(term => contains(title, term))) return 3;
     return roleTokens.some(tokens => tokens.every(token => contains(title, token))) ? 3 : null;
   };
@@ -157,7 +165,7 @@ export function selectRadarJobs(input: {
   now: Date;
   approvedBoards?: readonly ApprovedRadarBoard[];
   forReleaseVerification?: boolean;
-}): { jobs: PublicJob[]; blockers: string[] } {
+}): { jobs: PublicJob[]; blockers: string[]; closeMatchIds?: string[] } {
   const { subscription, now } = input;
   const blockers: string[] = [];
   if (!subscription.enabled || !['job-radar-v1','job-radar-v2'].includes(subscription.consentVersion)) return { jobs: [], blockers: ['consent_required'] };
@@ -169,7 +177,8 @@ export function selectRadarJobs(input: {
   if (!p.role.trim() || !p.country.trim()) return { jobs: [], blockers: ['incomplete_preferences'] };
   const ids = new Set(input.sent.map(x => x.id));
   const urls = new Set(input.sent.map(x => radarJobUrlKey(x.url)));
-  const candidates: { job: PublicJob; tier: 1 | 2 | 3 }[] = [];
+  const aliases = new Set(input.sent.flatMap(x=>radarReceiptKeys(x.url)));
+  const candidates: { job: PublicJob; tier: 1 | 2 | 3; close: boolean }[] = [];
   const match = createMatcher(p);
   for (const source of approved) {
     const snapshot = input.snapshots.filter(s => boardKey(s.board) === boardKey(source.board))
@@ -187,22 +196,24 @@ export function selectRadarJobs(input: {
       if (!matchesRequirements(record, p)) continue;
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
       const days = (now.getTime() - posted) / 86_400_000;
-      if (!Number.isFinite(days) || days < 0 || (!p.workModel?.trim() && days > RADAR_DEEP_FILL_WINDOW_DAYS)) continue;
-      if (ids.has(job.id) || urls.has(radarJobUrlKey(job.url))) continue;
-      if (!locationMatches(job, p)) continue;
+      if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
+      if (ids.has(job.id) || urls.has(radarJobUrlKey(job.url)) || radarReceiptKeys(job.url).some(key=>aliases.has(key))) continue;
+      const location = locationQuality(job,p);
+      if (!location) continue;
       const tier = match(job.title, days, record);
-      if (tier !== null) candidates.push({ job, tier });
+      if (tier !== null) candidates.push({ job, tier:location===2?3:tier, close:location===2||tier===3 });
     }
   }
   // Direct matches first, then closest fill; newest first inside each tier, stable tie-breaker.
   candidates.sort((a,b) => a.tier - b.tier || Date.parse(b.job.postedAt!) - Date.parse(a.job.postedAt!) || a.job.id.localeCompare(b.job.id));
   const jobs: PublicJob[] = [];
-  for (const { job, tier } of candidates) {
+  const closeMatchIds:string[]=[];
+  for (const { job, tier, close } of candidates) {
     const key = radarJobUrlKey(job.url);
     if (ids.has(job.id) || urls.has(key)) continue;
     // Keep the default preview cap. Live verification receives a bounded ranked backup pool.
     if (jobs.length >= (input.forReleaseVerification ? RADAR_RELEASE_CANDIDATE_LIMIT : tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
-    ids.add(job.id); urls.add(key); jobs.push(job);
+    ids.add(job.id); urls.add(key); jobs.push(job); if(close) closeMatchIds.push(job.id);
   }
-  return { jobs, blockers: [...new Set(blockers)] };
+  return { jobs, blockers: [...new Set(blockers)], closeMatchIds };
                                  }
