@@ -13,5 +13,6 @@ export const ISRAEL_APPLY_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "Omnea", company: "Omnea" },
 ];
 export const ISRAEL_APPLY_PUBLIC_BOARDS: readonly PublicBoard[] = [
+  { provider: "lever", token: "mobileye", region: "eu", company: "Mobileye" },
   { provider: "greenhouse", token: "avonai", company: "Avon AI" },
 ];
