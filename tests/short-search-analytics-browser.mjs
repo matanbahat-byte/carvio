@@ -13,7 +13,15 @@ for(const lang of ['he','en']){
  }));
  await context.route('https://www.linkedin.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>External test boundary</title>'}));
  await context.route('**/api/job-availability',r=>r.fulfill({json:{status:'published',reason:'listed',checkedAt:new Date().toISOString(),details:{role:'QA role',company:'QA company',location:'Tel Aviv',jobDescription:'Requirements\nSQL',descriptionStatus:'available'}}}));
- await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel&searchedAt=2026-11-28T10:00:00Z`);
+ await page.goto(`${base}/find?lang=${lang}&q=Engineer&country=Israel&searchedAt=2026-11-28T10:00:00Z`, {waitUntil:"domcontentloaded",timeout:65000});
+ await page.locator('#search-sources').waitFor();
+ assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]').filter(e=>e.eventName==='search_submitted').length),0,'shared results do not count as submissions');
+ await page.goto(`${base}/find?lang=${lang}`);
+ const form=page.locator('form[data-find-search]');
+ await form.locator('[name=q]').fill('Engineer');
+ await form.locator('[name=country]').selectOption('Israel');
+ await form.locator('[type=submit]').click();
+ await page.waitForURL(/searchedAt=/);
  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('qa.journey-events')||'[]').some(e=>e.eventName==='search_submitted'));
  await page.reload();await page.waitForFunction(()=>{const b=document.querySelector('form[data-public-job-track] button[type=submit]');return b&&!b.disabled;});
  const [external]=await Promise.all([context.waitForEvent('page'),page.locator('[data-search-provider=linkedin]').click()]);await external.waitForLoadState();await external.close();await page.bringToFront();
