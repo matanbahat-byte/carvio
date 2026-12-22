@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { createAnalyticsDelivery, safeAnalyticsStorage } from "@/lib/analytics-delivery";
+import { validateSearchStep,type SearchStepTransport } from "@/lib/search-funnel-transport";
+import { validateWorkspaceSearch,type WorkspaceSearchTransport } from "@/lib/workspace-search-transport";
+import { entryTransport,type EntryTransport } from "@/lib/advanced-entry-transport";
+import { browserAllowsAdvancedSearch,searchTransportProof,type SearchTransportProof } from "@/lib/search-analytics-transport";
 import { countryEvent } from "@/lib/country-activity";
 import { createAccountSession } from "@/lib/analytics-account-session";
 import { createActiveTimeClock } from "@/lib/analytics-active-time";
@@ -40,23 +44,42 @@ export function ProductAnalytics() {
     const accountSession = createAccountSession(sessionStorage, makeSessionId);
     const acquisitionRecorded = new Set<string>();
     let acquisitionQueued = false;
+    const pendingSearchProofs=new Map<string,SearchTransportProof>();
+    const pendingWorkspaceSearches=new Map<string,WorkspaceSearchTransport>();
+    const pendingEntries=new Map<string,EntryTransport>();
+    const pendingSteps=new Map<string,SearchStepTransport>();
+    let advancedDelivery:Promise<unknown>=Promise.resolve();
+    let advancedOwnerEpoch=0;
     const delivery = createAnalyticsDelivery({
       id: () => crypto.randomUUID(),
       // Stable row IDs make retries idempotent even if the original acknowledgement was lost.
       send: (rows) => supabase.from("product_events").upsert(rows, { onConflict: "id", ignoreDuplicates: true }),
       acknowledged: (rows) => {
-        if (process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true" && navigator.doNotTrack !== "1") {
-          const ids = rows.filter(countryEvent).map(row => row.id);
-          if (ids.length) {
-            void fetch("/api/country-events", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ids, owner: rows[0].user_id }),
-              signal: AbortSignal.timeout(10_000),
-              keepalive: true,
-            }).catch(() => { /* Country delivery is optional. */ });
-          }
+        const countryEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
+        const optionalPrivacy=browserAllowsAdvancedSearch(navigator);
+        const eligible=optionalPrivacy&&countryEnabled?rows.filter(row=>countryEvent(row)||
+          (process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&(row.event_name==="session_heartbeat"||pendingSteps.has(row.id)))):[];
+        const pending:string[]=[];
+        const sendCountry=(ids:string[],proof?:SearchTransportProof,entry?:EntryTransport,workspace?:WorkspaceSearchTransport,step?:SearchStepTransport)=>{
+          const epoch=advancedOwnerEpoch;
+          const send=()=>disposed||epoch!==advancedOwnerEpoch?Promise.resolve():fetch("/api/country-events", {
+            method: "POST",headers: { "Content-Type": "application/json" },
+            body:JSON.stringify({ids,owner:rows[0].user_id,...(proof?{searchProof:proof}:{}),...(entry?{entry}:{}),...(workspace?{workspaceSearch:workspace}:{}),...(step?{searchStep:step}:{})}),
+            signal:AbortSignal.timeout(10_000),keepalive:true,
+          }).catch(()=>{ /* Country reporting never blocks product delivery. */ });
+          if(proof||entry||workspace||step) advancedDelivery=advancedDelivery.then(send);
+          else void send();
+        };
+        for(const row of eligible) {
+          const proof=pendingSearchProofs.get(row.id);
+          const entry=pendingEntries.get(row.id);
+          const workspace=pendingWorkspaceSearches.get(row.id);
+          const step=pendingSteps.get(row.id);
+          if(proof||entry||workspace||step) sendCountry([row.id],proof,entry,workspace,step);
+          else pending.push(row.id);
         }
+        if(pending.length) sendCountry(pending);
+        for(const row of rows) {pendingSearchProofs.delete(row.id);pendingEntries.delete(row.id);pendingWorkspaceSearches.delete(row.id);pendingSteps.delete(row.id);}
         if (!rows.some((event) => event.event_name === "acquisition_attributed")) return;
         acquisitionRecorded.add(rows[0].user_id);
         localStorage.set(`${ACQUISITION_RECORDED_KEY}:${rows[0].user_id}`, "1");
@@ -80,9 +103,18 @@ export function ProductAnalytics() {
     };
 
     const onProductEvent = (event: Event) => {
-      const detail = (event as CustomEvent<{ eventName?: unknown; properties?: unknown }>).detail;
+      const detail = (event as CustomEvent<{ eventName?: unknown; properties?: unknown; searchProof?:unknown;workspaceSearch?:unknown;searchStep?:unknown }>).detail;
       if (!detail || typeof detail.eventName !== "string") return;
-      enqueue(detail.eventName, detail.properties && typeof detail.properties === "object" ? detail.properties as Record<string, unknown> : {});
+      const proof=detail.eventName==="search_submitted"&&process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?searchTransportProof(detail.searchProof):null;
+      if(proof){
+        if(pendingSearchProofs.size>=100) pendingSearchProofs.delete(pendingSearchProofs.keys().next().value!);
+        pendingSearchProofs.set(proof.eventId,proof);
+      }
+      const workspace=!proof&&detail.eventName==="search_submitted"&&process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?validateWorkspaceSearch(detail.workspaceSearch):null;
+      if(workspace){if(pendingWorkspaceSearches.size>=100)pendingWorkspaceSearches.delete(pendingWorkspaceSearches.keys().next().value!);pendingWorkspaceSearches.set(workspace.eventId,workspace);}
+      const step=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?validateSearchStep(detail.searchStep):null;
+      if(step){if(pendingSteps.size>=100)pendingSteps.delete(pendingSteps.keys().next().value!);pendingSteps.set(step.eventId,step);}
+      enqueue(detail.eventName, detail.properties && typeof detail.properties === "object" ? detail.properties as Record<string, unknown> : {},proof?.eventId??workspace?.eventId??step?.eventId);
       // Retention actions are relatively rare and should not wait for five
       // more events or a heartbeat that may never happen if the tab closes.
       void flush();
@@ -139,11 +171,16 @@ export function ProductAnalytics() {
       const changed = delivery.setOwner(userId);
       accountSession.setOwner(userId);
       if (!userId) { acquisitionQueued = false; return; }
+      if(changed) {advancedOwnerEpoch++;pendingSearchProofs.clear();pendingEntries.clear();pendingWorkspaceSearches.clear();pendingSteps.clear();}
       if (changed) {
         clock = createActiveTimeClock(performance.now(), document.visibilityState === "visible" && document.hasFocus());
         acquisitionQueued = false;
         const sessionId = accountSession.id;
-        enqueue("session_started", { method: "authenticated" }, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId) ? sessionId : undefined);
+        const eventId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)?sessionId:undefined;
+        if(eventId&&process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)){
+          pendingEntries.set(eventId,entryTransport({search:location.search,pathname:location.pathname,referrer:document.referrer,origin:location.origin,userAgent:navigator.userAgent,isAuthContinuation:fromAuth}));
+        }
+        enqueue("session_started", { method: "authenticated" },eventId);
         const today = localDateKey();
         const key = `${LAST_ACTIVE_DAY_KEY}:${userId}`;
         const priorDay = localStorage.get(key);

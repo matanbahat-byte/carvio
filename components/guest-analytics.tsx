@@ -2,6 +2,13 @@
 import {useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {createGuestDelivery} from "@/lib/guest-delivery";
+import {createActiveTimeClock} from "@/lib/analytics-active-time";
+import {validateActiveTimeTransport} from "@/lib/analytics-session-heartbeat";
+import {israelMetricDay} from "@/lib/advanced-retention-funnel";
+import {validateSearchStep} from "@/lib/search-funnel-transport";
+import {validateWorkspaceSearch} from "@/lib/workspace-search-transport";
+import {entryTransport} from "@/lib/advanced-entry-transport";
+import {browserAllowsAdvancedSearch,searchTransportProof} from "@/lib/search-analytics-transport";
 import {PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
 export function GuestAnalytics(){
  useEffect(()=>{
@@ -19,20 +26,75 @@ export function GuestAnalytics(){
    if(disposed||mode==="signed")return;const detail=(event as CustomEvent).detail;if(typeof detail?.eventName!=="string")return;
    const properties={...detail.properties};
    if(typeof properties.sourceType==="string"){properties.sourceType=properties.sourceType.toLowerCase();if(properties.sourceType==="careers")properties.sourceType="company-careers";}
-   delivery.enqueue(detail.eventName,properties);attempts=0;schedule();
+   const candidate=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?searchTransportProof(detail.searchProof):null;
+   const workspace=!candidate&&detail.eventName==="search_submitted"&&process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?validateWorkspaceSearch(detail.workspaceSearch):null;
+   if(candidate && detail.eventName==="search_submitted") properties.searchProof=candidate;
+   if(workspace)properties.workspaceSearch=workspace;
+   const step=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?validateSearchStep(detail.searchStep):null;
+   if(step){properties.searchStep=step;delete properties.method;}
+   delivery.enqueue(detail.eventName,properties,detail.eventName==="search_submitted"?(candidate?.eventId||workspace?.eventId):step?.eventId);attempts=0;schedule();
   };
-  const pagehide=()=>{if(ready)void delivery.flush();};
+  const pagehide=()=>{if(ready){recordActive();void delivery.flush();}};
   window.addEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.addEventListener("pagehide",pagehide);
+  const advancedEntry=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?entryTransport({
+   search:location.search,pathname:location.pathname,referrer:document.referrer,origin:location.origin,userAgent:navigator.userAgent,
+   isAuthContinuation:new URLSearchParams(location.search).get("cloud")==="connected"||new URLSearchParams(location.search).has("auth"),
+  }):null;
+  const activeKey="carvio.guest-activity.v1";
+  let baseSeconds=0,activeSession:string|null=null;
+  let activeDay="",clock:createClock|null=null;
+  type createClock=ReturnType<typeof createActiveTimeClock>;
+  const isActive=()=>document.visibilityState==="visible"&&document.hasFocus();
+  const readActivity=()=>{
+   const now=Date.now(),day=israelMetricDay(new Date(now));
+   let saved:unknown=null;
+   try{const raw=storage.getItem(activeKey);if(raw&&raw.length<180)saved=JSON.parse(raw);}catch{}
+   const data=saved&&typeof saved==="object"?saved as Record<string,unknown>:null;
+   const eligible=data&&data.day===day&&typeof data.at==="number"&&data.at<=now&&now-data.at<30*60*1000;
+   const sample=eligible?validateActiveTimeTransport({sessionId:data?.sessionId,activeSeconds:Math.max(1,Number(data?.activeSeconds))}):null;
+   activeSession=sample?.sessionId||crypto.randomUUID();activeDay=day;
+   baseSeconds=sample&&typeof data?.activeSeconds==="number"?data.activeSeconds:0;
+   clock=createActiveTimeClock(performance.now(),isActive());
+   try{storage.setItem(activeKey,JSON.stringify({sessionId:activeSession,activeSeconds:baseSeconds,at:now,day}));}catch{}
+  };
+  const recordActive=()=>{
+   if(!ready||!activeSession||!clock||!browserAllowsAdvancedSearch(navigator))return;
+   const now=Date.now(),day=israelMetricDay(new Date(now));
+   if(day!==activeDay){readActivity();delivery.enqueue("guest_visit",advancedEntry?{entry:advancedEntry}:{},activeSession||undefined);schedule();return;}
+   const local=clock.takeHeartbeat(performance.now());if(local===null)return;
+   const activeSeconds=Math.min(86400,baseSeconds+local);
+   const heartbeat=validateActiveTimeTransport({sessionId:activeSession,activeSeconds});if(!heartbeat)return;
+   try{storage.setItem(activeKey,JSON.stringify({...heartbeat,at:now,day}));}catch{}
+   delivery.enqueue("guest_activity_heartbeat",{heartbeat});attempts=0;schedule();
+  };
+  const activeChange=()=>{if(clock)clock.setActive(performance.now(),isActive());if(!isActive())recordActive();};
+  const activeInput=()=>clock?.interact(performance.now());
+  const interactions=["pointerdown","keydown","scroll","touchstart"] as const;
+  const activeTimer=advancedEntry?window.setInterval(recordActive,60_000):null;
+  if(advancedEntry){
+   document.addEventListener("visibilitychange",activeChange);window.addEventListener("focus",activeChange);window.addEventListener("blur",activeChange);
+   for(const type of interactions)window.addEventListener(type,activeInput,{passive:true});
+  }
   let authRevision=0;
   const apply=(signedIn:boolean)=>{
-   if(disposed)return;mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn);if(ready){delivery.enqueue("guest_visit");schedule();}
+   if(disposed)return;const entering=mode!=="guest";
+   mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn);
+   if(ready&&entering){
+    if(advancedEntry)try{readActivity();}catch{clock=null;activeSession=null;}
+    delivery.enqueue("guest_visit",advancedEntry?{entry:advancedEntry}:{},activeSession||undefined);schedule();
+   } else if(signedIn){clock=null;activeSession=null;try{storage.removeItem(activeKey);}catch{}}
+
   };
   const initial=authRevision;
   if(supabase){
    void supabase.auth.getSession().then(({data,error})=>{if(authRevision===initial&&!error)apply(Boolean(data.session));}).catch(()=>{});
   }else apply(false);
   const listener=supabase?.auth.onAuthStateChange((_event,session)=>{authRevision++;apply(Boolean(session));});
-  return ()=>{disposed=true;if(timer)clearTimeout(timer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);listener?.data.subscription.unsubscribe();};
+  return ()=>{disposed=true;if(timer)clearTimeout(timer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);listener?.data.subscription.unsubscribe();
+   if(activeTimer!==null)window.clearInterval(activeTimer);
+   document.removeEventListener("visibilitychange",activeChange);window.removeEventListener("focus",activeChange);window.removeEventListener("blur",activeChange);
+   for(const type of interactions)window.removeEventListener(type,activeInput);
+  };
  },[]);
  return null;
 }

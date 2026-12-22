@@ -1,3 +1,6 @@
+import { validateSearchStep,type SearchStepTransport } from "./search-funnel-transport.ts";
+import { validateWorkspaceSearch,type WorkspaceSearchTransport } from "./workspace-search-transport.ts";
+import { searchTransportProof, type SearchTransportProof } from "./search-analytics-transport.ts";
 import { validAcquisitionProperty } from "./acquisition-attribution.ts";
 
 export const PRODUCT_EVENT_CHANNEL = "carvio:product-event";
@@ -73,9 +76,13 @@ export function isReturningVisit(lastVisit: string | null, today = localDateKey(
   return Boolean(lastVisit && lastVisit !== today);
 }
 
-export function emitProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
+export function emitProductEvent(eventName: string, properties: Record<string, unknown> = {}, transport?:SearchTransportProof|WorkspaceSearchTransport|SearchStepTransport) {
   if (typeof window === "undefined") return;
+  const searchProof=eventName==="search_submitted" ? searchTransportProof(transport) : null;
+  const workspaceSearch=eventName==="search_submitted"&&!searchProof?validateWorkspaceSearch(transport):null;
+  const candidate=eventName==='search_started'||eventName==='search_results_viewed'?validateSearchStep(transport):null;
+  const searchStep=candidate&&((eventName==='search_started'&&candidate.step==='search_start')||(eventName==='search_results_viewed'&&candidate.step==='results_viewed'))?candidate:null;
   window.dispatchEvent(new CustomEvent(PRODUCT_EVENT_CHANNEL, {
-    detail: { eventName, properties: sanitizeAnalyticsProperties(properties) },
+    detail: { eventName, properties: sanitizeAnalyticsProperties(properties), ...(searchProof?{searchProof}:{}),...(workspaceSearch?{workspaceSearch}:{}),...(searchStep?{searchStep}:{}) },
   }));
 }
