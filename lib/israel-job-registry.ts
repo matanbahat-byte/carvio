@@ -118,7 +118,6 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "telnyx54", company: "Telnyx", provider: "greenhouse" },
   { token: "Legend", company: "Legend", provider: "lever" },
   { token: "blackduck", company: "Black Duck", provider: "greenhouse" },
-  { token: "khealthcareers", company: "K Health", provider: "greenhouse" },
   { token: "mettel", company: "MetTel", provider: "greenhouse" },
   { token: "houzz", company: "Houzz", provider: "lever" },
   { token: "nift", company: "Nift", provider: "greenhouse" },
