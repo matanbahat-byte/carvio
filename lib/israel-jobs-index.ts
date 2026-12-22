@@ -5,6 +5,11 @@ import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
 export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday'; postedAt: string | null; firstSeenAt?: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
 
+// Board-level display hold until reuse is documented. Match exact provider and board tokens.
+export function isHeldIsraelJob(id: string): boolean {
+  return id.startsWith('ashby:brandlight:') || id.startsWith('greenhouse:khealthcareers:');
+}
+
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[־–—-]/g, ' ').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim();
 const has = (text: string, term: string) => !!norm(term) && (` ${norm(text)} `).includes(` ${norm(term)} `);
 
