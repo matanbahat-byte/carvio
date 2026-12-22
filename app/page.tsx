@@ -9,6 +9,8 @@ import { InsightsTeaser } from "@/components/insights-teaser";
 import { AnalyticsCard, BarRows, InsightsProfileCards, HE_CHART_LABELS } from "@/components/insights-charts";
 import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
+import { CV_INDEXED_JOB_ID, CV_JOB_ENTRY_KEY, readCvJobEntry, type CvJobEntry } from "@/lib/cv-job-entry";
+import { HomePublicSearch } from "@/components/home-public-search";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
@@ -2634,6 +2636,33 @@ function WorkspaceHome() {
     return () => window.clearTimeout(timer);
   }, [hydrated]);
 
+  const signupDisclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (hydrated && signupDisclosure.current && new URLSearchParams(window.location.search).has("auth")) signupDisclosure.current.open = true;
+  }, [hydrated, showLanding]);
+  const [cvJobEntry, setCvJobEntry] = useState<CvJobEntry | null>(null);
+  const openIndexedCvMatch = useEffectEvent(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("cvMatch") !== "1") return;
+    params.delete("cvMatch");
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+    try {
+      const entry = readCvJobEntry(sessionStorage.getItem(CV_JOB_ENTRY_KEY));
+      sessionStorage.removeItem(CV_JOB_ENTRY_KEY);
+      if (!entry) return;
+      setCvJobEntry(entry);
+      setShowSmartCapture(false);
+      switchView("tools");
+      openCareerTool("cv");
+    } catch { /* No data or workspace changes if browser storage is unavailable. */ }
+  });
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => openIndexedCvMatch(), 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated]);
+  const savedCvJob = cvJobEntry && applications.find(item => jobLinkIdentity(item.jobUrl) === jobLinkIdentity(cvJobEntry.url));
+  const cvMatchJobId = savedCvJob?.id || (cvJobEntry ? CV_INDEXED_JOB_ID : undefined);
   const captureHandoffConsumed = useRef(false);
   const firstUseCapture = useRef(false);
   const [firstUseSaved, setFirstUseSaved] = useState<Application | null>(null);
@@ -4246,22 +4275,24 @@ function WorkspaceHome() {
           {languageSwitcher}
         </header>
           <div className="mx-auto w-full max-w-sm px-4 text-center">
-            <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
+            <details ref={signupDisclosure} className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
             </details>
           </div>
         <section className="welcome-hero">
           <div className="welcome-copy">
-            <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
-            <h1>{language === "he" ? "מצאו משרות." : "Find jobs."}<span>{language === "he" ? "נהלו את ההגשות במקום אחד." : "Track applications in one place."}</span></h1>
-            <p className="welcome-value-line">{language === "he" ? "שמרו משרות, התאימו קורות חיים ודעו למי לחזור." : "Save jobs, tailor your CV and see who to follow up with."}</p>
-            <span className="welcome-free-note">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span>
+            <h1>{language === "he" ? "בואו נמצא את העבודה הבאה שלכם" : "Let’s find your next job"}</h1>
+            <p className="welcome-value-line">{language === "he" ? "חיפוש משרות, התאמת קורות חיים וניהול חיפוש העבודה במקום אחד. הכל בחינם." : "Search jobs, match your CV and track applications in one place. All free."}</p>
+            <HomePublicSearch language={language} />
+            <section className="p0-cv-entry" aria-labelledby="p0-cv-title">
+              <div><h2 id="p0-cv-title">{language === "he" ? "לפני ששולחים קורות חיים, בודקים התאמה" : "Check your CV before you apply"}</h2><p>{language === "he" ? "גלו מה חסר ואיך לשפר את ההתאמה למשרה." : "See what’s missing and how to improve your match."}</p></div>
+              <button className="p0-cv-button" type="button" data-home-career-tool="cv-entry" onClick={() => { enterWorkspace(); switchView("tools"); openCareerTool("cv"); }}><FileCheck2 size={17} aria-hidden="true" />{language === "he" ? "בדיקת התאמה בחינם" : "Check my CV for free"}</button>
+            </section>
             {renderNextStepArea("landing")}
             <div className="welcome-primary-actions" data-landing-intent={landingIntent}>
-              <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
               <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
             </div>
-            <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "לקבלת משרות מתאימות במייל בכל יום בחינם" : "Get free daily job matches by email"}</a>
+            <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "התראות משרות במייל בחינם" : "Free job alerts by email"}</a>
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
             <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
@@ -4886,7 +4917,7 @@ function WorkspaceHome() {
         </section>
 
         <section className={`calm-view panel overflow-hidden ${activeView !== "tools" || !expandedTools.cv ? "calm-view-hidden" : ""}`} id="cv-lab">
-          {expandedTools.cv && <CvStudio language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} jobs={applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
+          {expandedTools.cv && <CvStudio key={cvMatchJobId || "cv-workspace"} language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} initialJobId={cvMatchJobId} jobs={[...(cvJobEntry && !savedCvJob ? [{ id: CV_INDEXED_JOB_ID, role: cvJobEntry.role, company: cvJobEntry.company }] : []), ...applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))]} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
           <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
             <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
             {!reqs.length ? <><p>{he ? "אם הדרישות לא מופיעות כאן, אפשר להדביק אותן ידנית." : "If the requirements do not appear here, you can paste them manually."}</p><button type="button" className="secondary-button" onClick={() => openEditApplication(item)}>{he ? "הדבקת דרישות המשרה" : "Paste job requirements"}</button></> : !resumeText.trim() ? <ul data-cv-saved-requirements aria-label={he ? "דרישות מהמשרה השמורה" : "Requirements from the saved job"}>{reqs.map((requirement, index) => <li key={index} dir="auto">{requirement}</li>)}</ul> : <>
