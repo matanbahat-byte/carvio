@@ -1,3 +1,4 @@
+import { isHeldIsraelJob } from '../lib/israel-jobs-index.ts';
 import { ISRAEL_WORKDAY_BOARDS } from '../lib/israel-workday-registry.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -57,6 +58,17 @@ test('every indexed job has a board supported by the employer-open route', () =>
     ...[...ISRAEL_ASHBY_BOARDS, ...ISRAEL_APPLY_ASHBY_BOARDS].map(board => `ashby:${board.token}:`),
   ];
   for (const job of [base, ...deltas].flatMap(data => data.jobs)) {
+    if (isHeldIsraelJob(job.id)) {
+      assert.ok(!prefixes.some(prefix => job.id.startsWith(prefix)), `Held board is still registered for ${job.id}`);
+      continue;
+    }
     assert.ok(prefixes.some(prefix => job.id.startsWith(prefix)), `No routed board for ${job.id}`);
   }
+});
+
+test('display hold is scoped to the exact two provider and board tokens', () => {
+  for (const id of ['ashby:brandlight:posting', 'greenhouse:khealthcareers:posting']) assert.equal(isHeldIsraelJob(id), true);
+  for (const id of ['ashby:brandlights:posting', 'greenhouse:brandlight:posting', 'greenhouse:khealth:posting', 'ashby:khealthcareers:posting']) assert.equal(isHeldIsraelJob(id), false);
+  assert.ok(!ISRAEL_ASHBY_BOARDS.some(board => board.token === 'brandlight'));
+  assert.ok(!ISRAEL_JOB_BOARDS.some(board => board.provider === 'greenhouse' && board.token === 'khealthcareers'));
 });
