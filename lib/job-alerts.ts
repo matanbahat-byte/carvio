@@ -28,3 +28,18 @@ export function parsePendingAlert(raw: string | null): PendingAlert | null {
     return { role, country, city: clean(v.city), frequency: v.frequency as PendingAlert['frequency'] };
   } catch { return null; }
 }
+
+export const ALERT_REVIEW_KEY = 'carvio.job-alert-review.v1';
+const ALERT_REVIEW_TTL = 45 * 60_000;
+const alertFields = ['role', 'country', 'city', 'workModel', 'seniority', 'employmentType'] as const;
+type AlertFields = Record<typeof alertFields[number], string>;
+export function readAlertReview(raw: string | null, now = Date.now()): { criteria: AlertFields; search?: Pick<AlertFields, "role" | "country" | "city">; frequency: 1 | 2 | 3 | 7 } | null {
+  if (!raw || raw.length > 1800) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!Number.isFinite(v.expiresAt) || v.expiresAt <= now || v.expiresAt > now + ALERT_REVIEW_TTL || ![1, 2, 3, 7].includes(v.frequency)) return null;
+    const criteria = Object.fromEntries(alertFields.map(key => [key, clean(v.criteria?.[key])])) as AlertFields;
+    const search = { role: clean(v.search?.role), country: clean(v.search?.country), city: clean(v.search?.city) };
+    return criteria.role && criteria.country ? { criteria, frequency: v.frequency, ...(search.role && search.country ? { search } : {}) } : null;
+  } catch { return null; }
+}
