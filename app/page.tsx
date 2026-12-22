@@ -4245,6 +4245,11 @@ function WorkspaceHome() {
           <strong>CARVIO</strong>
           {languageSwitcher}
         </header>
+          <div className="mx-auto w-full max-w-sm px-4 text-center">
+            <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
+              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            </details>
+          </div>
         <section className="welcome-hero">
           <div className="welcome-copy">
             <span className="welcome-kicker"><Sparkles className="h-4 w-4" />{language === "he" ? "השותף שלכם לחיפוש עבודה" : "Your partner in the job search"}</span>
@@ -4256,6 +4261,7 @@ function WorkspaceHome() {
               <a href={`/find?lang=${language}`} className="welcome-search-primary welcome-action-search" data-landing-action="search"><Search className="h-5 w-5" />{language === "he" ? "חיפוש משרות ללא הרשמה" : "Search jobs without signing up"}</a>
               <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
             </div>
+            <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "לקבלת משרות מתאימות במייל בכל יום בחינם" : "Get free daily job matches by email"}</a>
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
             <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
@@ -4263,11 +4269,6 @@ function WorkspaceHome() {
           <div className="welcome-career-tools">{renderCareerToolsSection("landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
         </section>
-          <div className="mx-auto w-full max-w-sm px-4 text-center">
-            <details className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="mx-auto">{language === "he" ? "פתיחת חשבון חינם / כניסה" : "Create free account / Sign in"}</summary>
-              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
-            </details>
-          </div>
         <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />
         <section className="welcome-benefits">
           {[
