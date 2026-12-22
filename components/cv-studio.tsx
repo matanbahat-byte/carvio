@@ -17,7 +17,7 @@ export type StudioProfile = { name?: string; targetRole?: string; seniority?: st
 type Props = {
   language: "he" | "en"; signedIn: boolean;
   resumes: { id: string; name: string; extractedText?: string }[];
-  jobs: JobInput[]; profile: StudioProfile;
+  jobs: JobInput[]; initialJobId?: string; profile: StudioProfile;
   onProfile: (patch: { cvStudio?: CvStudioState; careerDna?: CareerFact[]; professionalSummary?: string }) => void;
   extractFile: (file: File) => Promise<string>;
   onSaveResume: (name: string, text: string) => void;
@@ -30,7 +30,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const fixAction: Record<string, RewriteAction> = { "w-weak": "improve", "i-verbs": "improve", "cl-bulletlen": "shorten", "cl-avglen": "shorten", "c-length": "shorten", "w-cliche": "natural", "w-dup": "dedupe", "w-repeat": "dedupe", "cl-firstperson": "improve" };
 const loadInitial = (v: unknown, st: () => Storage) => loadInitialRaw(v, st, normalizeStudio);
 
-export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
+export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
   const ui = (en: string, he: string) => (language === "he" ? he : en);
   const lang: CvLang = language;
   const openedAt = useRef(Date.now());
@@ -44,8 +44,8 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
   const facts = useMemo(() => normalizeFacts(profile.careerDna), [profile.careerDna]);
   const doc = studio.docs.find(d => d.id === studio.activeId) || null;
   const [view, setView] = useState<"start" | "work">(() => (studio.docs.length ? "work" : "start"));
-  const [tab, setTab] = useState<Tab>("review");
-  const [mobile, setMobile] = useState<Mobile>("edit");
+  const [tab, setTab] = useState<Tab>(initialJobId ? "job" : "review");
+  const [mobile, setMobile] = useState<Mobile>(initialJobId ? "tips" : "edit");
   const [assistantOpen, setAssistantOpen] = useState(true);
   const [sectionId, setSectionId] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -56,8 +56,8 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
   const firstValue = useRef(false);
   const [pendingAction, setPendingAction] = useState<RewriteAction | null>(null);
   const [scopeSection, setScopeSection] = useState("");
-  const [presetJob, setPresetJob] = useState("");
-  const explicitJobEntry = useRef(false);
+  const [presetJob, setPresetJob] = useState(initialJobId || "");
+  const explicitJobEntry = useRef(Boolean(initialJobId));
   useEffect(() => {
     // Job page handoff: pick the job whose role and company were just saved, once it shows up in the list.
     try {
@@ -117,7 +117,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
     const parsed = parseCv(clean, detectLang(clean), title);
     const openMatch = explicitJobEntry.current && jobs.some(job => job.id === presetJob);
     explicitJobEntry.current = false;
-    setStudio(s => upsertDoc(s, parsed)); setSectionId(parsed.sections[0]?.id || ""); setView("work"); setTab(openMatch ? "job" : "review"); setMobile("tips"); setShowInsights(true); setError("");
+    setStudio(s => upsertDoc(s, parsed)); setSectionId(parsed.sections[0]?.id || ""); setView("work"); setTab(openMatch ? "job" : "review"); setMobile("tips"); setShowInsights(!openMatch); setError("");
     if (save) onSaveResume(title, clean);
     emitProductEvent("cv_uploaded", { method: save ? "file" : "text" });
     const a = analyzeCv(parsed, { targetRole: profile.targetRole }); noteFirstValue(a.recommendations.length); emitProductEvent("cv_recommendations_shown", { count: a.recommendations.length });
@@ -187,7 +187,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, profile, onProfile
           <button type="button" className="cvs-link" onClick={() => setShowInsights(false)}>{ui("Dismiss", "סגירה")}</button>
         </section>
       )}
-      <div className="cvs-tabs" role="tablist" aria-label={ui("Workspace views", "תצוגות עבודה")}>{(["edit", "tips", "preview"] as Mobile[]).map(m => <button key={m} role="tab" aria-selected={mobile === m} type="button" onClick={() => setMobile(m)}>{m === "edit" ? ui("Edit", "עריכה") : m === "tips" ? ui("Suggestions", "המלצות") : ui("Preview", "תצוגה")}</button>)}</div>
+      <div className="cvs-tabs" role="tablist" aria-label={ui("Workspace views", "תצוגות עבודה")}>{(["edit", "tips", "preview"] as Mobile[]).map(m => <button key={m} role="tab" aria-selected={mobile === m} type="button" onClick={() => setMobile(m)}>{m === "edit" ? ui("Edit", "עריכה") : m === "tips" ? ui("Tips", "המלצות") : ui("Preview", "תצוגה")}</button>)}</div>
       <div className="cvs-grid" data-mobile={mobile} data-assistant={assistantOpen ? "open" : "closed"}>
         <nav className="cvs-nav" aria-label={ui("CV sections", "חלקי קורות החיים")}>
           <button type="button" className="cvs-nav-item" aria-current={sectionId === "" ? "true" : undefined} onClick={() => setSectionId("")}>{ui("Name and contact", "שם ופרטי קשר")}</button>

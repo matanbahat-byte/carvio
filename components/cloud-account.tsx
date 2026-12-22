@@ -7,6 +7,7 @@ import { createPortal, flushSync } from "react-dom";
 import { ArrowUpRight, CheckCircle2, Cloud, CloudOff, Download, LoaderCircle, LogOut, Mail, ShieldCheck, UploadCloud, X } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { authCallbackUrl, isEmbeddedAuthBrowser, markBrowserAuthFlow, publicAuthStartUrl, type AuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { NextStepOptIn } from "@/components/next-step-optin";
@@ -47,10 +48,10 @@ function GoogleMark() {
 // Only classify known embedded clients. WhatsApp and LinkedIn can open the
 // system browser with a normal user agent, so leave Google alone in that case.
 const subscribeToBrowser = () => () => {};
-const browserSnapshot = () => /Instagram|WhatsApp|LinkedInApp|\bLinkedIn\/|FBAN|FBAV|;\s*wv\)/i.test(navigator.userAgent);
+const browserSnapshot = () => isEmbeddedAuthBrowser(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, authFlow }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; authFlow?: AuthFlow }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -66,6 +67,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("auth")) return "";
     return language === "he" ? "לא ניתן להשלים את הכניסה. בקשו קישור חדש ופתחו אותו באותו דפדפן, או המשיכו ללא חשבון." : "Sign-in couldn’t be completed. Request a new link and open it in the same browser, or continue without an account.";
   });
+  const [copyState, setCopyState] = useState<"copied" | "manual" | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [retryAfter, setRetryAfter] = useState(0);
 
@@ -95,9 +97,10 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     setBusy(true);
     setMessage("");
     try {
+    markBrowserAuthFlow(language, authFlow);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true },
+      options: { redirectTo: authCallbackUrl(window.location.origin), skipBrowserRedirect: true },
     });
     if (error) throw error;
     if (data.url) window.location.assign(data.url);
@@ -118,9 +121,10 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     setMessage("");
     setSentTo("");
     try {
+    markBrowserAuthFlow(language, authFlow);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: authCallbackUrl(window.location.origin) },
     });
     if (error) throw error;
     setSentTo(email.trim());
@@ -152,8 +156,10 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     {configured && <>
       {inAppBrowser ? <div className="welcome-auth-message" data-embedded-browser-help>
         <strong>{he ? "לכניסה עם Google, פתחו בדפדפן הרגיל" : "To use Google, open in your browser"}</strong>
-        <p>{he ? "בתפריט של האפליקציה (⋯) בחרו ״פתיחה בדפדפן״, או השתמשו בקישור במייל. את הקישור במייל חשוב לפתוח באותו דפדפן שבו ביקשתם אותו." : "In the app’s menu (⋯), choose Open in browser, or use an email link. Open the email link in the same browser where you requested it."}</p>
-        {onBeforeSignIn && <p>{he ? "המשרה שכבר שמרתם נשארת בדפדפן הזה. היא לא תעבור אוטומטית לדפדפן אחר." : "The job you saved stays in this browser. It will not move to another browser automatically."}</p>}
+        <p>{he ? "בתפריט האפליקציה (⋯) בחרו ״פתיחה בדפדפן״. אם בחרתם קישור במייל, פתחו אותו בדפדפן שבו ביקשתם אותו." : "Choose Open in browser from the app menu (⋯). If you use an email link, open it in the browser where you requested it."}</p>
+        <p>{he ? "המייל נפתח בדפדפן אחר? התחילו שם כניסה חדשה. בחירות מקומיות לא עוברות אוטומטית." : "Did mail open in a different browser? Start sign-in again there. Local choices don’t transfer automatically."}</p>
+        <button className="welcome-email-toggle" type="button" onClick={async () => { try { await navigator.clipboard.writeText(publicAuthStartUrl(location.href)); setCopyState("copied"); } catch { setCopyState("manual"); } }}>{he ? "העתיקו קישור לפתיחה בדפדפן רגיל" : "Copy link to open in your regular browser"}</button>
+        {copyState && <p role="status">{copyState === "copied" ? (he ? "הקישור הועתק. הדביקו אותו בדפדפן הרגיל." : "Link copied. Paste it into your regular browser.") : (he ? "בתפריט של האפליקציה בחרו ״פתיחה בדפדפן״ או ״העתקת קישור״." : "Use Open in browser or Copy link in the app’s menu.")}</p>}
       </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
       {!showEmailInitially && <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls={emailFormId} onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
