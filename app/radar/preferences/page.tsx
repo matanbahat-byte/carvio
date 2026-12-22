@@ -3,7 +3,7 @@ import {JobRadar,RadarGuestSignIn} from '@/components/job-radar';
 import {emptySearchProfile} from '@/lib/job-search';
 export const dynamic='force-dynamic';
 export const metadata={robots:{index:false,follow:false},referrer:'no-referrer'};
-export default async function RadarPreferences({searchParams}:{searchParams:Promise<{lang?:string;action?:string;q?:string;country?:string;city?:string}>}) {
+export default async function RadarPreferences({searchParams}:{searchParams:Promise<{lang?:string;action?:string;q?:string;country?:string;city?:string;auth?:string}>}) {
   const params=await searchParams;
   const language=params.lang==='en'?'en':'he';
   const he=language==='he';
@@ -17,6 +17,13 @@ export default async function RadarPreferences({searchParams}:{searchParams:Prom
         <p>{he?'אחרי הכניסה תוכלו לבדוק את החיפוש ולאשר את ההתראות. עדיין לא נרשמתם לקבלת מיילים.':'After signing in, review your search and confirm alerts. No job-alert emails have been requested yet.'}</p>
         <RadarGuestSignIn language={language} returnSearch={search} />
       </section>
+    </main>;
+  }
+  if (params.action === 'review') {
+    return <main lang={language} dir={he?'rtl':'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-8 text-[#134e4a]">
+      <div className="mx-auto max-w-5xl"><h1 className="text-3xl font-bold">{he?'אישור התראות משרות':'Review job alerts'}</h1>
+      {params.auth !== 'connected' ? <><p role="alert" className="my-3">{he?'הכניסה לא הושלמה. לא הופעלו התראות. בקשו קישור חדש ופתחו אותו בדפדפן שבו ביקשתם אותו.':'Sign-in was not completed. No alerts were turned on. Request a new link and open it in the browser where you requested it.'}</p><RadarGuestSignIn language={language} returnSearch={`/find?lang=${language}`} /></> : <JobRadar language={language} profile={emptySearchProfile} openSettings authReview />}
+      <Link className="inline-flex min-h-11 items-center underline" href={`/find?lang=${language}`}>{he?'חזרה לחיפוש משרות':'Back to job search'}</Link></div>
     </main>;
   }
   const stop=params.action==='stop';

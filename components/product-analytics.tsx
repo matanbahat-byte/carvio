@@ -6,9 +6,9 @@ import { createAnalyticsDelivery, safeAnalyticsStorage } from "@/lib/analytics-d
 import { countryEvent } from "@/lib/country-activity";
 import { createAccountSession } from "@/lib/analytics-account-session";
 import { createActiveTimeClock } from "@/lib/analytics-active-time";
+import { acquisitionProperties, classifyAcquisition, parseAcquisitionState, recordAcquisitionTouch } from "@/lib/acquisition-attribution";
 import {
   PRODUCT_EVENT_CHANNEL,
-  acquisitionChannel,
   activeDurationBucket,
   isInternalAnalyticsUser,
   localDateKey,
@@ -16,7 +16,7 @@ import {
 
 const LAST_ACTIVE_DAY_KEY = "carvio.analytics-last-active-day.v1";
 const ACQUISITION_RECORDED_KEY = "carvio.analytics-acquisition-recorded.v1";
-const PENDING_CHANNEL_KEY = "carvio.analytics-pending-channel.v1";
+const PENDING_TOUCH_KEY = "carvio.analytics-pending-touch.v2";
 
 function makeSessionId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -60,7 +60,7 @@ export function ProductAnalytics() {
         if (!rows.some((event) => event.event_name === "acquisition_attributed")) return;
         acquisitionRecorded.add(rows[0].user_id);
         localStorage.set(`${ACQUISITION_RECORDED_KEY}:${rows[0].user_id}`, "1");
-        sessionStorage.remove(PENDING_CHANNEL_KEY);
+        sessionStorage.remove(PENDING_TOUCH_KEY);
         acquisitionQueued = false;
       },
     });
@@ -103,27 +103,39 @@ export function ProductAnalytics() {
 
     const heartbeatTimer = window.setInterval(recordHeartbeat, 60_000);
 
-    // Capture the landing channel before authentication redirects change the URL.
-    // Store only a coarse channel; never persist raw referrers or UTM parameters.
-    const currentChannel = acquisitionChannel(window.location.search, document.referrer);
-    // Preserve a coarse first-touch channel through OAuth/email redirects.
-    // Never persist UTM parameters, full referrers, or campaign identifiers.
-    if (!sessionStorage.get(PENDING_CHANNEL_KEY)) {
-      sessionStorage.set(PENDING_CHANNEL_KEY, currentChannel);
-    }
+    // Only categorical evidence stays in the current tab. This is not an auth
+    // credential and must never be used as proof of account ownership.
+    const captureAcquisition = navigator.doNotTrack !== "1" && !/bot|crawler|spider|slurp|headlesschrome/i.test(navigator.userAgent);
+    const now = Date.now();
+    const previousTouch = parseAcquisitionState(sessionStorage.get(PENDING_TOUCH_KEY), now);
+    const params = new URLSearchParams(window.location.search);
+    const fromAuth = params.get("cloud") === "connected" || params.has("auth");
+    const currentTouch = classifyAcquisition({
+      search: window.location.search, referrer: document.referrer, origin: window.location.origin,
+      pathname: window.location.pathname, userAgent: navigator.userAgent,
+    });
+    const touch = !captureAcquisition ? null : fromAuth
+      ? previousTouch
+      : recordAcquisitionTouch(previousTouch, currentTouch, now);
+    if (touch) sessionStorage.set(PENDING_TOUCH_KEY, JSON.stringify(touch));
+    else sessionStorage.remove(PENDING_TOUCH_KEY);
+    let activeTouch = touch;
     const recordAcquisitionIfNeeded = (userId: string) => {
-      // A browser can host multiple accounts: attribution must be scoped per user.
-      if (acquisitionRecorded.has(userId) || localStorage.get(`${ACQUISITION_RECORDED_KEY}:${userId}`) || acquisitionQueued) return;
-      acquisitionQueued = true;
-      const landingChannel = sessionStorage.get(PENDING_CHANNEL_KEY) || currentChannel;
-      enqueue("acquisition_attributed", { channel: landingChannel }, userId);
+      if (!activeTouch || acquisitionQueued) return;
+      if (!acquisitionRecorded.has(userId) && !localStorage.get(`${ACQUISITION_RECORDED_KEY}:${userId}`)) {
+        acquisitionQueued = true;
+        enqueue("acquisition_attributed", acquisitionProperties(activeTouch), userId);
+      }
+      // Never reassign this landing to another account on a shared tab.
+      activeTouch = null;
+      sessionStorage.remove(PENDING_TOUCH_KEY);
     };
 
     let authRevision = 0;
     const applySession = (userId: string | null, email?: string | null) => {
       if (disposed) return;
       // Internal dev/QA accounts never record product events.
-      if (userId && isInternalAnalyticsUser(email)) { applySession(null, null); return; }
+      if (userId && isInternalAnalyticsUser(email)) { activeTouch = null; sessionStorage.remove(PENDING_TOUCH_KEY); applySession(null, null); return; }
       const changed = delivery.setOwner(userId);
       accountSession.setOwner(userId);
       if (!userId) { acquisitionQueued = false; return; }

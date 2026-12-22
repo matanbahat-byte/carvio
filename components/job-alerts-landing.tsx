@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { markBrowserAuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { ALERT_PENDING_KEY, alertFrequencyLabel, type AlertFrequency } from "@/lib/job-alerts";
@@ -30,6 +31,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
     setBusy(true); setError("");
     emitProductEvent("landing_cta_clicked", { method: "job_alerts_inline_email" });
     try {
+      markBrowserAuthFlow(language);
       const { error: otpError } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
       if (otpError) throw otpError;
       setSentTo(email.trim());
@@ -41,7 +43,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
     <section id="job-alerts" aria-label={t("התראות משרות במייל", "Job alerts by email")} dir={he ? "rtl" : "ltr"} className="mx-auto my-8 w-full max-w-5xl rounded-[1.6rem] border border-[#cfe9e1] bg-gradient-to-br from-[#f0fdfa] to-white p-5 text-[#134e4a] shadow-[0_14px_40px_rgba(30,74,62,0.08)] sm:p-8">
       <span className="text-sm font-extrabold text-teal-700">{t("התראות משרות", "Job alerts")}</span>
       <h2 className="mt-1 text-2xl font-black sm:text-3xl">{t("המשרות הבאות שלך, ישר למייל", "Your next jobs, straight to your inbox")}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-7 text-[#526b63]">{t("בחרו תפקיד ומיקום, ואיזו תדירות מתאימה לכם: כל יום או פעם בשבוע. אם כבר שמרתם חיפוש או משרה, נשתמש בהם. בשלב האחרון תאשרו בעצמכם קבלת מיילים. אפשר להפסיק בכל רגע.", "Pick a role and place, then choose how often: every day or once a week. If you already saved a search or job, we use that. You confirm the emails yourself in the last step. Stop anytime.")}</p>
+      <p className="mt-2 max-w-2xl text-sm leading-7 text-[#526b63]">{t("בחרו תפקיד, מיקום ותדירות. לפני הפעלה תאשרו בעצמכם קבלת מיילים. אם שליחה זמינה לחשבון, המייל יישלח רק כשיש התאמות חדשות. אפשר להפסיק בכל רגע.", "Choose a role, a location and a schedule, then confirm emails yourself. When sending is available for your account, we email only when there are new matches. Stop anytime.")}</p>
       <form className="mt-5 grid min-w-0 gap-4" onSubmit={submit}>
         <div className="grid min-w-0 gap-3 sm:grid-cols-3">
           <label className="grid min-w-0 gap-1 text-sm font-bold">{t("תפקיד", "Role")}<input className={field} required maxLength={120} value={role} onChange={e => setRole(e.target.value)} /></label>

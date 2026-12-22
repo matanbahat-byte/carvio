@@ -1,0 +1,33 @@
+# P0.5–P0.6 measurement checklist
+
+Base checked: `ffb522a` (`origin/main`, after #310). This is a delivery checklist, not evidence that a production event is persisted. The seven campaign links land on the production homepage. Campaign `carvio_p0`; supported placements are `linkedin/comment`, `linkedin/post`, `whatsapp/channel`, and `whatsapp/group`. Never persist remaining UTM values, referrer URLs, full landing paths, raw user-agents, IPs, form values, emails, job descriptions, or CV content for this measurement.
+
+## Canonical funnel events
+
+| Event | Signal and dedup | Current status on this branch |
+| --- | --- | --- |
+| `landing_view` | First eligible rendered entry per visit. Use the eligible existing guest visit/account-session sources only after entry coverage is proved and deduplicated; entry isn't a signup or an action. | Existing `guest_visit`/`session_started` are only partial evidence. |
+| `search_started` | First meaningful input gesture or explicit resume of a search form, once per search attempt. | Public `/find` client hook behind the new gate; workspace and P0.2 home hooks outstanding. |
+| `search_submitted` | Valid form submission, once per attempt. A share URL, a refresh, a locale switch, link prefetch, or typing alone is not a submit. | Shared/reloaded `/find` false positive removed. Workspace submitters already exist; P0.2 needs to invoke the same contract. |
+| `search_results_viewed` | Results UI shown, with indexed and outbound-only separated, including explicit empty state. | Public `/find` client hook behind new gate; confirmed search pairing and workspace parity outstanding. |
+| `job_opened` | An actual job-detail navigation after search, not a provider search link. | Public indexed detail click behind gate; unconfirmed destination loads excluded from a strict verified-open report. Other surfaces outstanding. |
+| `job_saved` | A new, confirmed save; not a paste, click, import preview, or repeat. | `opportunity_saved` is also emitted by generic application creation; not a global alias. |
+| `signup_clicked` | An explicit signup entry action, not an automatic modal impression or ordinary login. | #310 entry exists; combined login/signup labels need an intent rule with P0.1. |
+| `signup_started` | First accepted registration-specific step, separate from returning login. | Existing passwordless flow conflates signup/login. Not counted as signup without a first-account flow hook. |
+| `signup_completed` | Trusted first-account creation transition, counted once per account. | Unavailable. Successful exchange/session alone is not proof. |
+| `email_verified` | Trusted first-email confirmation transition, once per verified account. | Unavailable. `email_confirmed_at` on a returning account is not a transition. |
+| `job_alert_started` | User explicitly starts setup; not an offer impression. | Reuse explicit action in P0.3, including guest intent; existing `job_alert_join_clicked` is only a partial proxy. |
+| `job_alert_consent_saved` | New explicit consent confirmed by persistence result; no guest success until signed-in save. | Existing registered success emitter after RPC. Validate first-consent vs preference-change semantics before using numerator. |
+| `cv_uploaded` | Validated CV file import; text import must be separately categorized, scratch is not a file upload. | Existing emitter also uses `text` and `scratch`; analyze segmented, anonymous persistence outstanding. |
+| `cv_analysis_completed` | Successful analysis display, not a tool opening. | Existing main CV Studio emitter; confirm P0.4 entry coverage and anonymous persistence. |
+| `application_created` | New persisted application, not an edit or saving interest; decide how draft tracking maps. | Existing account/client source; guest persistence and success boundary still outstanding. |
+| `return_visit` | Returning on a later local date, deduplicated by actor/day. | Existing guest derives server-side; account uses client date. Both must align to a stated reporting timezone before D1/D7 comparisons. |
+
+## Reporting and activation
+
+- Retain stable retry IDs and deduplicate provider and UI reports; reuse existing events without writing both an alias and a new canonical event to the same report. A repeat search gets a new opaque attempt ID; do not key rows on the search text. Join subsequent opens only to the same eligible attempt. A cross-tab share without a submission remains a view and should not inflate submit-to-open conversion.
+- Report visitor → search and visitor → signup against covered, eligible, distinct entrants; search → actual job open against eligible searches; signup → first confirmed consent against eligible first-account conversions. Report time to first meaningful action from the same visit start, not from a later rerender. D1 and D7 are distinct eligible cohort members returning on day offsets 1 and 7, only for fully observed cohorts. Report source, signup steps and coarse mobile/desktop separately. No raw user-agent or fingerprint. Denominators must be withheld where a transport, observer, or consent coverage is unavailable.
+- Exclude server-side `is_test` and allowed internal-account markers before joining/reporting. Do not infer guest identity, or classify ordinary private browsing as a bot. Keep known-automated UA checks, Preview test separation and opt-outs. If an eligible guest-to-account join cannot be proven through existing authority, show the split and unlinked rate rather than merging by IP, inferred device, or email.
+- Source attribution records separate `source`, `browser`, and confidence. UTM wins over hostname referrer; known in-app UA is a low-confidence fallback when referrer is absent, not proof. Preserve first touch and last non-direct touch in the same tab across successful redirects. No raw identity or attribution state in callback URLs, and return routing never changes verification policy. No authenticated cross-browser continuation yet; don't guess it.
+- A successful callback after PKCE exchange is only a post-auth seam. A separate, trusted first-account/confirmation marker and once-only dedup are required for either authoritative conversion. Keep them unavailable until that route is approved and proven.
+- New funnel client hooks default OFF. Current guest validator and legacy database do not accept the new names; no guest persistence claim. A complete QA release needs paired immutable client/server states, exact legacy ledger and ACL preflight, agreed supported migration route, and local fault proofs. Hosted context from #303 and both #304 builds cannot establish any of these for the new track. No production change, migration, verifier activation, or sending mail from this checklist.

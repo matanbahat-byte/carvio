@@ -1,3 +1,5 @@
+import { validAcquisitionProperty } from "./acquisition-attribution.ts";
+
 export const PRODUCT_EVENT_CHANNEL = "carvio:product-event";
 
 export type AnalyticsProperty = string | number | boolean;
@@ -5,6 +7,8 @@ export type AnalyticsProperties = Record<string, AnalyticsProperty>;
 
 const allowedProperties = new Set([
   "activeSeconds",
+  "firstSource", "firstBrowser", "firstConfidence", "firstLanding", "firstPlacement",
+  "lastSource", "lastBrowser", "lastConfidence", "lastLanding", "lastPlacement",
   "channel",
   "count",
   "days",
@@ -35,7 +39,7 @@ export function acquisitionChannel(search = "", referrer = "") {
 export function sanitizeAnalyticsProperties(properties: Record<string, unknown> = {}) {
   return Object.fromEntries(
     Object.entries(properties).filter(
-      ([key, value]) => allowedProperties.has(key)
+      ([key, value]) => allowedProperties.has(key) && validAcquisitionProperty(key, value)
         && (typeof value === "boolean"
           || (typeof value === "number" && Number.isFinite(value))
           || (typeof value === "string" && value.length <= 128)),

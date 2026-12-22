@@ -11592,3 +11592,20 @@ html[data-carvio-theme="light"] .insight-donut-core,
 .carvio-shell .calm-mobile-nav:has([data-insights-tab]),
 .calm-mobile-nav:has([data-insights-tab]) { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0.05rem !important; }
 .calm-mobile-nav:has([data-insights-tab]) > button:not(.calm-quick-add) { padding-inline: 0.1rem; font-size: 0.56rem; }
+
+/* Compact P0 entry; keep the existing CARVIO welcome visual system. */
+.carvio-welcome .welcome-signin-details { position: relative; z-index: 2; }
+.p0-search-hero { width: 100%; max-width: 38rem; color: #134e4a; }
+.p0-search-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:.55rem; padding:.75rem; border:1px solid #bddfd6; border-radius:1rem; background:#fff; }
+.p0-search-form label { display:grid; min-width:0; gap:.2rem; font-size:.83rem; font-weight:650; text-align:start; }
+.p0-search-form input:not([type=hidden]), .p0-search-form select { box-sizing:border-box; width:100%; min-width:0; min-height:44px; border:1px solid #9acdc1; border-radius:.7rem; padding:.5rem .6rem; color:#133f38; background:#f6fcfa; font-size:16px; }
+.p0-search-form .p0-role, .p0-search-form button { grid-column:1/-1; }
+.carvio-welcome .p0-search-form button.welcome-search-primary { max-width:none; justify-content:center; }
+.p0-search-note, .p0-index-note { font-size:.77rem; line-height:1.35; margin:.35rem 0 0; }
+.p0-index-note { color:#315952; }
+.p0-cv-entry { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.35rem .6rem; width:100%; max-width:38rem; margin:.75rem 0 0; padding:.55rem .7rem; border:1px solid #c4e1db; border-radius:.85rem; color:#134e4a; background:#eaf7f2; text-align:start; }
+.p0-cv-entry h2 { font-size:.91rem; font-weight:750; margin:0; }
+.p0-cv-entry p { font-size:.78rem; margin:.12rem 0; }
+.p0-cv-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:.4rem; border:1px solid #138277; border-radius:.65rem; background:#fff; color:#0f665b; font-size:.85rem; font-weight:750; padding:.35rem .65rem; }
+.p0-cv-button:focus-visible, .p0-search-form :focus-visible { outline:2px solid #087e73; outline-offset:3px; }
+@media(min-width:900px){ .p0-search-form { grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr)); } .p0-search-form .p0-role { grid-column:auto; } }
