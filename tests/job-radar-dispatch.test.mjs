@@ -68,3 +68,10 @@ test('live searches the bounded ranked backup pool and releases exactly two afte
   assert.deepEqual(checked,[1,2,3,4,5,6,7,8]);
   assert.equal(f.counts().sends,1);
 });
+
+test('all-close matches cannot pad a live packet',async()=>{
+ const jobs=[1,2,3].map(id=>({id,title:'Recruitment Manager',location:{name:'Ramat Gan, Israel'},absolute_url:`https://boards.greenhouse.io/fixture/jobs/${id}`,first_published:'2026-11-28T00:00:00Z'}));
+ const f=radarDispatchFixture({jobs,liveEnabled:true});
+ assert.deepEqual(await f.run('live'),{status:'skipped',code:'only_close_matches'});
+ assert.equal(f.counts().sends,0); assert.equal(f.counts().publishes,0);
+});

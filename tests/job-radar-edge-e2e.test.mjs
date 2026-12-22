@@ -35,13 +35,15 @@ function withFakeTime(iso, fn) {
 
 const uid = n => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
 function user(id, patch = {}) {
-  return {user_id: id, enabled: true, preferences: {role: 'Recruitment Manager', country: 'Israel', city: 'Tel Aviv', seniority: ''}, frequency_per_week: 3, language: 'he', consent_version: 'job-radar-v1', updated_at: '2026-11-29T06:00:00Z', unsubscribe_token: 'tok-' + id, ...patch};
+  return {user_id: id, enabled: true, revoked_at:null, preferences: {role: 'Recruitment Manager', country: 'Israel', city: 'Tel Aviv', seniority: ''}, frequency_per_week: 3, language: 'he', consent_version: 'job-radar-v1', updated_at: '2026-11-29T06:00:00Z', unsubscribe_token: 'tok-' + id, ...patch};
 }
+const external=(id,patch={})=>({...user(id,patch),email_addr:`fixture-${id}@example.invalid`,verified:true});
 const qa = (id, patch = {}) => ({...user(id, patch), email_addr: `carvio.team+qa-${id.slice(0, 8)}@gmail.com`, verified: patch.verified !== false});
 
 const baseEnv = {RADAR_CRON_SECRET: secret, RADAR_EXPECTED_PROJECT_REF: 'devref123456789', RADAR_SUPABASE_URL: 'https://devref123456789.supabase.co', RADAR_SUPABASE_SERVICE_ROLE_KEY: 'k'};
 const envOf = extra => key => ({...baseEnv, ...extra})[key];
 const jsonResponse = payload => new Response(JSON.stringify(payload), {headers: {'content-type': 'application/json'}});
+const detailResponse=id=>jsonResponse({id,questions:[{fields:[{name:'email'}]}]});
 const boardFetch = async () => jsonResponse({jobs: JOBS});
 
 // Minimal supabase-js surface over in-memory tables; the real dispatch store runs against it.
@@ -118,7 +120,13 @@ function fakeClient(state) {
       const u = state.accounts[id];
       return u ? {data: {user: u}, error: null} : {data: {user: null}, error: new Error('not_found')};
     }}},
-    rpc: (name, args) => ({abortSignal: () => Promise.resolve({data: rpcImpl(name, args), error: null})}),
+    rpc: (name,args) => {
+      if (['radar_external_cohort','radar_manual_slot','radar_manual_seen_jobs'].includes(name)){
+        const data=name==='radar_external_cohort'?state.prefs.filter(p=>p.enabled&&state.accounts[p.user_id]?.email_confirmed_at&&!state.accounts[p.user_id]?.email?.startsWith('carvio.team+')):[];
+        const q={order:()=>q,range:()=>q,abortSignal:()=>Promise.resolve({data,error:null,count:data.length})};return q;
+      }
+      return {abortSignal:()=>Promise.resolve({data:rpcImpl(name,args),error:null})};
+    },
   };
 }
 
@@ -188,7 +196,7 @@ test('e2e dry-run daily fixture: in-window tick prepares exactly once, repeat ti
 }));
 
 test('e2e live: ambiguous send is never resent and the heartbeat marks the run failed', withFakeTime('2026-11-29T07:30:00Z', async () => {
-  const users = [qa(uid(10)), qa(uid(11))];
+  const users = [external(uid(10)), external(uid(11)), qa(uid(19))];
   const state = freshState(users);
   let sends = 0;
   const liveFetch = async url => {
@@ -200,7 +208,7 @@ test('e2e live: ambiguous send is never resent and the heartbeat marks the run f
       if (sends === 1) throw new Error('socket hangup');
       return jsonResponse({id: 'gmail-' + sends});
     }
-    if (u.includes('job-boards.greenhouse.io')) return new Response('<!doctype html><p>Apply</p>', {headers:{'content-type':'text/html'}});
+    if (u.includes('questions=true')) return detailResponse(Number(new URL(u).pathname.split('/').at(-1)));
     return jsonResponse({jobs: JOBS});
   };
   const pings = [];
@@ -253,8 +261,8 @@ test('e2e budget cutoff: wall-clock stop defers unclaimed users to the next tick
   assert.equal(new Set(state.dispatches.map(d => d.key)).size, 4);
 }));
 
-test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok', withFakeTime('2026-11-29T08:00:00Z', async () => {
-  const users = [qa(uid(30))];
+test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok', withFakeTime('2026-11-29T08:40:00Z', async () => {
+  const users = [external(uid(30))];
   const state = freshState(users);
   const pings = [];
   const realFetch = globalThis.fetch;
@@ -269,15 +277,15 @@ test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok',
     assert.equal(s1.ok, false);
     assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
 
-    state.dispatches.push({id: 'x', key: 'k', user_id: users[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'sent'});
+    state.dispatches.push({id: 'x', key: 'k', user_id: users[0].user_id, slot_date: '2026-11-29', mode: 'live', state: 'sent',provider_id:'stub-accepted'});
     pings.length = 0;
     const s2 = await (await call()).json();
-    assert.equal(s2.outcome, 'trigger_ran');
+    assert.equal(s2.outcome, 'dispatches_resolved');
     assert.equal(s2.ok, true);
     assert.deepEqual(pings, ['https://hc.example/beat/w']);
 
     // After the window, a due user with no resolved row fails the day verdict (incomplete != missed).
-    const users2 = [qa(uid(31))];
+    const users2 = [external(uid(31))];
     state.prefs.push(...users2);
     state.accounts[users2[0].user_id] = {email: users2[0].email_addr, email_confirmed_at: 'yes', is_anonymous: false};
     fakeNow = new RealDate('2026-11-29T08:40:00Z').getTime(); // 10:40 Jerusalem, after the window
@@ -297,10 +305,10 @@ test('e2e watchdog: a missed trigger pings /fail, an observed trigger pings ok',
     assert.deepEqual(pings, ['https://hc.example/beat/w/fail']);
 
     // Reconciliation (unknown -> resolved) heals the day verdict.
-    state.dispatches.find(d => d.id === 'y').state = 'sent';
+    Object.assign(state.dispatches.find(d=>d.id==='y'),{state:'sent',provider_id:'stub-accepted-y'});
     pings.length = 0;
     const s5 = await (await call()).json();
-    assert.equal(s5.outcome, 'trigger_ran');
+    assert.equal(s5.outcome, 'dispatches_resolved');
     assert.equal(s5.ok, true);
     assert.deepEqual(pings, ['https://hc.example/beat/w']);
   } finally {
@@ -320,11 +328,11 @@ test('a disappearing feed candidate and a broken ATS link cannot reach the one Q
   const verified = [];
   const liveFetch = async (url, options = {}) => {
     const u = new URL(url);
-    if (u.hostname === 'boards-api.greenhouse.io') return jsonResponse({jobs: ++feeds === 1 ? JOBS : JOBS.filter(j => j.id !== 1)});
-    if (u.hostname === 'job-boards.greenhouse.io') {
+    if (u.hostname === 'boards-api.greenhouse.io'&&!u.searchParams.has('questions')) return jsonResponse({jobs: ++feeds === 1 ? JOBS : JOBS.filter(j => j.id !== 1)});
+    if (u.hostname === 'boards-api.greenhouse.io'&&u.searchParams.has('questions')) {
       const id = Number(u.pathname.split('/').at(-1));
       verified.push(id);
-      return id === 2 ? new Response(null, {status: 404}) : new Response('<!doctype html><p>Apply</p>', {headers:{'content-type':'text/html'}});
+      return id === 2 ? new Response(null, {status: 404}) : detailResponse(id);
     }
     if (u.hostname === 'oauth2.googleapis.com') return jsonResponse({access_token: 'isolated-token', expires_in: 3600});
     if (u.hostname === 'openidconnect.googleapis.com') return jsonResponse({email: 'carvio.team@gmail.com', email_verified: true});
