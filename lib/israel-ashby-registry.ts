@@ -43,7 +43,6 @@ export const ISRAEL_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "como", company: "Como" },
   { token: "act-security", company: "ACT Security" },
   { token: "surgimate", company: "Surgimate" },
-  { token: "brandlight", company: "Brandlight" },
   { token: "monticelloam", company: "MonticelloAM" },
   { token: "4M", company: "4M Analytics" },
   { token: "cribl", company: "Cribl" },
