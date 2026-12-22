@@ -21,6 +21,10 @@ const batches = ['verified-additions', 'verified-additions-batch2', 'verified-ad
 if (batches.every(batch => batch.baseGeneratedAt === previous.generatedAt && batch.baseJobCount === previous.jobs.length)) {
   previous.jobs.push(...batches.flatMap(batch => batch.jobs));
 }
+import { additionalBoards } from '../lib/additional-boards.ts';
+import { endpoint, parseFeed } from '../lib/additional-job-feeds.ts';
+const fourth = readData('verified-additions-batch4');
+if (fourth.baseGeneratedAt === previous.generatedAt && fourth.baseJobCount === previous.jobs.length) previous.jobs.push(...fourth.jobs);
 const jobs = []; const failed = []; const companies = new Set();
 let next = 0;
 async function worker() {
@@ -94,6 +98,30 @@ for (const board of ISRAEL_WORKDAY_BOARDS) {
     }
   } catch (e) { failed.push('workday:' + board.tenant); }
 }
+// Fetch full boards atomically. Never drop a listing because pagination failed.
+let cursor = 0;
+async function extraWorker() {
+  while (cursor < additionalBoards.length) {
+    const key = additionalBoards[cursor++];
+    const collected = [];
+    try {
+      let offset = 0;
+      for (let page = 0; ; page++) {
+        if (page >= 80) throw Error('Page limit');
+        const res = await fetch(endpoint(key, offset), { redirect: 'error', signal: AbortSignal.timeout(20000) });
+        if (!res.ok) throw Error('Unavailable');
+        const { jobs: batch, size, total } = parseFeed(key, await res.json());
+        if (!Number.isSafeInteger(total) || total < 0 || (!size && offset < total)) throw Error('Incomplete feed');
+        collected.push(...batch);
+        offset += size;
+        if (offset >= total) break;
+        await new Promise(resolve => setTimeout(resolve, 600));
+      }
+      jobs.push(...collected);
+    } catch { failed.push(key); }
+  }
+}
+await Promise.all(Array.from({length: 4}, extraWorker));
 // Keep listings from unreachable feeds until a successful refresh can confirm removal.
 const unavailable = new Set(failed);
 for (const job of previous.jobs) {
@@ -102,6 +130,19 @@ for (const job of previous.jobs) {
     jobs.push(job);
     companies.add(job.company);
   }
+}
+// A single NVIDIA requisition can appear on both Workday and Eightfold.
+const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const seen = new Set();
+const primary = jobs.filter(j => !additionalBoards.includes(j.id.split(':', 2).join(':')));
+const extra = jobs.filter(j => additionalBoards.includes(j.id.split(':', 2).join(':')));
+jobs.length = 0;
+for (const job of [...primary, ...extra]) {
+  const keys = [job.id.replace(/^eightfold:nvidia:/, 'workday:nvidia:'), job.url, [job.company,job.title,job.location].map(normalize).join('|')];
+  if (jobs.length >= primary.length && keys.some(key => seen.has(key))) continue;
+  keys.forEach(key => seen.add(key));
+  jobs.push(job);
+  companies.add(job.company);
 }
 if (jobs.length < previous.jobs.length * 0.7 || failed.length > previous.boardCount * 0.2) {
   throw new Error('Incomplete refresh: ' + jobs.length + ' listings, ' + failed.length + ' unavailable feeds');
@@ -128,7 +169,7 @@ for (const job of jobs) {
 const currentIds = new Set(jobs.map(j => j.id));
 const closedCount = previous ? [...prevById.keys()].filter(id => !currentIds.has(id)).length : 0;
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { unavailableBoards: failed, generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length + ISRAEL_WORKDAY_BOARDS.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
+const index = { unavailableBoards: failed, generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length + ISRAEL_WORKDAY_BOARDS.length + additionalBoards.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
 console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);

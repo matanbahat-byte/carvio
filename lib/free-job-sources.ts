@@ -75,7 +75,7 @@ export function normalizePublicBoardJobs(board: PublicBoard, payload: unknown): 
   const output: PublicJob[] = [];
   const seen = new Set<string>();
   const seenIds = new Set<string>();
-  for (const item of records.slice(0, 500)) {
+  for (const item of records.slice(0, board.token === "canonical_managed_posts" ? 10000 : 500)) {
     if (!item || typeof item !== "object") continue;
     const job = item as Record<string, unknown>;
     const id = String(job.id ?? "").trim();
