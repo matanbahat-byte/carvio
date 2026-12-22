@@ -358,4 +358,10 @@ export const ISRAEL_COMEET_BOARDS: readonly (ComeetBoard & { company: string })[
   { slug: "michalselaforum", uid: "4A.006", company: "Michal Sela Forum" },
   { slug: "investing", uid: "42.002", company: "Investing" },
   { slug: "youappi", uid: "C9.00B", company: "Youappi" },
+  { slug: "abra-web-mobile", uid: "D3.004", company: "abra Web & Mobile" },
+  { slug: "flexor", uid: "F9.006", company: "Flexor Technology" },
+  { slug: "friends", uid: "81.00F", company: "Friends" },
+  { slug: "msd-ah-technologylabs", uid: "A3.003", company: "MSD Animal Health Technology Labs" },
+  { slug: "abra_rnd", uid: "15.007", company: "abra" },
+  { slug: "flo_optics", uid: "EA.00E", company: "Flo-Optics" },
 ];

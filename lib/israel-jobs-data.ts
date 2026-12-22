@@ -1,3 +1,4 @@
+import batch4 from '../data/israel-jobs-verified-additions-batch4.json';
 import snapshot from '../data/israel-jobs-index.json';
 import additions from '../data/israel-jobs-verified-additions.json';
 import additionsBatch2 from '../data/israel-jobs-verified-additions-batch2.json';
@@ -16,7 +17,8 @@ const populated: IsraelJobsIndex = matchesBase(additions) && matchesBase(additio
 
 // These two employer boards are on hold pending a documented reuse basis.
 // Apply this to both the refreshed snapshot and any matching staged additions.
-const jobs = populated.jobs.filter(job => !isHeldIsraelJob(job.id));
-export const israelJobsIndex: IsraelJobsIndex = jobs.length === populated.jobs.length
+const combined = matchesBase(batch4) ? [...populated.jobs, ...batch4.jobs as IsraelJobsIndex['jobs']] : populated.jobs;
+const jobs = combined.filter(job => !isHeldIsraelJob(job.id));
+export const israelJobsIndex: IsraelJobsIndex = combined === populated.jobs && jobs.length === populated.jobs.length
   ? populated
   : { ...populated, jobs, companyCount: new Set(jobs.map(job => job.company)).size };

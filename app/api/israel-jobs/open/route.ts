@@ -1,3 +1,5 @@
+import { additionalBoards } from '@/lib/additional-boards';
+import { verifyFeedJob } from '@/lib/additional-job-feeds';
 import { ISRAEL_WORKDAY_BOARDS } from '@/lib/israel-workday-registry';
 import { matchesWorkdayPosting, workdayDetail } from '@/lib/workday-jobs';
 import { ISRAEL_APPLY_ASHBY_BOARDS, ISRAEL_APPLY_PUBLIC_BOARDS } from '@/lib/israel-apply-board-registry';
@@ -20,6 +22,14 @@ export async function POST(request: Request) {
   const he = data.get('lang') !== 'en';
   const back = '/israel-jobs?' + new URLSearchParams({ q: (data.get('q') || '').slice(0, 80), city: (data.get('city') || '').slice(0, 80), lang: he ? 'he' : 'en' });
   const known = israelJobsIndex.jobs.find(j => j.id === id);
+  if (known && additionalBoards.includes(id.split(':', 2).join(':'))) {
+    try {
+      if (await verifyFeedJob(known)) return new Response(null, { status: 303, headers: { ...headers, Location: known.url } });
+      return html(he, back, 410, he ? 'המשרה אינה זמינה להגשה' : 'Posting unavailable', he ? 'חזרו למשרות דומות.' : 'Return to similar jobs.', headers);
+    } catch {
+      return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה' : 'Unable to verify posting', he ? 'אפשר לבדוק באתר המעסיק אם המשרה עדיין פתוחה.' : 'Check availability on the employer’s website.', headers, known.url);
+    }
+  }
   const wd = known && ISRAEL_WORKDAY_BOARDS.find(b => id.startsWith('workday:' + b.tenant + ':'));
   if (known && wd) {
     const endpoint = workdayDetail(wd, known);
