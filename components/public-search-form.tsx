@@ -3,6 +3,7 @@
 import { useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { publicSearchHandoffProfile } from "@/lib/job-search";
 import { LOCAL_WORKSPACE_OWNER_KEY } from "@/lib/workspace-access";
+import { browserAllowsAdvancedSearch } from "@/lib/search-analytics-transport";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { PUBLIC_SEARCH_RECEIPT, publicSearchReceipt, type PublicSearchSurface } from "@/lib/public-search-measurement";
 
@@ -22,10 +23,12 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const started = useRef(false);
+  const countrySelection = useRef<"explicit"|"restored"|null>(null);
   function recordSearchStart() {
-    if (started.current || process.env.NEXT_PUBLIC_CARVIO_P0_FUNNEL_ENABLED !== "true") return;
+    const advanced=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator);
+    if (started.current || (!advanced&&process.env.NEXT_PUBLIC_CARVIO_P0_FUNNEL_ENABLED!=="true")) return;
     started.current = true;
-    emitProductEvent("search_started", {screen:surface});
+    try {emitProductEvent("search_started",{screen:surface},advanced?{eventId:crypto.randomUUID(),step:"search_start",searchId:null,shown:null}:undefined);} catch { /* Native search is unaffected. */ }
   }
   const snapshot = useSyncExternalStore(subscribeToSearch, savedSearchSnapshot, () => null);
   let saved: { role: string; country: string; location: string } | null = null;
@@ -41,6 +44,7 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     for (const [name, value] of [["q", saved.role], ["country", saved.country], ["city", saved.location]]) {
       (form.elements.namedItem(name) as HTMLInputElement).value = value;
     }
+    countrySelection.current="restored";
     recordSearchStart();
     form.requestSubmit();
   }
@@ -53,7 +57,12 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     const country = String(fields.get("country") || "").trim();
     const city = String(fields.get("city") || "").trim();
     if (!role || !country) return;
-    try { sessionStorage.setItem(PUBLIC_SEARCH_RECEIPT, publicSearchReceipt(searchedAt, surface)); } catch { /* Native GET still works. */ }
+    try {
+      const attempt=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true" && process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true" &&
+        browserAllowsAdvancedSearch(navigator)
+        ? {searchId:crypto.randomUUID(),countrySelection:countrySelection.current ?? (hasExplicitSearch?null:"default" as const)} : undefined;
+      sessionStorage.setItem(PUBLIC_SEARCH_RECEIPT, publicSearchReceipt(searchedAt, surface,attempt));
+    } catch { /* Native GET still works. */ }
     try {
       // Public pages must never overwrite a workspace owned by a signed-in account.
       // The explicit URL handoff is applied only after the workspace access gate.
@@ -64,7 +73,10 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
   }
   return <>
     {saved && <button type="button" onClick={resumeSearch} className="mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>}
-    <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => { if (event.nativeEvent.isTrusted) recordSearchStart(); }}>
+    <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => { if (event.nativeEvent.isTrusted) {
+      if (event.target instanceof HTMLSelectElement&&event.target.name==="country") countrySelection.current="explicit";
+      recordSearchStart();
+    } }}>
     <input type="hidden" name="searchedAt" />
     {children}
   </form></>;

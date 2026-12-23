@@ -1,3 +1,9 @@
+import { headers } from "next/headers";
+import { guestGateway } from "@/lib/guest-gateway";
+import { advancedPublicSearchEnabled,runPublicIndexLookup } from "@/lib/advanced-analytics-transport-server";
+import { issuePublicSearchProof } from "@/lib/advanced-search-proof";
+import { respectsAnalyticsPrivacy } from "@/lib/advanced-analytics-dimensions";
+import { searchResult } from "@/lib/advanced-search-metrics";
 import { TailorCvForJob } from "@/components/tailor-cv-for-job";
 import { israelJobsIndex } from "@/lib/israel-jobs-data";
 import { searchIsraelJobs } from "@/lib/israel-jobs-index";
@@ -35,7 +41,17 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const searchedAt = typeof p.searchedAt === "string" && Number.isFinite(Date.parse(p.searchedAt)) ? new Date(p.searchedAt).toISOString() : "";
  const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
  const useIsraelIndex = Boolean(q) && providerCountry(country) === "Israel";
- const matches = useIsraelIndex ? searchIsraelJobs(israelJobsIndex, { role: q, city: cities[city] || city, exact: true, limit: 3 }) : null;
+ const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
+ const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);
+ const lookup=useIsraelIndex?runPublicIndexLookup(()=>searchIsraelJobs(israelJobsIndex,{role:q,city:cities[city]||city,exact:true,limit:3}),analyticsAllowed):null;
+ const matches=lookup?.result??null;
+ let analyticsProof:string|null=null;
+ if(config&&analyticsAllowed) {
+   analyticsProof=issuePublicSearchProof(config.secret,{
+     role:q,country:providerCountry(country),location:cities[city]||city,submittedAt:searchedAt,
+     result:matches?searchResult({state:"indexed",total:matches.total,direct:matches.directTotal,companies:matches.companies,elapsedMs:lookup?.elapsedMs??undefined}):searchResult({state:"external_unknown"}),
+   });
+ }
  const widerMatches = matches && !matches.total && city ? searchIsraelJobs(israelJobsIndex, { role: q, exact: true, limit: 1 }).total : 0;
  const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel" })}` : "";
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
@@ -49,7 +65,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const whatsappChannel = <div className="mx-auto mt-4 flex max-w-5xl"><WhatsAppChannelLink language={language} /></div>;
  const pasteJob = <section id="paste-job" className="scroll-mt-4 rounded-2xl border border-teal-200 bg-teal-50 p-4"><PublicJobCapture workspaceUrl={workspaceUrl} language={language} firstUse /></section>;
  return <main lang={language} dir={he ? "rtl" : "ltr"} className="search-short-flow relative min-h-screen overflow-hidden bg-[#f0faf7] text-[#18223c]">
-  {q && <SearchJourneyAnalytics submittedAt={searchedAt} resultsKind={matches?.total ? "indexed" : "external_only"} />}
+  {q && <SearchJourneyAnalytics indexedObserved={matches!==null} proof={analyticsProof} submittedAt={searchedAt} resultsKind={matches?.total ? "indexed" : "external_only"} />}
   <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[680px] overflow-hidden"><div className="absolute -top-56 -right-40 h-[720px] w-[720px] rounded-full bg-[#0f766e] opacity-40 blur-[120px]"/><div className="absolute top-12 -left-40 h-[560px] w-[560px] rounded-full bg-[#66e8dc] opacity-35 blur-[110px]"/><div className="absolute right-[20%] top-44 h-52 w-52 rotate-12 rounded-[65px] border-[28px] border-[#99f6e4]/35"/><div className="absolute left-[12%] top-24 h-20 w-20 rotate-45 rounded-[25px] bg-[#ffdf8b]/50"/></div>
   <div className="relative mx-auto max-w-6xl px-4 pb-20 pt-3 sm:px-8 sm:pt-6">
    <header className="flex flex-wrap items-center justify-between gap-2"><Link href="/" className="flex items-center gap-2.5" dir="ltr"><span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#0f766e] text-white shadow-lg shadow-teal-200"><Sparkles size={21}/></span><span className="text-lg font-black tracking-tight">CARVIO<span className="text-[#0f766e]">.</span></span></Link><div className="flex flex-wrap items-center justify-end gap-2"><a href={`/find?${switchParams}`} hrefLang={he ? "en" : "he"} lang={he ? "en" : "he"} className="inline-flex min-h-11 items-center rounded-full border border-white/80 bg-white/75 px-3 py-2 text-xs font-bold text-[#0f766e]">{he ? "English" : "עברית"}</a><Link href={workspaceUrl} className="career-workspace-cta inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-4 py-2 text-xs font-bold text-[#0f766e] shadow-sm">{t("למרכז ניהול הקריירה ", "Career workspace ")}<ArrowLeft size={15}/></Link></div></header>

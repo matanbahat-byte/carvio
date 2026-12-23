@@ -1,4 +1,6 @@
 "use client";
+import { workspaceSearchTransport } from "@/lib/workspace-search-transport";
+import { browserAllowsAdvancedSearch } from "@/lib/search-analytics-transport";
 import "./card-badge.css";
 import {RadarAttribution} from "@/components/radar-attribution";
 import {MarketCharts} from "@/components/market-charts";
@@ -3508,6 +3510,14 @@ function WorkspaceHome() {
     setSearchProfile((current) => changeSearchRole(current, role));
   }
 
+  function publishWorkspaceSearch(snapshot:SearchProfile,method:"standard"|"broadened") {
+    let transport:ReturnType<typeof workspaceSearchTransport>=null;
+    if(process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)) {
+      try { if(snapshot.lastSearchedAt) transport=workspaceSearchTransport({...snapshot,selection:null},snapshot.lastSearchedAt,crypto.randomUUID()); } catch { /* Optional analytics. */ }
+    }
+    emitProductEvent("search_submitted",{method},transport??undefined);
+  }
+
   function runJobSearch() {
     const snapshot = Object.freeze(sanitizeSearchProfile({ ...searchProfile, filterRole: searchProfile.role, lastSearchedAt: new Date().toISOString() }));
     setSearchProfile(snapshot);
@@ -3518,7 +3528,7 @@ function WorkspaceHome() {
     setSmartCaptureError("");
     setShowSearchResults(true);
     // CARVIO generates outbound source links; it does not fetch job listings here.
-    emitProductEvent("search_submitted", { method: "standard" });
+    publishWorkspaceSearch(snapshot,"standard");
     emitProductEvent("search_sources_presented", { count: jobSearchSources(snapshot, language).length });
     setSearchStep(3);
     window.setTimeout(() => {
@@ -3537,7 +3547,7 @@ function WorkspaceHome() {
     setSmartCaptureUrl("");
     setSmartCaptureError("");
     setShowSearchResults(true);
-    emitProductEvent("search_submitted", { method: "broadened" });
+    publishWorkspaceSearch(next,"broadened");
     emitProductEvent("search_sources_presented", { count: jobSearchSources(next, language).length });
     setNotice(language === "he" ? "החיפוש המעודכן מוכן. שם התפקיד נשאר ללא שינוי." : "The updated search is ready. The target role remains unchanged.");
     window.setTimeout(() => document.getElementById("search-results")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 50);
