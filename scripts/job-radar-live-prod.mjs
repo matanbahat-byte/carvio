@@ -7,6 +7,7 @@ import {createRadarWorker} from '../lib/job-radar-worker.ts';
 import {runRadarBatch} from '../lib/job-radar-runner.ts';
 import {radarDueToday,radarWindowState,radarJerusalemDate} from '../lib/job-radar-schedule.ts';
 import {assessRadarWatchdog} from '../lib/job-radar-watchdog.ts';
+import {radarExternalCohort,radarManualSlot} from '../lib/job-radar-cohort.ts';
 import {classifyRadarRun} from '../lib/job-radar-run-outcome.ts';
 const PROD_URL='https://uvaurzhmziscgfqbgopt.supabase.co';
 const dryRun=process.argv.includes('--dry-run');
@@ -22,12 +23,8 @@ if(url!==PROD_URL||!key)blocked('production_database_credentials_required');
 if(!dryRun&&!watchdog&&(!clientId||!clientSecret||!refreshToken))blocked('gmail_oauth_missing');
 const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 // Watchdog is read-only: it reads preferences and dispatch rows, never touches Gmail, OAuth or the catalog, and sends nothing.
-const prefs=[];
-for(let offset=0;offset<2000;offset+=100){
- const r=await client.from('job_radar_preferences').select(watchdog?'user_id,frequency_per_week,consent_version,revoked_at':'user_id,frequency_per_week').eq('enabled',true).order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
- if(r.error)blocked('subscription_enumeration_unavailable');
- prefs.push(...r.data);if(r.data.length<100)break;
-}
+let prefs;
+try{prefs=await radarExternalCohort(client);}catch{blocked('subscription_enumeration_unavailable');}
 const ids=prefs.map(x=>x.user_id);
 const dueToday=prefs.filter(x=>radarDueToday(now,x.frequency_per_week)).length;
 const windowState=radarWindowState(now);
@@ -37,12 +34,13 @@ if(watchdog){
  if(prefs.length>=2000)blocked('watchdog_preference_scan_limit');
  const dispatches=[];
  for(let offset=0;offset<2000;offset+=100){
-  const d=await client.from('job_radar_dispatches').select('user_id,state,provider_id').eq('slot_date',today).eq('mode','live').order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
+  const d=await client.from('job_radar_dispatches').select('user_id,state,provider_id,reason').eq('slot_date',today).eq('mode','live').order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
   if(d.error)blocked('dispatch_read_unavailable');
   dispatches.push(...d.data);if(d.data.length<100)break;
  }
  if(dispatches.length>=2000)blocked('watchdog_dispatch_scan_limit');
- const summary=assessRadarWatchdog(now,prefs,dispatches);
+ let manual; try{manual=await radarManualSlot(client,today);}catch{blocked('manual_receipt_read_unavailable');}
+ const summary=assessRadarWatchdog(now,prefs,dispatches,manual);
  console.log(JSON.stringify(summary));
  process.exit(summary.ok?0:1);
 }

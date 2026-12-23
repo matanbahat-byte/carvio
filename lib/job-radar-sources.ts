@@ -73,29 +73,40 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
   };
 }
 
-// Recheck only the approved ATS host and the exact board-native posting path.
-// Do not fetch arbitrary employer URLs, follow redirects or read the full document.
+// Recheck the exact, authorized ATS application without redirects, submits or arbitrary employer URLs.
 export async function verifyRadarApplication(job: PublicJob, request: typeof fetch): Promise<string | null> {
   const [provider, board, id, ...extra] = job.id.split(':');
   if (provider !== job.provider || extra.length || !/^[a-z0-9_-]+$/i.test(board || '') || !/^[a-z0-9_-]+$/i.test(id || '')) return null;
   try {
-    const host = provider === 'greenhouse' ? 'job-boards.greenhouse.io' : new URL(job.url).hostname;
-    if (provider !== 'greenhouse' && (provider !== 'lever' || !['jobs.lever.co','jobs.eu.lever.co'].includes(host))) return null;
-    const url = `https://${host}/${board}${provider === 'greenhouse' ? '/jobs/' : '/'}${id}`;
-    const response = await request(url, {cache:'no-store', redirect:'manual', signal:AbortSignal.timeout(5000), headers:{Accept:'text/html'}});
-    const mediaType = response.headers.get('content-type');
-    if (response.status !== 200 || (mediaType && !/^text\/html(?:;|$)/i.test(mediaType))) {
-      if (response.body) void response.body.cancel().catch(() => {});
-      return null;
+    if (provider === 'greenhouse') {
+      if (!/^\d+$/.test(id)) return null;
+      const response=await request(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${id}?questions=true`,{cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
+      if (response.status!==200 || !response.headers.get('content-type')?.includes('application/json')) return null;
+      const raw=await boundedRadarDocument(response,1_000_000);
+      if (!raw) return null;
+      const r=JSON.parse(raw);
+      return String(r.id)===id && r.active!==false && r.closed!==true && Array.isArray(r.questions) && r.questions.some((q:{fields?:{name?:string}[]})=>Array.isArray(q.fields)&&q.fields.some(f=>f.name==='email'))
+        ? `https://job-boards.greenhouse.io/${board}/jobs/${id}` : null;
     }
-    const reader = response.body?.getReader();
-    if (!reader) return null;
-    try {
-      const {value} = await reader.read();
-      const prefix = value ? new TextDecoder().decode(value.subarray(0,4096)) : '';
-      return /^\s*(?:<!doctype html\b|<html\b)/i.test(prefix) ? url : null;
-    } finally {
-      void reader.cancel().catch(() => {});
-    }
+    const host=new URL(job.url).hostname;
+    if (provider!=='lever' || !['jobs.lever.co','jobs.eu.lever.co'].includes(host)) return null;
+    const url=`https://${host}/${board}/${id}`;
+    const r=await request(`${url}/apply`,{cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html'}});
+    if(r.status!==200 || !/^text\/html(?:;|$)/i.test(r.headers.get('content-type')||'')) return null;
+    const markup=await boundedRadarDocument(r,1_500_000);
+    if (!markup || !/^\s*(?:<!doctype html\b|<html\b)/i.test(markup)) return null;
+    const form=markup.match(/<form\b[^>]*\bid=["']application-form["'][^>]*>[\s\S]*?<\/form>/i)?.[0];
+    return form && /<input\b[^>]*\bname=["']email["'][^>]*>/i.test(form) ? url : null;
   } catch { return null; }
+}
+async function boundedRadarDocument(response:Response, cap:number) {
+  if (!response.body || Number(response.headers.get('content-length'))>cap) return null;
+  const reader=response.body.getReader(); const decoder=new TextDecoder(); let bytes=0; const chunks:string[]=[];
+  try {
+    while (true) {
+      const r=await reader.read(); if(r.done) return chunks.join('')+decoder.decode();
+      bytes+=r.value.byteLength; if(bytes>cap)return null;
+      chunks.push(decoder.decode(r.value,{stream:true}));
+    }
+  } finally { void reader.cancel().catch(()=>{}); }
 }

@@ -8,7 +8,7 @@ export function classifyRadarRun(input: { eligible: number; dueToday: number; wi
   if (eligible === 0) return 'no_eligible_recipients';
   if (dueToday === 0) return 'nothing_due_today';
   if (windowState !== 'in') return 'missed_window';
-  if (c.no_new_jobs || c.no_active_relevant_jobs) return 'no_matches';
+  if (c.no_new_jobs || c.no_active_relevant_jobs || c.only_close_matches) return 'no_matches';
   if (c.duplicate_or_revoked) return 'already_sent_today';
   return 'other_skip';
 }

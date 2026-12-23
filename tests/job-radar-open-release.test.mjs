@@ -31,7 +31,9 @@ test('live mode is blocked without the live switch or an unsubscribe token',asyn
 });
 test('email footer: why they got it, reply invite, change-frequency and one-click unsubscribe links, no address by default; token is validated',()=>{
  const jobs=[{id:'greenhouse:fixture:1',title:'Recruitment Manager',company:'Example company',location:'Tel Aviv, Israel',url:'https://boards.greenhouse.io/fixture/jobs/1',provider:'greenhouse',postedAt:'2026-11-26T00:00:00Z'}];
- const m=renderRadarEmail({jobs,language:'en',unsubscribeToken:TOKEN});
+ const m=renderRadarEmail({jobs,language:'en',unsubscribeToken:TOKEN,closeMatchIds:[jobs[0].id]});
+ assert.match(m.text,/Close match/);assert.match(m.html,/Close match/);
+ assert.match(renderRadarEmail({jobs,language:'he',closeMatchIds:[jobs[0].id]}).text,/התאמה קרובה/);
  assert.match(m.text,new RegExp('/radar/unsubscribe\\?t='+TOKEN));assert.match(m.html,/radar\/unsubscribe\?t=/);assert.match(m.text,/set up job alerts on CARVIO/);assert.match(m.text,/reply to this email/);assert.match(m.text,/Change frequency or search/);assert.match(m.text,/Unsubscribe in one click/);assert.doesNotMatch(m.text,/Fictional St/);
  assert.match(renderRadarEmail({jobs,language:'he',unsubscribeToken:TOKEN}).text,/הגדרת התראות משרות ב־CARVIO/);
  assert.match(m.unsubscribeUrl,new RegExp('^https://.+/api/radar/unsubscribe\\?t='+TOKEN+'$'));

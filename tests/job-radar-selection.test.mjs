@@ -91,9 +91,9 @@ test('owner-requested role families: legal counsel, researcher, ML engineer matc
  const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Machine Learning Engineer'}),job(2,{title:'Legal Counsel'})],ds).jobs.map(j=>j.id),['greenhouse:fixture:1']);
 });
-test('widened families: HRBP reaches Talent Acquisition and HR Operations; SCM reaches Procurement; DS reaches Data Engineer',()=>{
+test('HRBP stays in its role family; SCM and Data Science allow their scoped adjacent families',()=>{
  const hrbp={subscription:{...base.subscription,preferences:{role:'Hrbp',country:'Israel',city:'',seniority:''}}};
- assert.deepEqual(run([job(1,{title:'Talent Acquisition Coordinator'}),job(2,{title:'HR Operations'}),job(3,{title:'Backend Engineer'})],hrbp).jobs.map(j=>j.id),['greenhouse:fixture:1','greenhouse:fixture:2']);
+ assert.deepEqual(run([job(1,{title:'Talent Acquisition Coordinator'}),job(2,{title:'HR Operations'}),job(3,{title:'AI Marketing Operations Manager'}),job(4,{title:'People Business Partner'})],hrbp).jobs.map(j=>j.id),['greenhouse:fixture:4']);
  const scm={subscription:{...base.subscription,preferences:{role:'Supply Chain Manager',country:'Israel',city:'',seniority:''}}};
  assert.deepEqual(run([job(1,{title:'Global Procurement Manager'}),job(2,{title:'Backend Engineer'})],scm).jobs.map(j=>j.id),['greenhouse:fixture:1']);
  const ds={subscription:{...base.subscription,preferences:{role:'Data Science',country:'Israel',city:'',seniority:''}}};
@@ -113,4 +113,16 @@ test('project manager seekers match project and program titles across languages,
   const pm={subscription:{...base.subscription,preferences:{role:'מנהל פרויקט',country:'ישראל',city:'',seniority:''}}};
   const result=run([job(1,{title:'Technical Project Manager'}),job(2,{title:'Program Manager, Engineering Operations'}),job(3,{title:'Product Manager'}),job(4,{title:'מנהל פרויקטים'})],pm);
   assert.deepEqual(result.jobs.map(j=>j.id).sort(),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:4']);
+});
+
+test('exact-city, explicit employment evidence, and historical wrapper aliases fail closed',()=>{
+ const p={subscription:{...base.subscription,preferences:{...base.subscription.preferences,role:'Data Engineer',city:'Ramat Gan',employmentType:'Full-time'}}};
+ const records=[job(1,{title:'Data Engineer',location:{name:'Tel Aviv'},employmentType:'Full-time'}),job(2,{title:'Data Engineer',location:{name:'Ramat Gan'}}),job(3,{title:'Data Engineer',location:{name:'Ramat Gan'},employmentType:'Contract'}),job(4,{title:'Data Engineer',location:{name:'Ramat Gan'},metadata:[{name:'Employment Type',value:'Full-Time'}]})];
+ assert.deepEqual(run(records,p).jobs.map(j=>j.id),['greenhouse:fixture:4']);
+ assert.equal(run(records,{...p,sent:[{id:'',url:'https://employer.example/jobs/?gh_jid=4'}]}).jobs.length,0);
+});
+test('nearby Tel Aviv-area jobs and soft title variants are distinctly labeled',()=>{
+ const p={subscription:{...base.subscription,preferences:{...base.subscription.preferences,role:'Data Science'}}};
+ const r=run([job(1,{title:'Data Scientist'}),job(2,{title:'Data Scientist',location:{name:'Ramat Gan'}}),job(3,{title:'Data Engineer'})],p);
+ assert.deepEqual(r.closeMatchIds,['greenhouse:fixture:2','greenhouse:fixture:3']);
 });

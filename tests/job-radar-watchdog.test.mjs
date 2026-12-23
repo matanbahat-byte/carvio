@@ -43,3 +43,14 @@ test('wrong cadence, unsupported consent and revoked preferences are not expecte
   check([pref('a',{frequency_per_week:1}),pref('b',{consent_version:'job-radar-v1'}),pref('c',{revoked_at:'2026-12-15'})], [], 'nothing_due_today');
   check([], [row('c','unknown')], 'delivery_incomplete');
 });
+
+test('manual Gmail receipt resolves only its own slot, post-cutoff signup is not expected, and verified no-match can explain zero',()=>{
+ const date=new Date('2026-12-22T09:00:00Z');
+ const p={user_id:'due',frequency_per_week:7,consent_version:'job-radar-v2',revoked_at:null,consented_at:'2026-12-20T09:00:00Z'};
+ const late={...p,user_id:'late',consented_at:'2026-12-22T09:01:29Z'};
+ const receipt={user_id:'due',state:'sent',provider_id:'exact-stub'};
+ assert.equal(assessRadarWatchdog(date,[p,late],[],[receipt]).outcome,'dispatches_resolved');
+ assert.equal(assessRadarWatchdog(date,[p,late],[],[receipt]).postCutoffEnrollments,1);
+ assert.equal(assessRadarWatchdog(date,[p],[{user_id:'due',state:'skipped',provider_id:null,reason:'only_close_matches'}]).outcome,'explained_zero_no_matches');
+ assert.equal(assessRadarWatchdog(date,[p],[{user_id:'due',state:'skipped',provider_id:null,reason:'fresh_snapshot_required'}]).ok,false);
+});

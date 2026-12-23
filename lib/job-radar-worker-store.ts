@@ -14,9 +14,10 @@ export function createRadarDispatchStore(client:SupabaseClient):RadarDispatchSto
    if(account.error||!account.data.user)throw new Error('account_unavailable');
    const h=await client.from('job_radar_deliveries').select('job_id,job_url',{count:'exact'}).eq('user_id',userId).order('job_id').range(0,999).abortSignal(AbortSignal.timeout(5000));
    const r=await client.from('job_radar_reservations').select('job_id,job_url',{count:'exact'}).eq('user_id',userId).eq('mode',mode).order('job_id').range(0,999).abortSignal(AbortSignal.timeout(5000));
-   const complete=!h.error&&!r.error&&Array.isArray(h.data)&&Array.isArray(r.data)&&h.count===h.data.length&&r.count===r.data.length;
+   const manual=await client.rpc('radar_manual_seen_jobs',{p_user:userId},{count:'exact'}).order('job_url').range(0,999).abortSignal(AbortSignal.timeout(5000));
+   const complete=[h,r,manual].every(x=>!x.error&&Array.isArray(x.data)&&x.count===x.data.length);
    const data=saved.data;const user=account.data.user;
-   return {subscription:{userId,enabled:data.enabled,consentVersion:data.consent_version,updatedAt:data.updated_at,preferences:data.preferences,frequency:data.frequency_per_week,language:data.language,unsubscribeToken:typeof data.unsubscribe_token==='string'?data.unsubscribe_token:undefined,email:user.email||'',verified:!!user.email&&!!user.email_confirmed_at&&!user.is_anonymous},sent:complete?[...h.data!,...r.data!].map(j=>({id:j.job_id,url:j.job_url})):null};
+   return {subscription:{userId,enabled:data.enabled,consentVersion:data.consent_version,updatedAt:data.updated_at,preferences:data.preferences,frequency:data.frequency_per_week,language:data.language,unsubscribeToken:typeof data.unsubscribe_token==='string'?data.unsubscribe_token:undefined,email:user.email||'',verified:!!user.email&&!!user.email_confirmed_at&&!user.is_anonymous},sent:complete?[...h.data!,...r.data!,...manual.data!].map(j=>({id:j.job_id,url:j.job_url})):null};
   },
   async claim(userId,slot,mode,version){return await rpc('claim_radar_dispatch',{p_user:userId,p_slot:slot,p_mode:mode,p_version:version});},
   async reserve(id,jobs){return await rpc('reserve_radar_jobs',{p_dispatch:id,p_jobs:jobs.map(job=>({id:job.id,url:job.url,canonical:canonicalRadarJobUrl(job.url)}))});},

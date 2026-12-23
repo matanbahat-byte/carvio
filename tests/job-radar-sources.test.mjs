@@ -48,9 +48,9 @@ test('link verification pins provider and identity, fails closed on redirected o
   const job={id:'greenhouse:fixture:123',provider:'greenhouse',url:'https://employer.example/careers?gh_jid=123'};
   const official='https://job-boards.greenhouse.io/fixture/jobs/123';
   assert.equal(await verifyRadarApplication(job,async(url,options)=>{
-    assert.equal(url,official);
+    assert.equal(url,'https://boards-api.greenhouse.io/v1/boards/fixture/jobs/123?questions=true');
     assert.equal(options.redirect,'manual');
-    return new Response('<!doctype html><p>Apply</p>',{headers:{'content-type':'text/html; charset=utf-8'}});
+    return Response.json({id:123,questions:[{fields:[{name:'email'}]}]});
   }),official);
   for (const response of [new Response(null,{status:404}),new Response(null,{status:410}),Response.redirect('https://employer.example/jobs'),Response.json({}),new Response('Not HTML')]) {
     assert.equal(await verifyRadarApplication(job,async()=>response),null);
@@ -58,4 +58,10 @@ test('link verification pins provider and identity, fails closed on redirected o
   for (const candidate of [{...job,id:'greenhouse:fixture:123:extra'},{...job,id:'lever:fixture:123',provider:'lever'},{...job,provider:'lever'}]) {
     assert.equal(await verifyRadarApplication(candidate,async()=>assert.fail('unexpected remote request')),null);
   }
+});
+
+test('Lever returns an exact form with an email input, not a generic 200 HTML page',async()=>{
+ const j={id:'lever:fixture:one',provider:'lever',url:'https://jobs.lever.co/fixture/one'};
+ assert.equal(await verifyRadarApplication(j,async u=>{assert.equal(u,j.url+'/apply');return new Response('<!doctype html><form id="application-form"><input name="email"></form>',{headers:{'content-type':'text/html'}});}),j.url);
+ assert.equal(await verifyRadarApplication(j,async()=>new Response('<!doctype html><p>Back to jobs</p>',{headers:{'content-type':'text/html'}})),null);
 });
