@@ -5,6 +5,7 @@ import {validateGuestEvent} from "@/lib/guest-analytics";
 import {guestCookie,guestRateKey} from "@/lib/guest-cookie";
 import {countryFromEdge} from "@/lib/country-activity";
 import {guestGateway,guestGatewayRpc} from "@/lib/guest-gateway";
+import {isWhatsAppBannerEvent} from "@/lib/whatsapp-channel-banner";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function reply(status:number,data:Record<string,unknown>={}){
@@ -20,11 +21,27 @@ export async function POST(request:NextRequest){
  const reader=request.body?.getReader();if(!reader)return reply(400);
  let size=0;const chunks:Uint8Array[]=[];
  while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return reply(413);}chunks.push(value);}
- let events:ReturnType<typeof validateGuestEvent>[];
- try{const input=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!Array.isArray(input.events)||input.events.length<1||input.events.length>10)return reply(400);events=input.events.map(validateGuestEvent);if(events.some((e:unknown)=>e===null))return reply(400);}catch{return reply(400);}
- const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
- // Use only the platform-supplied address. Raw addresses never leave this handler.
+ let input;
+ try { input=JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return reply(400); }
+ if(!input||typeof input!=="object"||Array.isArray(input))return reply(400);
  const ip=request.headers.get("x-vercel-forwarded-for")||"unknown";
+ if(Object.hasOwn(input,"whatsappBanner")){
+  if(Object.keys(input).length!==1||!isWhatsAppBannerEvent(input.whatsappBanner))return reply(400);
+  if(!respectsAnalyticsPrivacy(request.headers,true))return new NextResponse(null,{status:204});
+  // The existing gateway counts these separately, without a visitor, account, cookie, or country.
+  try{
+   const upstream=await guestGatewayRpc(config,"carvio_count_whatsapp_banner",{
+    p_event:input.whatsappBanner,p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,
+   });
+   if(!upstream.ok)return reply(503);
+   return (await upstream.json()).limited?reply(429):reply(200,{accepted:true});
+  }catch{return reply(503);}
+ }
+ if(!Array.isArray(input.events)||input.events.length<1||input.events.length>10)return reply(400);
+ const events:ReturnType<typeof validateGuestEvent>[]=input.events.map(validateGuestEvent);
+ if(events.some((event)=>event===null))return reply(400);
+ const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+ // Only a keyed rate limit bucket derived from the platform address leaves this handler.
  try{
   const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true";
   const readyEvents=events.flatMap<Record<string,unknown>>(event=>{

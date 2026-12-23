@@ -39,6 +39,7 @@ export type CloudAccountStatus = {
   syncState: SyncState;
   remoteExists: boolean | null;
   autoSync: boolean;
+  createdAt?: string;
 };
 
 function GoogleMark() {
@@ -234,6 +235,7 @@ export function CloudAccount({
     onStatusChange?.({
       configured,
       email: session?.user.email || "",
+      createdAt: session?.user.created_at,
       syncState,
       remoteExists,
       autoSync,

@@ -1,3 +1,5 @@
+import { WHATSAPP_BANNER_STORAGE_KEY } from "./whatsapp-channel-banner.ts";
+
 type StorageLike = Pick<Storage, "removeItem">;
 
 export const LOCAL_WORKSPACE_DATA_KEYS = [
@@ -20,5 +22,6 @@ export function clearLocalWorkspaceData(workspace: StorageLike, local: StorageLi
   local.removeItem("carvio.analytics-last-active-day.v1");
   local.removeItem("carvio.analytics-acquisition-recorded.v1");
   local.removeItem("carvio.workspace-last-visit.v1");
+  local.removeItem(WHATSAPP_BANNER_STORAGE_KEY);
   ["carvio.analytics-session.v1", "carvio.product-session.workspace", "carvio.product-session.demo"].forEach((key) => session.removeItem(key));
 }
