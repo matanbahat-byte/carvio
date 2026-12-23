@@ -13,6 +13,7 @@ import { homeNextSteps } from "@/lib/home-next-steps";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";import { HeroClimb } from "@/components/hero-climb";
 import { CV_INDEXED_JOB_ID, CV_JOB_ENTRY_KEY, readCvJobEntry, type CvJobEntry } from "@/lib/cv-job-entry";
 import { HomePublicSearch } from "@/components/home-public-search";
+import { WorkspaceWhatsAppChannelBanner } from "@/components/whatsapp-channel-banner";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 const InterviewStudio = dynamic(() => import("@/components/interview-studio").then(m => m.InterviewStudio), { ssr: false });
@@ -4397,7 +4398,7 @@ function WorkspaceHome() {
 
         <header className={`calm-view dashboard-v2 ${activeView !== "home" ? "calm-view-hidden" : ""}`} id="dashboard">
           <section className="home-search-first" aria-labelledby="home-search-first-title">
-            <div className="home-search-first-copy"><h2 id="home-search-first-title">{language === "he" ? "חיפוש העבודה שלכם, במקום אחד" : "Your job search, all in one place"}</h2><p>{language === "he" ? "חפשו משרות באתרי דרושים, התאימו קורות חיים והתכוננו לראיונות — בחינם." : "Search on job sites, tailor your CV and prepare for interviews — for free."}</p></div>
+            <div className="home-search-first-copy"><h2 id="home-search-first-title" tabIndex={-1}>{language === "he" ? "חיפוש העבודה שלכם, במקום אחד" : "Your job search, all in one place"}</h2><p>{language === "he" ? "חפשו משרות באתרי דרושים, התאימו קורות חיים והתכוננו לראיונות — בחינם." : "Search on job sites, tailor your CV and prepare for interviews — for free."}</p></div>
             <form className="home-search-first-form" onSubmit={(event) => { event.preventDefault(); if (resolvedSearch.role && resolvedSearch.country && resolvedSearch.country !== "Other") { window.location.assign(`/find?lang=${language}&q=${encodeURIComponent(resolvedSearch.role)}&country=${encodeURIComponent(resolvedSearch.country)}&city=${encodeURIComponent(searchProfile.location || "")}&searchedAt=${encodeURIComponent(new Date().toISOString())}`); } }}>
               <label><span>{language === "he" ? "תפקיד" : "Role"}</span><input className="form-control" onChange={(event) => updateSearchRole(event.target.value)} placeholder={language === "he" ? "הקלד תפקיד" : "Enter job title"} value={searchProfile.role} /></label>
               <label><span>{language === "he" ? "מדינה" : "Country"}</span><select className="form-control" onChange={(event) => updateSearchProfile({ country: event.target.value, location: "" })} value={searchProfile.country === "Other" ? "" : searchProfile.country}><option value="" disabled>{language === "he" ? "בחרו מדינה" : "Choose a country"}</option>{countryOptions.filter((country) => country !== "Other").map((country) => <option key={country} value={country}>{countryLabel(country, language)}</option>)}</select></label>
@@ -4406,6 +4407,7 @@ function WorkspaceHome() {
             </form>
             {searchProfile.lastSearchedAt && <p className="home-search-first-note">{language === "he" ? "מולא מהחיפוש האחרון שלכם." : "Filled in from your last search."}</p>}
           </section>
+          {!demoMode && activeView === "home" && cloudAccountStatus.email && <WorkspaceWhatsAppChannelBanner language={language} createdAt={cloudAccountStatus.createdAt || ""} />}
           {renderCareerToolsSection("workspace")}
           {(applications.length > 0 || contacts.length > 0) && <section aria-label={language === "he" ? "החיפושים והמשרות השמורות שלכם" : "Your saved jobs and searches"} className="relative mb-7 overflow-hidden rounded-[30px] border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
             <div className="relative flex flex-wrap items-start justify-between gap-3">
