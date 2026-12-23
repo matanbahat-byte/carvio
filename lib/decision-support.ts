@@ -51,6 +51,7 @@ export type MessageProfile = {
   intent: "Introduce myself" | "Ask for a referral" | "Follow up after applying" | "Request a conversation" | "Thank them";
   recipientName: string;
   recipientEmail: string;
+  standaloneContact?: boolean;
   recipientRole?: string;
   relationship?: string;
   company: string;
@@ -60,6 +61,16 @@ export type MessageProfile = {
   context: string;
 };
 export function messageSubject(profile: MessageProfile, language: "he" | "en") {
+  if (profile.standaloneContact) {
+    const labels = {
+      "Introduce myself": { en: "A quick introduction", he: "היכרות קצרה" },
+      "Ask for a referral": { en: "A referral question", he: "שאלה על הפניה" },
+      "Follow up after applying": { en: "Following up", he: "מעקב" },
+      "Request a conversation": { en: "A quick conversation", he: "שיחה קצרה" },
+      "Thank them": { en: "Thank you", he: "תודה" },
+    };
+    return labels[profile.intent][language];
+  }
   const role = profile.role.trim() || (language === "he" ? "ההזדמנות" : "the opportunity");
   const company = profile.company.trim();
   const companySuffix = company ? (language === "he" ? ` ב־${company}` : ` at ${company}`) : "";
@@ -100,7 +111,14 @@ export function generateOutreachMessage(profile: MessageProfile, language: "he" 
       Referral: profile.intent === "Ask for a referral" ? "אם לאחר עיון ברקע שלי תרגישו בנוח להפנות אותי, אעריך זאת מאוד; גם נקודת מבט כנה בלבד תסייע לי." : "אשמח לכל נקודת מבט שנוח לך לשתף על הצוות ועל התפקיד.",
       "Networking contact": "האם יתאים לך לקיים שיחה קצרה של 15 דקות בימים הקרובים? אשמח להתאים את עצמי לזמן שנוח לך.",
     };
-    const paragraphs = [openingByIntent[profile.intent], asSentence(context), valueSentence(value, language), profile.intent === "Thank them" ? "" : askByRecipient[profile.recipientType]].filter(Boolean);
+    const standaloneOpening: Record<MessageProfile["intent"], string> = {
+      "Introduce myself": "רציתי להציג את עצמי ולהכיר.",
+      "Ask for a referral": "האם אפשר להתייעץ איתך לגבי הפניה?",
+      "Follow up after applying": "רציתי לחזור אליך בהמשך לפנייה שלי.",
+      "Request a conversation": "האם יתאים לך לשוחח כמה דקות בימים הקרובים?",
+      "Thank them": "רציתי לומר תודה.",
+    };
+    const paragraphs = [profile.standaloneContact ? standaloneOpening[profile.intent] : openingByIntent[profile.intent], asSentence(context), valueSentence(value, language), profile.standaloneContact || profile.intent === "Thank them" ? "" : askByRecipient[profile.recipientType]].filter(Boolean);
     return `${greeting}\n\n${paragraphs.join("\n\n")}\n\n${close}`;
   }
   const greeting = recipientName ? `${profile.tone === "Friendly & concise" ? "Hi" : "Hello"} ${recipientName},` : "Hello,";
@@ -120,7 +138,14 @@ export function generateOutreachMessage(profile: MessageProfile, language: "he" 
     Referral: profile.intent === "Ask for a referral" ? "If, after reviewing my background, you feel comfortable referring me, I would be very grateful—though your honest perspective alone would already help." : "I’d appreciate any perspective you’re comfortable sharing about the team and the role.",
     "Networking contact": "Would you be open to a short 15-minute conversation in the coming days? I’ll gladly work around your schedule.",
   };
-  const paragraphs = [openingByIntent[profile.intent], asSentence(context), valueSentence(value, language), profile.intent === "Thank them" ? "" : askByRecipient[profile.recipientType]].filter(Boolean);
+  const standaloneOpening: Record<MessageProfile["intent"], string> = {
+    "Introduce myself": "I wanted to introduce myself and say hello.",
+    "Ask for a referral": "Could I ask for your advice about a referral?",
+    "Follow up after applying": "I wanted to follow up on my note.",
+    "Request a conversation": "Would you be open to a short chat in the next few days?",
+    "Thank them": "I wanted to say thank you.",
+  };
+  const paragraphs = [profile.standaloneContact ? standaloneOpening[profile.intent] : openingByIntent[profile.intent], asSentence(context), valueSentence(value, language), profile.standaloneContact || profile.intent === "Thank them" ? "" : askByRecipient[profile.recipientType]].filter(Boolean);
   return `${greeting}\n\n${paragraphs.join("\n\n")}\n\n${close}`;
 }
 export function normalizeUsageIntent(value: unknown): UsageIntent {
@@ -172,8 +197,8 @@ export function sourceOutcomes(records: SourceRecord[]) {
   }
   return [...rows.values()];
 }
-export function hasPersonalAnchor(profile: { context: string; value: string }) {
-  return profile.context.trim().length >= 12 || profile.value.trim().length >= 12;
+export function hasPersonalAnchor(profile: { context: string; value: string; standaloneContact?: boolean; recipientName?: string }) {
+  return Boolean(profile.standaloneContact && profile.recipientName?.trim()) || profile.context.trim().length >= 12 || profile.value.trim().length >= 12;
 }
 export function valueSentence(value: string, language: "en" | "he") {
   const text = value.trim();

@@ -6,8 +6,11 @@ export type MessageProvenance = { language: "he" | "en"; inputs: Partial<Record<
 // Component memory only: never write inputs to analytics or external services.
 export function messageProvenance(profile: MessageProfile, language: "he" | "en"): MessageProvenance {
   const inputs: MessageProvenance["inputs"] = { intent: profile.intent, tone: profile.tone };
-  if (profile.intent !== "Thank them") inputs.recipientType = profile.recipientType;
-  for (const field of contentFields) if (profile[field].trim()) inputs[field] = profile[field].trim();
+  if (!profile.standaloneContact && profile.intent !== "Thank them") inputs.recipientType = profile.recipientType;
+  for (const field of contentFields) {
+    if (profile.standaloneContact && (field === "role" || field === "company")) continue;
+    if (profile[field].trim()) inputs[field] = profile[field].trim();
+  }
   return { language, inputs };
 }
 
