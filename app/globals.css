@@ -11397,6 +11397,9 @@ html[data-carvio-theme="light"] :is(input,textarea)::placeholder { color: #526b6
 html[data-lang="he"] .access-shell { direction: rtl; }
 html[data-lang="he"] .access-shell .shell-he { display: block; }
 html[data-lang="he"] .access-shell .shell-en { display: none; }
+.access-shell-discovery .shell-he { display: none; }
+html[data-lang="he"] .access-shell-discovery .shell-he { display: block; }
+html[data-lang="he"] .access-shell-discovery .shell-en { display: none; }
 
 /* Journey v1: two visible entry actions, applications back in front, compact Facebook in-app first screen. */
 .welcome-value-line { max-width: 34rem; font-weight: 650; color: #1d4d47 !important; }

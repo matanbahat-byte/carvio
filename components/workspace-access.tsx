@@ -7,7 +7,7 @@ import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
-export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
+export function WorkspaceAccessGate({ children, publicDiscovery }: { children: ReactNode; publicDiscovery?: ReactNode }) {
   const [access, setAccess] = useState<WorkspaceAccess | "loading">("loading");
   const [identity, setIdentity] = useState<string | null>(null);
   const [language, setLanguage] = useState<"en" | "he">("en");
@@ -85,7 +85,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
   }
 
   if (access === "ready") return <div key={identity || "local"}>{children}</div>;
-  if (access === "loading") return <main className="access-shell" aria-busy="true" aria-label="Checking workspace access">
+  if (access === "loading") return <><main className="access-shell" aria-busy="true" aria-label="Checking workspace access">
     {/* Static first paint: no data, no state, no controls. The language comes from a tiny inline script in the layout. */}
     <p className="access-shell-brand">CARVIO</p>
     <h1>
@@ -102,7 +102,7 @@ export function WorkspaceAccessGate({ children }: { children: ReactNode }) {
       <Link className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></Link>
       <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Track applications</span><span className="shell-he" lang="he">מעקב הגשות</span></Link>
     </div>
-  </main>;
+  </main>{publicDiscovery && <div className="access-shell-discovery px-5">{publicDiscovery}</div>}</>;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
       <p className="mb-4 font-bold text-violet-700">CARVIO</p>

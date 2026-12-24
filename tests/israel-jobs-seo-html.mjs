@@ -1,0 +1,67 @@
+// Run against a candidate with an already authorized connection, e.g. local `next start`.
+// No forms are submitted and no real Radar events are triggered.
+import assert from 'node:assert/strict';
+import {ISRAEL_PROFESSIONS} from '../lib/israel-job-professions.ts';
+import {JOBS_HUB, PILOT_COPY, SEO_ORIGIN, jobsAlternates, jobsUrl} from '../lib/israel-jobs-seo.ts';
+
+const base = process.env.CARVIO_SEO_BASE_URL;
+if (!base) throw Error('Set CARVIO_SEO_BASE_URL');
+const bot = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
+async function get(path, status = 200) {
+  const response = await fetch(new URL(path, base), {headers: bot, redirect: 'manual', signal: AbortSignal.timeout(15000)});
+  assert.equal(response.status, status, path);
+  return {body: await response.text(), robots: response.headers.get('x-robots-tag') || ''};
+}
+const attr = (str, name) => str.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'i'))?.[1];
+const links = html => Array.from(html.matchAll(/<a\b([^>]+)>/gi), match => attr(match[1], 'href')?.replaceAll('&amp;', '&'));
+const metas = (html, tag) => Array.from(html.matchAll(new RegExp(`<${tag}\\b([^>]+)>`, 'gi')), match => match[1]);
+const robotFlag = ({body, robots}) => /\bnoindex\b/i.test(robots) || metas(body, 'meta').some(m => attr(m, 'name') === 'robots' && /\bnoindex\b/i.test(attr(m, 'content') || ''));
+function validateMeta(page, path, language) {
+  const expected = jobsAlternates(path, language);
+  const metaLinks = metas(page.body, 'link');
+  const canonical = metaLinks.filter(m => attr(m, 'rel') === 'canonical');
+  assert.deepEqual(canonical.map(m => attr(m, 'href')), [expected.canonical], `${path} canonical`);
+  for (const lang of ['he', 'en']) assert.ok(metaLinks.some(m => attr(m, 'rel') === 'alternate' && attr(m, 'hrefLang') === lang && attr(m, 'href') === expected.languages[lang]), `${path} ${lang} alternate`);
+  const mains = metas(page.body, 'main');
+  assert.ok(mains.some(m => attr(m, 'lang') === language && attr(m, 'dir') === (language === 'he' ? 'rtl' : 'ltr')), `${path} main language`);
+  assert.equal((page.body.match(/<h1\b/g) || []).length, 1, `${path} h1`);
+  assert.ok(!robotFlag(page), `${path} indexable`);
+}
+
+const home = await get('/');
+for (const lang of ['he','en']) assert.equal(new Set(links(home.body).filter(h => /^\/israel-jobs\/[a-z-]+(?:\?lang=en)?$/.test(h || '') && h.endsWith('?lang=en') === (lang === 'en'))).size, 8);
+for (const lang of ['he','en']) {
+  const hub = await get(jobsUrl(JOBS_HUB, lang));
+  validateMeta(hub, JOBS_HUB, lang);
+  validateMeta(await get(jobsUrl('/find', lang)), '/find', lang);
+  for (const {slug} of ISRAEL_PROFESSIONS) {
+    const p = `${JOBS_HUB}/${slug}`;
+    assert.ok(links(hub.body).includes(jobsUrl(p, lang)), `hub ${p} ${lang}`);
+    const page = await get(jobsUrl(p, lang));
+    validateMeta(page, p, lang);
+    const related = metas(page.body, 'a').filter(a => /\bdata-related-profession\b/.test(a));
+    assert.ok(related.length >= 3 && related.length <= 5, p);
+    for (const a of related) assert.ok(ISRAEL_PROFESSIONS.some(r => r.slug !== slug && attr(a, 'href') === jobsUrl(`${JOBS_HUB}/${r.slug}`, lang)), p);
+    if (PILOT_COPY[slug]) {
+      assert.ok(page.body.includes('BreadcrumbList') && page.body.includes('data-pilot-alert-entry') && page.body.includes('data-pilot-jobs-count'), p);
+      assert.ok(page.body.includes(PILOT_COPY[slug][lang].heading), p);
+      assert.ok(!page.body.includes('"@type":"JobPosting"'), p);
+    } else assert.ok(!page.body.includes('data-pilot-jobs-count'), p);
+  }
+}
+const track = await get('/israel-jobs/customer-success?utm_source=validation&lang=en');
+validateMeta(track, '/israel-jobs/customer-success', 'en');
+validateMeta(await get('/israel-jobs?lang=he&utm_source=validation'), '/israel-jobs', 'he');
+for (const path of ['/?workspace=1', '/?demo=1', '/find?lang=en&q=Data+Analyst&country=Israel', '/israel-jobs?city=Haifa', '/radar/preferences', '/radar/unsubscribe', '/israel-jobs/following', '/career-today', '/card']) assert.ok(robotFlag(await get(path)), `${path} noindex`);
+const pilotExample = await get('/israel-jobs/data-analyst');
+const job = links(pilotExample.body).find(h => h?.startsWith('/israel-jobs/job/'));
+assert.ok(job);
+assert.ok(robotFlag(await get(job)), 'job detail remains noindex');
+await get('/israel-jobs/not-a-current-profession', 404);
+const sitemap = (await get('/sitemap.xml')).body;
+const sitemapLoc = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(row => row[1]);
+assert.equal(sitemapLoc.length, 21);
+assert.equal(new Set(sitemapLoc).size, 21);
+assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/')));
+for (const url of sitemapLoc) { assert.equal(new URL(url).origin, SEO_ORIGIN); assert.ok(!robotFlag(await get(new URL(url).pathname)), url); }
+console.log('Raw response checks passed: home, 34 profession versions, hub/find, variants, utility/job noindex and sitemap.');

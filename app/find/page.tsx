@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { jobsAlternates, seoLanguage } from "@/lib/israel-jobs-seo";
 import { headers } from "next/headers";
 import { guestGateway } from "@/lib/guest-gateway";
 import { advancedPublicSearchEnabled,runPublicIndexLookup } from "@/lib/advanced-analytics-transport-server";
@@ -22,6 +24,15 @@ import { publicSearchSharePath, emptySearchProfile, jobSearchSources, providerCo
 export const dynamic = "force-dynamic";
 
 type FindSearchParams = { [key: string]: string | string[] | undefined };
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<FindSearchParams> }): Promise<Metadata> {
+ const p = await searchParams;
+ const language = seoLanguage(p.lang);
+ const he = language === 'he';
+ const title = he ? 'חיפוש משרות לפי תפקיד ומיקום | CARVIO' : 'Find Jobs by Role and Location | CARVIO';
+ const description = he ? 'חפשו לפי תפקיד ומיקום. עיינו במשרות ממאגר CARVIO או עברו לחיפוש באתרי הדרושים.' : 'Search by role and location. Browse the CARVIO job index or continue on external job sites.';
+ return { title, description, ...(p.q || p.city || p.country || p.demo ? { robots: { index: false, follow: true } } : { alternates: jobsAlternates('/find', language) }) };
+}
 
 export default async function FindJobs({searchParams}:{searchParams:Promise<FindSearchParams>}) {
  const p=await searchParams;
