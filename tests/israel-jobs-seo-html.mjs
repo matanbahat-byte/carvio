@@ -46,6 +46,20 @@ for (const lang of ['he','en']) {
       assert.ok(page.body.includes('BreadcrumbList') && page.body.includes('data-pilot-alert-entry') && page.body.includes('data-pilot-jobs-count'), p);
       assert.ok(page.body.includes(PILOT_COPY[slug][lang].heading), p);
       assert.ok(!page.body.includes('"@type":"JobPosting"'), p);
+      if (slug === 'product-designer') {
+        const {title, description, question} = PILOT_COPY[slug][lang];
+        assert.ok(page.body.includes(`<title>${title.replaceAll('&', '&amp;')}</title>`), `${p} ${lang} editorial title`);
+        assert.ok(metas(page.body, 'meta').some(m => attr(m, 'name') === 'description' && attr(m, 'content') === description), `${p} ${lang} description`);
+        assert.ok(page.body.includes(question), `${p} ${lang} portfolio FAQ`);
+        const cta = `/find?lang=${lang}&q=Product+Designer&country=Israel&radar=profession#job-radar-search`;
+        assert.ok(links(page.body).includes(cta), `${p} ${lang} scoped Radar handoff`);
+        const search = await get(cta.split('#')[0]);
+        assert.ok(robotFlag(search) && search.body.includes('id="job-radar-search"'), `${p} ${lang} anchored search noindex`);
+        const ordinarySearch = await get(`/find?lang=${lang}&q=Product+Designer&country=Israel`);
+        assert.ok(!ordinarySearch.body.includes('id="job-radar-search"'), `${p} ${lang} ordinary search unchanged`);
+      } else {
+        assert.ok(!links(page.body).some(h => h?.includes('radar=profession')), `${p} no Designer offer`);
+      }
     } else assert.ok(!page.body.includes('data-pilot-jobs-count'), p);
   }
 }
@@ -58,10 +72,12 @@ const job = links(pilotExample.body).find(h => h?.startsWith('/israel-jobs/job/'
 assert.ok(job);
 assert.ok(robotFlag(await get(job)), 'job detail remains noindex');
 await get('/israel-jobs/not-a-current-profession', 404);
+for (const lang of ['he', 'en']) await get(`/israel-jobs/product-manager-tel-aviv?lang=${lang}`, 404);
+for (const lang of ['he', 'en']) assert.ok(!links((await get(jobsUrl('/israel-jobs/product-manager', lang))).body).some(h => h?.includes('product-manager-tel-aviv')), 'no city discovery link');
 const sitemap = (await get('/sitemap.xml')).body;
 const sitemapLoc = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(row => row[1]);
 assert.equal(sitemapLoc.length, 21);
 assert.equal(new Set(sitemapLoc).size, 21);
-assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/')));
+assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/') || u.includes('product-manager-tel-aviv')));
 for (const url of sitemapLoc) { assert.equal(new URL(url).origin, SEO_ORIGIN); assert.ok(!robotFlag(await get(new URL(url).pathname)), url); }
 console.log('Raw response checks passed: home, 34 profession versions, hub/find, variants, utility/job noindex and sitemap.');
