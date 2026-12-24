@@ -5,7 +5,7 @@ import {ISRAEL_PROFESSIONS} from '../lib/israel-job-professions.ts';
 import {directoryProfessions, jobsAlternates, PILOT_COPY, relatedProfessions, seoLanguage, SEO_ORIGIN, snapshotBoardKey} from '../lib/israel-jobs-seo.ts';
 import {isHeldIsraelJob, isIsraelLocation, searchIsraelJobs} from '../lib/israel-jobs-index.ts';
 
-const pilot = ['software-engineer', 'product-manager', 'customer-success', 'data-analyst'];
+const pilot = ['software-engineer', 'product-manager', 'customer-success', 'data-analyst', 'product-designer'];
 const snapshot = JSON.parse(readFileSync(new URL('../data/israel-jobs-index.json', import.meta.url), 'utf8'));
 const index = {...snapshot, jobs: snapshot.jobs.filter(job => !isHeldIsraelJob(job.id))};
 
@@ -39,7 +39,7 @@ test('language versions use stable self canonicals and the same reciprocal alter
 test('only the approved pilot has editorial copy, and no duplicate titles or summaries', () => {
   assert.deepEqual(Object.keys(PILOT_COPY), pilot);
   for (const field of ['title', 'description', 'heading', 'intro', 'question', 'answer']) {
-    assert.equal(new Set(pilot.flatMap(p => [PILOT_COPY[p].en[field], PILOT_COPY[p].he[field]])).size, 8, field);
+    assert.equal(new Set(pilot.flatMap(p => [PILOT_COPY[p].en[field], PILOT_COPY[p].he[field]])).size, 2 * pilot.length, field);
   }
 });
 

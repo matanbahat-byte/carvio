@@ -46,6 +46,9 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
     { '@type': 'ListItem', position: 1, name: directoryLabel, item: SEO_ORIGIN + hub },
     { '@type': 'ListItem', position: 2, name: heading, item: shareUrl },
   ] } : null;
+  const isProductDesigner = slug === 'product-designer';
+  const designerAlertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel', radar: 'profession' })}#job-radar-search`;
+  const alertScope = t('עיצוב מוצר (UX/UI)', 'Product Designer (UX/UI)');
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
   const companyExamples = [...new Set(displayedJobs.map(job => job.company))].slice(0, 4);
   const locationExamples = [...new Set(displayedJobs.map(job => job.location))].slice(0, 3);
@@ -66,10 +69,15 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
           <p className="mt-1 text-sm text-[#526b63]">{t('הזמינות עשויה להשתנות. בפתיחה באתר המעסיק מתבצעת בדיקה נוספת.', 'Availability can change. We check the listing again when you open it at the employer.')}</p>
           <div className="mt-2 flex flex-wrap gap-x-4 text-sm font-bold text-[#0f766e]">
             {displayedJobs.length > 0 && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="#profession-listings">{t('למשרות', 'See listings')}</a>}
-            <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={alertUrl} data-pilot-alert-entry>{t('לקבלת התראות דרך Job Radar', 'Get alerts through Job Radar')}</a>
+            {!isProductDesigner && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={alertUrl} data-pilot-alert-entry>{t('לקבלת התראות דרך Job Radar', 'Get alerts through Job Radar')}</a>}
           </div>
         </> : <p className="mt-2 text-[#526b63]">{t(`${result.total} משרות פתוחות ב־${result.companies} חברות, ישירות מאתרי הקריירה שלהן. עודכן ${updated}.`, `${result.total} open jobs at ${result.companies} companies, straight from their career pages. Updated ${updated}.`)}</p>}
       </header>
+      {isProductDesigner && <section className="rounded-2xl border border-teal-200 bg-white p-4 sm:p-5" aria-labelledby="profession-alert-title">
+        <h2 id="profession-alert-title" className="font-black text-[#134e4a]">{t('התראות משרות:', 'Job alerts:')} <bdi>{alertScope}</bdi></h2>
+        <p className="mt-1 text-sm text-[#526b63]">{t('החיפוש כבר מוגדר. אפשר לבדוק את ההעדפות לפני שמאשרים התראות במייל ב־Job Radar.', 'Your search is prefilled. Review your preferences before opting in to email alerts in Job Radar.')}</p>
+        <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-extrabold text-white" href={designerAlertUrl} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>
+      </section>}
       {result.jobs.length === 0 ? <p role="status" className="rounded-2xl bg-white p-4 text-sm">{t('אין כרגע משרות פתוחות במאגר לתחום הזה. נסו חיפוש חופשי.', 'No open jobs in the database for this field right now. Try a free search.')} <Link className="font-bold text-[#0f766e]" href={hub}>{t('לחיפוש', 'Search')}</Link></p> : null}
       {copy && displayedJobs.length > 0 && <div id="profession-listings" className="scroll-mt-4"><h2 className="font-black">{t('משרות מהמאגר', 'Listings from the index')}</h2>{result.total > displayedJobs.length && <p className="text-sm text-[#526b63]">{t(`מוצגות ${displayedJobs.length} משרות מתוך ${result.total}.`, `Showing ${displayedJobs.length} of ${result.total} matching listings.`)}</p>}</div>}
       <ul className="grid gap-3">{displayedJobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
