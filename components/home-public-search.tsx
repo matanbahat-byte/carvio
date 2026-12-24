@@ -29,18 +29,19 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
     const controller = new AbortController();
     let preference = '';
     try { preference = localStorage.getItem(HOME_COUNTRY_PREF) ?? ''; } catch { /* No storage required. */ }
-    let localHint = /[-_]IL(?:$|[-_])/i.test(navigator.language);
-    try { localHint ||= ['Asia/Jerusalem', 'Asia/Tel_Aviv'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { /* Edge country can still supply a default. */ }
     function setInitialCountry(israeliHint: boolean) {
-      if (!place.current || countryTouched.current || place.current.value) return;
+      if (!place.current || countryTouched.current) return;
       const country = chooseHomeCountry(preference, previousCountry, israeliHint);
+      if (place.current.value && country.selection !== 'restored') return;
       place.current.value = country.value;
       place.current.dataset.countrySelection = country.selection;
     }
-    setInitialCountry(localHint);
+    // Restore a saved destination immediately. Hebrew and the browser time zone
+    // describe the interface/device, not where someone wants to work.
+    setInitialCountry(false);
     fetch('/api/israel-jobs/inventory?home=1', { signal: controller.signal }).then(r => r.ok ? r.json() : null).then(data => {
       if (controller.signal.aborted) return;
-      setInitialCountry(localHint || data?.countryHint === 'Israel');
+      setInitialCountry(data?.countryHint === 'Israel');
       const current = homeInventory(data?.inventory);
       setInventory(current);
       setFeatured(current ? homeFeaturedFields(data?.featuredFields) : []);
@@ -87,12 +88,12 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
             const role = form?.elements.namedItem('q');
             if (!form || !country || !(role instanceof HTMLInputElement)) return;
             role.value = field.role;
-            // The shortlist comes from Israel. Use that only when no other country was selected.
-            if (!country.value) { country.value = 'Israel'; country.dataset.countrySelection = 'default'; }
+            // A shortcut supplies the role, never the user's destination.
+            if (!country.value) country.focus();
             form.requestSubmit();
           }}>{he ? field.he : field.en}</button>
         </li>)}</ul>
-        <p id={examplesNote} className="home-search-featured-hint">{he ? 'ללא בחירת מדינה, תחומים אלה ייפתחו בחיפוש בישראל.' : 'These shortcuts search Israel if no country is selected.'}</p>
+        <p id={examplesNote} className="home-search-featured-hint">{he ? 'קיצורי הדרך שומרים על המדינה והעיר שבחרתם.' : 'Shortcuts keep your chosen country and city.'}</p>
       </div>}
     </PublicSearchForm>
   </div>;

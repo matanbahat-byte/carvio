@@ -12,11 +12,13 @@ const require = createRequire(import.meta.url);
 const appDir = new URL('..', import.meta.url).pathname;
 const snapshotDir = process.env.CARVIO_SCREENSHOTS_DIR;
 const baselineDir = process.env.CARVIO_BEFORE_DIR;
-const fixtureOrigin = 'https://carvio-fixture.supabase.test';
+const fixtureOrigin = process.env.CARVIO_QA_SUPABASE_ORIGIN || 'https://carvio-fixture.supabase.test';
+const fixtureHost = new URL(fixtureOrigin).hostname;
+assert.ok(fixtureHost.endsWith('.test') || fixtureHost === '127.0.0.1', 'Use a synthetic hostname or loopback only');
 const servers = [];
 const uid = '11111111-1111-4111-8111-111111111111';
 const user = { id: uid, email: 'fixture@example.test', email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: false, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {} };
-const cookieName = 'sb-carvio-fixture-auth-token';
+const cookieName = `sb-${fixtureHost.split('.')[0]}-auth-token`;
 const jwt = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ sub: uid, exp: 4102444800, role: 'authenticated' })).toString('base64url') + '.fixture';
 const session = 'base64-' + Buffer.from(JSON.stringify({ access_token: jwt, refresh_token: 'fake-fixture', expires_at: 4102444800, token_type: 'bearer', user })).toString('base64url');
 
@@ -148,6 +150,45 @@ try {
     await ctx.close();
   }
 
+  // Localized language and browser time zone are not evidence of a destination.
+  // Deliberately combine Hebrew + Israel time zone with a US edge hint.
+  for (const language of ['he', 'en']) {
+    const us = await visitor(browser, base, language, { width: 390, height: 844 }, { edgeCountry: 'US' });
+    try {
+      const page = await us.newPage();
+      await page.goto(base);
+      const form = page.locator('form[data-search-surface=home]');
+      const country = form.locator('select[name=country]');
+      const shortcut = form.locator('.home-search-featured button').first();
+      await shortcut.waitFor();
+      assert.equal(await country.inputValue(), '');
+      await shortcut.click();
+      assert.equal(new URL(page.url()).pathname, '/', 'Blank destination blocks submission, even from a shortcut');
+      assert.equal(await country.inputValue(), '');
+      assert.ok(await form.locator('[name=q]').inputValue(), 'The shortcut fills only the role');
+      assert.equal(await country.evaluate(input => document.activeElement === input), true);
+      await country.selectOption('United States');
+      await form.locator('[name=city]').fill('New York');
+      await shortcut.click();
+      await page.waitForURL('**/find?**');
+      const params = new URL(page.url()).searchParams;
+      assert.equal(params.get('country'), 'United States');
+      assert.equal(params.get('city'), 'New York');
+      const external = page.locator('#search-sources');
+      await external.waitFor();
+      assert.equal(await external.getAttribute('data-search-result-state'), 'external-only');
+      assert.equal(await page.locator('[data-find-indexed-job]').count(), 0);
+      assert.match(await external.getByRole('status').innerText(), language === 'he' ? /רק קישורים לחיפוש חיצוני/ : /Only external search links/);
+      const linkedin = new URL(await external.locator('[data-search-provider=linkedin]').getAttribute('href'));
+      assert.match(linkedin.searchParams.get('location'), /New York, United States/);
+      await page.goto(base);
+      await page.getByRole('button', { name: language === 'he' ? /החלפת שפה לאנגלית/ : /Switch language to Hebrew/ }).click();
+      const otherLanguage = language === 'he' ? 'en' : 'he';
+      await page.waitForFunction(expected => document.querySelector('form[data-search-surface=home] input[name=lang]')?.value === expected, otherLanguage);
+      assert.equal(await country.inputValue(), 'United States');
+    } finally { await us.close(); }
+  }
+
   const local = await visitor(browser, base, 'en', { width: 390, height: 844 }, { edgeCountry: 'GB', timezoneId: 'Europe/London' });
   await local.route('**/api/israel-jobs/inventory?home=1', route => route.fulfill({ json: { countryHint: '', inventory: { jobs: 888888, generatedAt: '2020-01-01T00:00:00Z' }, featuredFields: ['data-analyst'] } }));
   const fallback = await local.newPage();
@@ -170,6 +211,8 @@ try {
   assert.equal(await firstPaint.locator('h1').count(), 1);
   await firstPaint.getByRole('link', { name: 'Search jobs', exact: true }).click();
   await firstPaint.waitForURL('**/find?lang=en');
+  await firstPaint.goto(`${base}/find?lang=he`);
+  assert.equal(await firstPaint.locator('form[data-find-search] select[name=country]').inputValue(), '', 'The no-JS Hebrew form starts without an inferred destination');
   await noJs.close();
   console.log(JSON.stringify(metrics));
   console.log('PASS: HE/EN × mobile/desktop, axe home header/hero, free search, one-click shortcuts, country restoration, dated/live inventory and stale fallback, signed-in fixture, JS-disabled public search.');
