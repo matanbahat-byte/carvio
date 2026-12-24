@@ -6,13 +6,52 @@ const base = process.env.CARVIO_BASE_URL || "https://carvio-pi.vercel.app/?works
 const output = "artifacts/browser-smoke";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
+const smokeOrigin = new URL(base).origin;
+
+async function enforceReadOnlySmoke(context) {
+  // Enable privacy in the page as well as on requests. The network gate is
+  // independent of that preference and runs before the first navigation.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "doNotTrack", { configurable: true, get: () => "1" });
+  });
+  await context.routeWebSocket(/.*/, (socket) => socket.close());
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== smokeOrigin) return route.abort("blockedbyclient");
+    // Never call an application API (including telemetry and GET handlers that
+    // may change state), an auth callback, or a non-read HTTP method.
+    if (url.pathname.startsWith("/api/") || url.pathname === "/api") {
+      return route.abort("blockedbyclient");
+    }
+    const allowedPath = url.pathname === "/" || url.pathname === "/find" ||
+      url.pathname.startsWith("/_next/static/") || url.pathname === "/favicon.ico" ||
+      /^\/(?:carvio-[a-z0-9-]+\.(?:png|jpe?g|webp|webm|mp4)|people\/[a-z0-9-]+\.jpg)$/.test(url.pathname);
+    if (!allowedPath || !["GET", "HEAD"].includes(request.method())) {
+      return route.abort("blockedbyclient");
+    }
+    // Do not let a redirect escape the gate. Playwright may otherwise call a
+    // route handler only for the initial URL in a redirect chain.
+    const response = await route.fetch({ maxRedirects: 0 });
+    if (response.status() >= 300 && response.status() < 400 && response.headers().location) {
+      return route.abort("blockedbyclient");
+    }
+    return route.fulfill({ response });
+  });
+}
+
 let failed = false;
 try {
   for (const [name, options] of [
     ["desktop", { viewport: { width: 1440, height: 900 } }],
     ["mobile", { ...devices["Pixel 7"] }],
   ]) {
-    const context = await browser.newContext(options);
+    const context = await browser.newContext({
+      ...options,
+      serviceWorkers: "block",
+      extraHTTPHeaders: { DNT: "1" },
+    });
+    await enforceReadOnlySmoke(context);
     const page = await context.newPage();
     const exceptions = [];
     page.on("pageerror", (error) => exceptions.push(error.message));
@@ -33,9 +72,8 @@ try {
       if (await homeForm.count()) {
         // Search-first Home: the form is on the page itself (no intermediate click).
         await homeForm.locator("input").first().fill("Supply Chain Manager");
-        // Country options carry a flag prefix (for example "🇮🇱 Israel"), so match by visible name.
-        const homeCountry = homeForm.locator("select").first();
-        await homeCountry.selectOption(await homeCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
+        // The stable value is Israel in both Hebrew and English.
+        await homeForm.locator("select").first().selectOption({ value: "Israel" });
         assert.ok(await searchEntry.first().isEnabled(), name + ": home search CTA disabled after valid role and country");
         await searchEntry.first().click();
       } else {
@@ -44,7 +82,7 @@ try {
         await roleInput.waitFor({ state: "visible", timeout: 10000 });
         await roleInput.fill("Supply Chain Manager");
         const searchCountry = page.locator(".search-form-grid select").first();
-        await searchCountry.selectOption(await searchCountry.locator("option").filter({ hasText: /Israel/ }).first().getAttribute("value"));
+        await searchCountry.selectOption({ value: "Israel" });
         const launch = page.locator(".search-launch-button");
         assert.ok(await launch.isEnabled(), name + ": search launch disabled after valid role and country");
         await launch.click();
