@@ -1,6 +1,7 @@
 "use client";
 
 import "./card-badge.css";
+import "./home-search-first.css";
 import { ProfessionDirectory } from "@/components/profession-directory";
 import { WorkspaceAccessGate } from "@/components/workspace-access";
 import { WorkspaceShell } from "./_workspace/WorkspaceShell";

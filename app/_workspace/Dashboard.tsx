@@ -5,6 +5,7 @@ import { InsightsTeaser } from "@/components/insights-teaser";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";
 import { HeroClimb } from "@/components/hero-climb";
 import { HomePublicSearch } from "@/components/home-public-search";
+import { homeSearchCopy } from "@/lib/home-search";
 import { WorkspaceWhatsAppChannelBanner } from "@/components/whatsapp-channel-banner";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { ProfessionDirectory } from "@/components/profession-directory";
@@ -105,6 +106,7 @@ type LandingProps = WorkspaceProps<
   | "openCloudAccount"
   | "openInterviewPreparation"
   | "openQuickAdd"
+  | "searchProfile"
   | "setActiveView"
   | "setInsightPanel"
   | "setLanguage"
@@ -130,6 +132,7 @@ export function Landing({ workspace }: LandingProps) {
     language,
     openCareerTool,
     openQuickAdd,
+    searchProfile,
     setShowSmartCapture,
     setWorkspaceApplicationId,
     signupDisclosure,
@@ -140,21 +143,28 @@ export function Landing({ workspace }: LandingProps) {
   const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
 
   return (
-    <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
-        <header className="welcome-nav carvio-language-bar" dir="ltr">
-          <strong>CARVIO</strong>
-          <LanguageSwitcher workspace={workspace} />
-        </header>
-          <div className="mx-auto w-full max-w-sm px-4 text-center">
-            <details ref={signupDisclosure} className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
-              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+    <main className={`carvio-welcome welcome-theme-${theme}`} lang={language} dir={language === "he" ? "rtl" : "ltr"}>
+        <header className="welcome-nav home-first-nav">
+          <strong dir="ltr">CARVIO</strong>
+          <div className="home-first-nav-actions">
+            <details id="home-account" ref={signupDisclosure} className="home-first-account" onKeyDown={event => {
+              if (event.key === "Escape" && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }} onToggle={(event) => { if (event.currentTarget.open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}>
+              <summary>{homeSearchCopy[language].account}</summary>
+              <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact /></div>
             </details>
+            <LanguageSwitcher workspace={workspace} />
           </div>
-        <section className="welcome-hero">
+        </header>
+        <section className="home-first-hero" aria-labelledby="home-first-heading">
+          <h1 id="home-first-heading">{homeSearchCopy[language].heading}</h1>
+          <HomePublicSearch language={language} previousCountry={searchProfile.country} />
+        </section>
+        <section className="welcome-hero home-first-support" aria-label={language === "he" ? "כלים לחיפוש העבודה" : "Tools for your job search"}>
           <div className="welcome-copy">
-            <h1>{language === "he" ? "בואו נמצא את העבודה הבאה שלכם" : "Let’s find your next job"}</h1>
-            <p className="welcome-value-line">{language === "he" ? "חיפוש משרות, התאמת קורות חיים וניהול חיפוש העבודה במקום אחד. הכל בחינם." : "Search jobs, match your CV and track applications in one place. All free."}</p>
-            <HomePublicSearch language={language} />
             <section className="p0-cv-entry" aria-labelledby="p0-cv-title">
               <div><h2 id="p0-cv-title">{language === "he" ? "לפני ששולחים קורות חיים, בודקים התאמה" : "Check your CV before you apply"}</h2><p>{language === "he" ? "גלו מה חסר ואיך לשפר את ההתאמה למשרה." : "See what’s missing and how to improve your match."}</p></div>
               <button className="p0-cv-button" type="button" data-home-career-tool="cv-entry" onClick={() => { enterWorkspace(); switchView("tools"); openCareerTool("cv"); }}><FileCheck2 size={17} aria-hidden="true" />{language === "he" ? "בדיקת התאמה בחינם" : "Check my CV for free"}</button>
@@ -165,11 +175,12 @@ export function Landing({ workspace }: LandingProps) {
             </div>
             <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "התראות משרות במייל בחינם" : "Free job alerts by email"}</a>
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
-            <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
+            <SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
 
           <div className="welcome-career-tools">{renderCareerToolsSection(workspace, "landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
+          <div className="home-first-climb"><HeroClimb language={language} /></div>
         </section>
         <ProfessionDirectory language={language} featured />
         <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />

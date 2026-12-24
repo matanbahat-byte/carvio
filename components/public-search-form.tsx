@@ -18,8 +18,8 @@ function savedSearchSnapshot() {
   } catch { return null; }
 }
 
-export function PublicSearchForm({ children, className, countries, cities, hasExplicitSearch, resumeLabel, surface = "find" }: {
-  children: ReactNode; className: string; countries: Record<string, string>; cities: Record<string, string>; hasExplicitSearch: boolean; resumeLabel: string; surface?: PublicSearchSurface;
+export function PublicSearchForm({ children, className, countries, cities, hasExplicitSearch, resumeLabel, surface = "find", resumeBelow = false }: {
+  children: ReactNode; className: string; countries: Record<string, string>; cities: Record<string, string>; hasExplicitSearch: boolean; resumeLabel: string; surface?: PublicSearchSurface; resumeBelow?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const started = useRef(false);
@@ -57,10 +57,12 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     const country = String(fields.get("country") || "").trim();
     const city = String(fields.get("city") || "").trim();
     if (!role || !country) return;
+    if (surface === "home") recordSearchStart();
+    const restoredCountry = (form.elements.namedItem("country") as HTMLSelectElement | null)?.dataset.countrySelection === "restored";
     try {
       const attempt=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true" && process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true" &&
         browserAllowsAdvancedSearch(navigator)
-        ? {searchId:crypto.randomUUID(),countrySelection:countrySelection.current ?? (hasExplicitSearch?null:"default" as const)} : undefined;
+        ? {searchId:crypto.randomUUID(),countrySelection:countrySelection.current ?? (restoredCountry?"restored" as const:hasExplicitSearch?null:"default" as const)} : undefined;
       sessionStorage.setItem(PUBLIC_SEARCH_RECEIPT, publicSearchReceipt(searchedAt, surface,attempt));
     } catch { /* Native GET still works. */ }
     try {
@@ -71,13 +73,16 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
       localStorage.setItem("carvio.search-profile.v1", JSON.stringify(profile));
     } catch { /* Native GET navigation and URL handoff still work without storage. */ }
   }
+  const resume = saved && <button type="button" onClick={resumeSearch} className={resumeBelow ? "home-search-resume" : "mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"}><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>;
   return <>
-    {saved && <button type="button" onClick={resumeSearch} className="mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>}
+    {!resumeBelow && resume}
     <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => { if (event.nativeEvent.isTrusted) {
       if (event.target instanceof HTMLSelectElement&&event.target.name==="country") countrySelection.current="explicit";
       recordSearchStart();
     } }}>
     <input type="hidden" name="searchedAt" />
     {children}
-  </form></>;
+  </form>
+    {resumeBelow && resume}
+  </>;
 }

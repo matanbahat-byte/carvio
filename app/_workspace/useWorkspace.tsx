@@ -1299,7 +1299,7 @@ export function useWorkspace() {
 
   const signupDisclosure = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (hydrated && signupDisclosure.current && new URLSearchParams(window.location.search).has("auth")) signupDisclosure.current.open = true;
+    if (hydrated && signupDisclosure.current && (new URLSearchParams(window.location.search).has("auth") || window.location.hash === "#home-account")) signupDisclosure.current.open = true;
   }, [hydrated, showLanding]);
   const [cvJobEntry, setCvJobEntry] = useState<CvJobEntry | null>(null);
   const openIndexedCvMatch = useEffectEvent(() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
-import Link from "next/link";
+import { PublicLandingShell } from "@/components/public-landing-shell";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -85,24 +85,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   }
 
   if (access === "ready") return <div key={identity || "local"}>{children}</div>;
-  if (access === "loading") return <><main className="access-shell" aria-busy="true" aria-label="Checking workspace access">
-    {/* Static first paint: no data, no state, no controls. The language comes from a tiny inline script in the layout. */}
-    <p className="access-shell-brand">CARVIO</p>
-    <h1>
-      <span className="shell-en" lang="en">Find jobs. <em>Track applications in one place.</em></span>
-      <span className="shell-he" lang="he">מצאו משרות. <em>נהלו את ההגשות במקום אחד.</em></span>
-    </h1>
-    <p className="access-shell-sub">
-      <span className="shell-en" lang="en">Save jobs, tailor your CV and see who to follow up with. All tools are free.</span>
-      <span className="shell-he" lang="he">שמרו משרות, התאימו קורות חיים ודעו למי לחזור. כל הכלים בחינם.</span>
-    </p>
-    {/* Plain links so both actions work even before the page finishes loading in a slow in-app browser. */}
-    <div className="access-shell-actions">
-      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=en"><span className="shell-en" lang="en">Search jobs</span></Link>
-      <Link className="access-shell-action access-shell-action-primary" href="/find?lang=he"><span className="shell-he" lang="he">חיפוש משרות</span></Link>
-      <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Track applications</span><span className="shell-he" lang="he">מעקב הגשות</span></Link>
-    </div>
-  </main>{publicDiscovery && <div className="access-shell-discovery px-5">{publicDiscovery}</div>}</>;
+  if (access === "loading") return <PublicLandingShell discovery={publicDiscovery} />;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
       <p className="mb-4 font-bold text-violet-700">CARVIO</p>

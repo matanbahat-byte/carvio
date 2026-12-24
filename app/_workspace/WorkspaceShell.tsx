@@ -1,3 +1,4 @@
+import { PublicLandingShell } from "@/components/public-landing-shell";
 import { RadarAttribution } from "@/components/radar-attribution";
 import Image from "next/image";
 import { ArrowUp, BarChart3, BriefcaseBusiness, CheckCircle2, House, Plus, Search, Settings, Users2, X, Wrench } from "lucide-react";
@@ -49,7 +50,7 @@ export function WorkspaceShell() {
   } = workspace;
 
   if (!hydrated) {
-    return <main className="min-h-screen bg-slate-50" aria-label="Loading Carvio" />;
+    return <PublicLandingShell />;
   }
 
   const firstSaveInvite = renderFirstSaveInvite(workspace);
