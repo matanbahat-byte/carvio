@@ -1,3 +1,4 @@
+import { isHomeUXMetric } from "@/lib/home-ux-metrics";
 import {respectsAnalyticsPrivacy} from "@/lib/advanced-analytics-dimensions";
 import {advancedPublicSearchEnabled,entryForCollector,searchProofForCollector,workspaceForCollector} from "@/lib/advanced-analytics-transport-server";
 import {NextRequest,NextResponse} from "next/server";
@@ -45,7 +46,7 @@ export async function POST(request:NextRequest){
  try{
   const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true";
   const readyEvents=events.flatMap<Record<string,unknown>>(event=>{
-   if(!event)return [];
+   if(!event || (isHomeUXMetric(event.method) && (process.env.NEXT_PUBLIC_CARVIO_HOME_UX_METRICS !== "true" || !respectsAnalyticsPrivacy(request.headers,true))))return [];
    const {searchProof,workspaceSearch,entry,heartbeat,searchStep,...base}=event;
    if(base.eventName==='search_started'||base.eventName==='search_results_viewed'){
     return searchStep&&geoEnabled&&advancedPublicSearchEnabled()&&respectsAnalyticsPrivacy(request.headers,true)?[{...base,searchStep}]:[];

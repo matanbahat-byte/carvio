@@ -18,6 +18,9 @@ try{for(const language of ['he','en'])for(const width of [390,1440]){
  assert.equal(await countries.inputValue(),'Israel');assert.ok((await countries.locator('option[value=Israel]').innerText()).endsWith(language==='he'?'ישראל':'Israel'));assert.ok((await countries.locator('option[value="United States"]').innerText()).endsWith(language==='he'?'ארצות הברית':'United States'));
  const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('carvio.search-profile.v1')));assert.equal(stored.country,'Israel');assert.equal(stored.location,'Tel Aviv');
  assert.deepEqual(await page.evaluate(()=>{const a=JSON.parse(sessionStorage.getItem('carvio.applications.v1'))[0];return {source:a.source,priority:a.priority,jobUrl:a.jobUrl};}),original);
- await page.goto(`${base}/find?lang=${language}`);assert.ok((await page.locator('form[data-find-search]').locator('..').innerText()).includes(language==='he'?'הצעד הבא בקריירה':'FIND YOUR NEXT MOVE'));
- console.log(`PASS labels ${language} ${width}: existing job source/priority, country label/value, /find banner; stored values intact`);await context.close();
+ await page.goto(`${base}/find?lang=${language}`);
+ const searchForm=page.locator('form[data-find-search]');
+ assert.equal(await searchForm.getByRole('textbox',{name:language==='he'?'איזו משרה מחפשים?':'Job title',exact:true}).count(),1);
+ assert.equal(await searchForm.getByRole('button',{name:language==='he'?'חיפוש משרות':'Search jobs',exact:true}).count(),1);
+ console.log(`PASS labels ${language} ${width}: existing job source/priority, country label/value, /find field and submit labels; stored values intact`);await context.close();
 }}finally{await browser.close();}

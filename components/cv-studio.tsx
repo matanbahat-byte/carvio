@@ -17,7 +17,7 @@ export type StudioProfile = { name?: string; targetRole?: string; seniority?: st
 type Props = {
   language: "he" | "en"; signedIn: boolean;
   resumes: { id: string; name: string; extractedText?: string }[];
-  jobs: JobInput[]; initialJobId?: string; profile: StudioProfile;
+  jobs: JobInput[]; initialJobId?: string; initialMatch?: boolean; profile: StudioProfile;
   onProfile: (patch: { cvStudio?: CvStudioState; careerDna?: CareerFact[]; professionalSummary?: string }) => void;
   extractFile: (file: File) => Promise<string>;
   onSaveResume: (name: string, text: string) => void;
@@ -30,7 +30,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const fixAction: Record<string, RewriteAction> = { "w-weak": "improve", "i-verbs": "improve", "cl-bulletlen": "shorten", "cl-avglen": "shorten", "c-length": "shorten", "w-cliche": "natural", "w-dup": "dedupe", "w-repeat": "dedupe", "cl-firstperson": "improve" };
 const loadInitial = (v: unknown, st: () => Storage) => loadInitialRaw(v, st, normalizeStudio);
 
-export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
+export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, initialMatch = false, profile, onProfile, extractFile, onSaveResume, storage }: Props) {
   const ui = (en: string, he: string) => (language === "he" ? he : en);
   const lang: CvLang = language;
   const openedAt = useRef(Date.now());
@@ -44,8 +44,8 @@ export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, prof
   const facts = useMemo(() => normalizeFacts(profile.careerDna), [profile.careerDna]);
   const doc = studio.docs.find(d => d.id === studio.activeId) || null;
   const [view, setView] = useState<"start" | "work">(() => (studio.docs.length ? "work" : "start"));
-  const [tab, setTab] = useState<Tab>(initialJobId ? "job" : "review");
-  const [mobile, setMobile] = useState<Mobile>(initialJobId ? "tips" : "edit");
+  const [tab, setTab] = useState<Tab>(initialJobId || initialMatch ? "job" : "review");
+  const [mobile, setMobile] = useState<Mobile>(initialJobId || initialMatch ? "tips" : "edit");
   const [assistantOpen, setAssistantOpen] = useState(true);
   const [sectionId, setSectionId] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, prof
   const [pendingAction, setPendingAction] = useState<RewriteAction | null>(null);
   const [scopeSection, setScopeSection] = useState("");
   const [presetJob, setPresetJob] = useState(initialJobId || "");
-  const explicitJobEntry = useRef(Boolean(initialJobId));
+  const explicitJobEntry = useRef(Boolean(initialJobId) || initialMatch);
   useEffect(() => {
     // Job page handoff: pick the job whose role and company were just saved, once it shows up in the list.
     try {
@@ -136,7 +136,7 @@ export function CvStudio({ language, signedIn, resumes, jobs, initialJobId, prof
 
   const switchDoc = (id: string) => { setStudio(s => ({ ...s, activeId: id })); setSectionId(""); setUndo([]); };
 
-  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile, presetJob }} onSelectJob={(id) => { if (explicitJobEntry.current) setPresetJob(id); }} onMatch={(id) => { explicitJobEntry.current = false; setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
+  if (view === "start" || !doc) return <StartScreen {...{ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue: () => setView("work"), profile, presetJob }} prioritizeMatch={initialMatch} onSelectJob={(id) => { if (explicitJobEntry.current) setPresetJob(id); }} onMatch={(id) => { explicitJobEntry.current = false; setPresetJob(id); setView("work"); setTab("job"); setMobile("tips"); }} onScratch={(d) => { setStudio(s => upsertDoc(s, d)); setSectionId(d.sections[0]?.id || ""); setView("work"); setTab("coach"); setMobile("edit"); emitProductEvent("cv_uploaded", { method: "scratch" }); }} />;
 
   // ---- Document editing ----
   const setDoc = (patch: Partial<CvDocument>) => commit({ ...doc, ...patch });

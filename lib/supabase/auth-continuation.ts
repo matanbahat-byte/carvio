@@ -1,4 +1,4 @@
-export type AuthFlow = 'alert-review';
+export type AuthFlow = 'alert-review' | 'search-return';
 
 // Keep Auth's existing callback and PKCE exchange. Only fixed workflow/language values
 // may influence continuation; never put draft contents, identity or session data here.
@@ -8,12 +8,13 @@ export function authCallbackUrl(origin: string) {
 }
 
 export function authFlowMarker(language: 'he' | 'en', flow?: AuthFlow) {
-  return flow === 'alert-review' ? `alert-review.${language}` : '';
+  return flow === 'alert-review' || flow === 'search-return' ? `${flow}.${language}` : '';
 }
 
 export function readAuthFlowMarker(cookie: string | null): { flow: AuthFlow | null; lang: 'he' | 'en' | null } {
   const marker = cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${AUTH_FLOW_COOKIE}=`))?.slice(AUTH_FLOW_COOKIE.length + 1);
   if (marker === 'alert-review.en' || marker === 'alert-review.he') return { flow: 'alert-review', lang: marker.endsWith('.en') ? 'en' : 'he' };
+  if (marker === 'search-return.en' || marker === 'search-return.he') return { flow: 'search-return', lang: marker.endsWith('.en') ? 'en' : 'he' };
   return { flow: null, lang: null };
 }
 
@@ -24,6 +25,7 @@ export function markBrowserAuthFlow(language: 'he' | 'en', flow?: AuthFlow) {
 
 export function authContinuation(flow: string | null, lang: string | null, result: 'connected' | 'failed' | 'unavailable') {
   if (flow === 'alert-review') return `/radar/preferences?${new URLSearchParams({ action: 'review', lang: lang === 'en' ? 'en' : 'he', auth: result })}`;
+  if (flow === 'search-return') return `/auth/search-return?${new URLSearchParams({ lang: lang === 'en' ? 'en' : 'he', auth: result })}`;
   return result === 'connected' ? '/?workspace=1&cloud=connected' : `/?auth=${result}`;
 }
 

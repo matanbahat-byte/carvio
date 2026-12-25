@@ -42,6 +42,7 @@ export function useWorkspace() {
   const [searchTaskDraft, setSearchTaskDraft] = useState({ role: "", location: "", action: "", due: "" });
   const [hydrated, setHydrated] = useState(false);
   const [showLanding, setShowLanding] = useState(false);
+  const [cvEntryPath, setCvEntryPath] = useState<"match" | "studio" | null>(null);
   const [landingIntent, setLandingIntent] = useState<"search" | "track">("search");
   const [applications, setApplications] = useState<Application[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -614,7 +615,8 @@ export function useWorkspace() {
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
-  function openCareerTool(tool: CareerTool) {
+  function openCareerTool(tool: CareerTool, cvPath?: "match" | "studio") {
+    setCvEntryPath(tool === "cv" ? cvPath ?? null : null);
     // 80/20: when exactly one active role is saved there is nothing to choose, so start from it (visible and editable).
     // With several roles the user picks one; an existing selection or draft always wins and is never overwritten.
     const eligibleApplications = applications.filter(item => !isClosedApplicationStatus(item.status));
@@ -1299,7 +1301,7 @@ export function useWorkspace() {
 
   const signupDisclosure = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (hydrated && signupDisclosure.current && new URLSearchParams(window.location.search).has("auth")) signupDisclosure.current.open = true;
+    if (hydrated && signupDisclosure.current && (new URLSearchParams(window.location.search).has("auth") || window.location.hash === "#home-account")) signupDisclosure.current.open = true;
   }, [hydrated, showLanding]);
   const [cvJobEntry, setCvJobEntry] = useState<CvJobEntry | null>(null);
   const openIndexedCvMatch = useEffectEvent(() => {
@@ -2886,6 +2888,7 @@ export function useWorkspace() {
     cvEvidenceApplicationId,
     cvJobEntry,
     cvMatchJobId,
+    cvEntryPath,
     deleteAllLocalData,
     deleteContact,
     demoMode,

@@ -56,3 +56,6 @@ for(const lang of ['he','en'])for(const width of [320,390,768,1024,1440]){
  console.log(`PASS short journey ${lang} ${width}: top, sources, return, manual track, save, CV context, overflow`);
  } finally {await browser.close();}
 }
+
+// The candidate workflow also checks the search page's two entry/exit surfaces.
+if (['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) await import('./release-readiness-browser.mjs');

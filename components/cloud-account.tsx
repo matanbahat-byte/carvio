@@ -9,6 +9,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { authCallbackUrl, isEmbeddedAuthBrowser, markBrowserAuthFlow, publicAuthStartUrl, type AuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+import { trackHomeUX } from "@/lib/home-ux-metrics";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { NextStepOptIn } from "@/components/next-step-optin";
 import { flushPendingNextStepOptin } from "@/lib/next-step-optin";
@@ -52,7 +53,7 @@ const subscribeToBrowser = () => () => {};
 const browserSnapshot = () => isEmbeddedAuthBrowser(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, authFlow }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; authFlow?: AuthFlow }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, authFlow, analyticsSource }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; authFlow?: AuthFlow; analyticsSource?: "header"|"results"|"radar"|"board" }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -98,6 +99,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     setBusy(true);
     setMessage("");
     try {
+    if (analyticsSource) trackHomeUX(`signup_started_${analyticsSource}`);
     markBrowserAuthFlow(language, authFlow);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -122,6 +124,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     setMessage("");
     setSentTo("");
     try {
+    if (analyticsSource) trackHomeUX(`signup_started_${analyticsSource}`);
     markBrowserAuthFlow(language, authFlow);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
@@ -148,7 +151,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
-    {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
+    {compact && !analyticsSource && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
     {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>
@@ -181,7 +184,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
     <button className="welcome-local-button" onClick={onContinueLocal} type="button">{language === "he" ? "המשך ללא חשבון במכשיר הזה" : (showEmailInitially ? "Continue without an account" : "Continue on this device without an account")}</button>
-    {compact && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
+    {compact && !analyticsSource && <div className="welcome-capture-quiet"><PublicJobCapture language={language} workspaceUrl="/?workspace=1" /></div>}
     <small><ShieldCheck />{language === "he" ? "אפשר להתחבר ולסנכרן גם מאוחר יותר. שום מידע מקומי לא יימחק." : "You can sign in and sync later. Your local data will not be deleted."}</small>
   </div>;
 }

@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import {readRadarWorkspace,radarJobAvailable,type RadarRecentJob} from "@/lib/job-radar-workspace";
 import type { SearchProfile } from "@/lib/job-search";
 import { ALERT_PENDING_KEY, ALERT_REVIEW_KEY, readAlertReview, ONE_CLICK_ALERT_FREQUENCY, alertFrequencyLabel, consentVersionForFrequency, parsePendingAlert } from "@/lib/job-alerts";
+import { trackHomeUX } from "@/lib/home-ux-metrics";
+import { countryLabel } from "@/lib/country-options";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { WelcomeAccountAccess } from "@/components/cloud-account";
 import { JobRadarFirstReport } from "@/components/job-radar-first-report";
@@ -19,7 +21,7 @@ export function RadarGuestSignIn({ language, returnSearch }: { language: "he" | 
 }
 const preferences = (p: SearchProfile): Preferences => ({ role: p.role, country: p.country, city: p.location, workModel: p.workModel, seniority: p.seniority, employmentType: p.employmentType });
 
-export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, contextOffer = false, authReview = false, savedJob, onSelectJob }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; contextOffer?: boolean; authReview?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
+export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, contextOffer = false, contextOutcome = "results", authReview = false, savedJob, onSelectJob }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; contextOffer?: boolean; contextOutcome?: "results" | "zero"; authReview?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
   const he = language === "he";
   const t = (a: string, b: string) => he ? a : b;
   const latest = useRef({ profile, savedJob });
@@ -175,19 +177,20 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     observer.observe(contextCard.current);
     return () => observer.disconnect();
   }, [contextVisible]);
+  if (contextOffer && ready && active && !message) return <p className="mx-auto mt-3 max-w-5xl text-sm text-[#285b51]" data-active-radar-manage><a className="inline-flex min-h-11 items-center underline" href={`/radar/preferences?lang=${language}`}>{t("כבר יש לכם התראות. לניהול ההעדפות", "You already have alerts. Manage preferences")}</a></p>;
   if (contextOffer && !contextVisible && !(contextChoice === "open" && message)) return null;
   if (contextOffer && contextChoice !== "open") return <section ref={contextCard} data-post-search-alert className="mx-auto my-4 grid max-w-5xl gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]" aria-label={t("התראות אחרי חיפוש", "Alerts after search")}>
-    <h2 className="font-extrabold">{t("רוצים שנמשיך לחפש בשבילכם?", "Want us to keep looking for you?")}</h2>
+    <h2 className="font-extrabold" data-ux-view={`radar_impression_${contextOutcome}`}>{contextOutcome === 'zero' ? t("עדיין לא מצאנו משרה מתאימה. רוצים שנעדכן?", "No direct match yet. Want us to let you know?") : <>{t("לקבל עדכון על משרות בתחום ", "Get notified about new ")}<bdi>{profile.role}</bdi>{t(" ב־", " jobs in ")}<bdi>{[profile.location, countryLabel(profile.country, language).replace(/^[\u{1F1E6}-\u{1F1FF}]{2} /u,'')].filter(Boolean).join(', ')}</bdi>{he ? '?' : '.'}</>}</h2>
     <p>{t("שמרו את החיפוש להתראות במייל בחינם. כששליחה זמינה לחשבון, שולחים רק כשיש התאמות חדשות.", "Save this search for free email alerts. When sending is available for your account, we email only when there are new matches.")}</p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="min-h-11 rounded-xl bg-teal-700 px-3 font-bold text-white" onClick={() => { emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" }); setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false); }}>{t("כן, שלחו לי משרות בחינם", "Yes, send me free job alerts")}</button>
+      <button type="button" className="min-h-11 rounded-xl bg-teal-700 px-3 font-bold text-white" onClick={() => { emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" }); trackHomeUX(`radar_open_${contextOutcome}`); setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false); }}>{t("כן, שלחו לי משרות בחינם", "Yes, send me free job alerts")}</button>
       <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { dismissOffer(); setContextChoice("closed"); }}>{t("סגירה", "Dismiss")}</button>
     </div>
   </section>;
   if (contextOffer && active && message) return <p role="status" data-post-search-alert-saved className="mx-auto my-4 max-w-5xl rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]">{message}</p>;
   const firstReport = ready && hasUser && hasPreferences && active && !editing && !historyError && recent.length === 0;
   const button = "min-h-11 rounded-xl border border-teal-700 px-4 py-2 font-bold disabled:opacity-50";
-  return <section aria-label="Job Radar" dir={he ? "rtl" : "ltr"} className="mx-auto my-4 w-full max-w-5xl rounded-2xl border-2 border-teal-600 bg-gradient-to-br from-[#ccfbf1] via-[#f0fdfa] to-[#e0f2fe] p-5 text-base text-[#134e4a] shadow-lg shadow-teal-700/20 sm:p-6" data-job-alerts-card="prominent">
+  return <section aria-label="Job Radar" data-carvio-radar-panel dir={he ? "rtl" : "ltr"} className="mx-auto my-4 w-full max-w-5xl rounded-2xl border-2 border-teal-600 bg-gradient-to-br from-[#ccfbf1] via-[#f0fdfa] to-[#e0f2fe] p-5 text-base text-[#134e4a] shadow-lg shadow-teal-700/20 sm:p-6" data-job-alerts-card="prominent">
     <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl font-extrabold">{t("המשרות ש־CARVIO מחפש בשבילך", "Your CARVIO job alerts")}</h2><span className="rounded-full bg-teal-700 px-3 py-1 text-sm font-bold text-white">{t("חדש","New")}</span></div>
     {!firstReport&&<p role="status" className="my-3">{!ready?(message?t("מצב ההתראות אינו זמין כרגע. רעננו כדי לנסות שוב.","Alert status is unavailable. Refresh to try again."):t("טוען את מצב ההתראות…","Loading alert status…")):!hasUser?t("התחברו כדי לנהל את ההתראות האישיות שלכם.","Sign in to manage your personal alerts."):active?(runtimeEnabled?t("CARVIO מחפש עבורך משרות לפי ההעדפות ששמרת.","CARVIO is searching for jobs using your saved preferences."):t("ההעדפות שמורות. שליחת המיילים עדיין בפיילוט מוגבל ולא הופעלה עבור החשבון שלך, ולכן עוד לא יישלח מייל.","Your preferences are saved. Email sending is still a limited pilot and is not turned on for your account, so no email will be sent yet.")):hasPreferences?t("ההתראות כבויות. ההעדפות נשמרו ואפשר להפעיל מחדש.","Alerts are off. Your preferences are retained so you can resume anytime."):t("עדיין לא הפעלת התראות משרות.","You have not enabled job alerts yet.")}</p>}
     {firstReport&&(()=>{const now=new Date();const next=radarNextRun(now,frequency);return <JobRadarFirstReport he={he} role={draft.role} place={draft.city||draft.country} frequencyLabel={alertFrequencyLabel(frequency,he)} runtimeEnabled={runtimeEnabled} sentCount={recent.length} nextRunLabel={next?radarNextRunLabel(next,now,he):null} searchHref={`/find?${new URLSearchParams({lang:language,q:draft.role,country:draft.country,city:draft.city})}`} busy={busy} onManage={()=>setEditing(true)} onPause={()=>void save(false)}/>;})()}
@@ -204,12 +207,12 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
       {!hasUser && !contextOffer && <a className="inline-flex min-h-11 items-center font-bold underline" href={`/radar/preferences?${new URLSearchParams({action:"signin",lang:language,q:draft.role.slice(0,80),country:draft.country.slice(0,80),city:draft.city.slice(0,80)})}`}>{t("כניסה לאישור התראות", "Sign in to confirm alerts")}</a>}
       <div className="flex flex-wrap gap-3"><button disabled={busy || (contextOffer && (!hasUser || !agreed))} className={`${button} bg-teal-700 text-white`} type="submit">{t("הפעלה ושמירה", "Enable and save")}</button>{active && <button disabled={busy} className={button} type="button" onClick={() => void save(false)}>{t("השהיה / הפסקת התראות", "Pause / stop alerts")}</button>}<button disabled={busy} className={button} type="button" onClick={() => { if(saved.current){setDraft(saved.current.draft);setFrequency(saved.current.frequency);}setEditing(false); setOffer(false); if(contextOffer)setContextChoice("closed"); }}>{t("סגירה", "Close")}</button></div>
     </form>}
-      {editing && !hasUser && contextOffer && <WelcomeAccountAccess language={language} authFlow="alert-review" onBeforeSignIn={() => {
+      {editing && !hasUser && contextOffer && <WelcomeAccountAccess language={language} authFlow="alert-review" analyticsSource="radar" onBeforeSignIn={() => {
         try {
           localStorage.setItem(ALERT_REVIEW_KEY, JSON.stringify({ criteria: draft, search: { role: profile.role, country: profile.country, city: profile.location }, frequency, expiresAt: Date.now() + 45 * 60_000 }));
           return true;
         } catch { return false; }
-      }} onContinueLocal={() => { setEditing(false); setContextChoice("closed"); }} />}
+      }} onContinueLocal={() => { trackHomeUX(`radar_abandon_${contextOutcome}`); setEditing(false); setContextChoice("closed"); }} />}
     {ready&&hasUser&&hasPreferences&&!firstReport&&<div className="mt-5 border-t border-teal-200 pt-4"><h3 className="text-lg font-bold">{t("המשרות האחרונות שנשלחו אליך","Recently sent to you")}</h3>
       {historyError?<p role="status">{t("לא ניתן לטעון את המשרות כרגע. רעננו כדי לנסות שוב.","Unable to load recent jobs. Refresh to try again.")}</p>:recent.length===0?<p className="mt-2">{t("עדיין לא נשלחו אליך משרות. כשיישלחו, הן יופיעו כאן.","No jobs have been sent to you yet. They will appear here after sending.")}</p>:<ul className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">{recent.map(job=><li className="min-w-0 rounded-xl border border-teal-200 bg-white p-4" key={job.id}><h4 className="break-words font-bold"><bdi>{job.title}</bdi></h4><p className="break-words"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p><p className="my-2 text-sm">{t("נשלחה ב־","Sent on ")}{new Intl.DateTimeFormat(he?'he-IL':'en-GB',{timeZone:'Asia/Jerusalem',dateStyle:'medium'}).format(new Date(job.sent_at))}</p>
        {radarJobAvailable(job)?<div className="flex flex-wrap gap-3"><a className="underline" href={`/radar/jobs/${job.id}?lang=${language}`}>{t("פרטי המשרה","Job details")}</a>{onSelectJob?<button className={`${button} w-full`} type="button" onClick={()=>onSelectJob(job)}>{t("שמירה או ניהול מועמדות","Save or manage application")}</button>:<a className="underline" href={`/?workspace=1&findLang=${language}`}>{t("לסביבת העבודה לשמירה ולניהול","Open workspace to save and manage")}</a>}</div>:<div><p>{t("המשרה כבר אינה זמינה לשמירה חדשה. מועמדות ששמרת נשארת במעקב.","This job is no longer available to save. Previously saved applications remain in your tracker.")}</p>{onSelectJob&&<button type="button" className={`${button} mt-3 w-full`} onClick={()=>onSelectJob(job)}>{t("ניהול מועמדות קיימת","Manage existing application")}</button>}</div>}</li>)}</ul>}

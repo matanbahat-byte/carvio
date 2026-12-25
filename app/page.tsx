@@ -6,5 +6,5 @@ import { WorkspaceAccessGate } from "@/components/workspace-access";
 import { WorkspaceShell } from "./_workspace/WorkspaceShell";
 
 export default function Home() {
-  return <WorkspaceAccessGate publicDiscovery={<><div className="shell-he"><ProfessionDirectory language="he" featured /></div><div className="shell-en"><ProfessionDirectory language="en" featured /></div></>}><WorkspaceShell /></WorkspaceAccessGate>;
+  return <WorkspaceAccessGate publicDiscovery={<><div className="shell-he"><ProfessionDirectory language="he" featured homepage shell /></div><div className="shell-en"><ProfessionDirectory language="en" featured homepage shell /></div></>}><WorkspaceShell /></WorkspaceAccessGate>;
 }
