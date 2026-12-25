@@ -20,6 +20,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
   const [inventory, setInventory] = useState<ReturnType<typeof homeInventory>>(null);
   const [featured, setFeatured] = useState<ReturnType<typeof homeFeaturedFields>>([]);
   const place = useRef<HTMLSelectElement>(null);
+  const [destination, setDestination] = useState('');
   const countryTouched = useRef(false);
   const roleSuggestionId = useId();
   const citySuggestions = useId();
@@ -34,6 +35,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
       const country = chooseHomeCountry(preference, previousCountry, israeliHint);
       if (place.current.value && country.selection !== 'restored') return;
       place.current.value = country.value;
+      setDestination(place.current.value);
       place.current.dataset.countrySelection = country.selection;
     }
     // Restore a saved destination immediately. Hebrew and the browser time zone
@@ -49,22 +51,24 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
     return () => controller.abort();
   }, [previousCountry]);
 
+  const showInventory = inventory && (!destination || destination === 'Israel');
   const locale = he ? 'he-IL' : 'en-GB';
   const date = inventory && new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' }).format(new Date(inventory.generatedAt));
   return <div className="home-search" data-home-public-search>
-    <p className="home-search-inventory" data-home-inventory={inventory ? 'verified' : undefined}>
-      {inventory ? <><strong>{inventory.jobs.toLocaleString(locale)}</strong>{he ? ' משרות פעילות במאגר הישראלי' : ' active jobs in the Israel index'}<span className="home-search-checked">{' · '}{he ? 'אומתו ב־' : 'Verified ' }<time dateTime={inventory.generatedAt}>{date}</time></span></> : copy.intro}
+    <p className="home-search-inventory" data-home-inventory={showInventory ? 'verified' : undefined}>
+      {showInventory && inventory ? <><strong>{inventory.jobs.toLocaleString(locale)}</strong>{he ? ' משרות פעילות בישראל' : ' active jobs in Israel'}<span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span></> : copy.intro}
     </p>
     <PublicSearchForm surface="home" className="home-search-form" countries={{}} cities={cities} hasExplicitSearch={false} resumeLabel={he ? 'המשך החיפוש האחרון' : 'Continue your last search'} resumeBelow>
       <input type="hidden" name="lang" value={language} />
       <div className="home-search-fields">
         <label className="home-search-role">{copy.role}
-          <input name="q" type="search" dir="auto" list={roleSuggestionId} required maxLength={80} autoComplete="off" placeholder={he ? 'למשל: ניהול מוצר' : 'e.g. Product Manager'} />
+          <input name="q" type="search" dir="auto" list={roleSuggestionId} required maxLength={80} autoComplete="off" placeholder={he ? 'למשל: מנהל מוצר' : 'e.g. Product Manager'} />
         </label>
         <datalist id={roleSuggestionId}>{roleSuggestions.flat().map(role => <option key={role} value={role} />)}</datalist>
         <label>{he ? 'מדינה' : 'Country'}
           <select ref={place} name="country" required defaultValue="" onChange={event => {
             countryTouched.current = true;
+            setDestination(event.currentTarget.value);
             // Remember only the public search country, separately from private workspace data.
             try { localStorage.setItem(HOME_COUNTRY_PREF, event.currentTarget.value); } catch { /* Optional preference. */ }
           }}>
@@ -73,14 +77,14 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
           </select>
         </label>
         <label>{he ? 'עיר (לא חובה)' : 'City (optional)'}
-          <input name="city" dir="auto" list={citySuggestions} maxLength={80} autoComplete="off" placeholder={he ? 'כל הערים' : 'Any city'} />
+          <input name="city" dir="auto" list={destination === 'Israel' ? citySuggestions : undefined} maxLength={80} autoComplete="off" placeholder={he ? 'כל הערים' : 'Any city'} />
         </label>
         <datalist id={citySuggestions}>{Object.entries(cities).map(([local, en]) => <option key={en} value={he ? local : en} />)}</datalist>
         <button className="home-search-primary" type="submit" aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" />{copy.search}</button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
       {featured.length > 0 && <div className="home-search-featured">
-        <span className="home-search-featured-title">{he ? 'תחומים שכדאי להכיר' : 'Fields to explore'}</span>
+        <span className="home-search-featured-title">{he ? 'חיפוש מהיר' : 'Quick search'}</span>
         <ul>{featured.map(field => <li key={field.slug}>
           <button type="button" aria-describedby={examplesNote} onClick={event => {
             const form = event.currentTarget.form;
@@ -89,11 +93,14 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
             if (!form || !country || !(role instanceof HTMLInputElement)) return;
             role.value = field.role;
             // A shortcut supplies the role, never the user's destination.
-            if (!country.value) country.focus();
+            if (!country.value) {
+              country.focus();
+              return;
+            }
             form.requestSubmit();
           }}>{he ? field.he : field.en}</button>
         </li>)}</ul>
-        <p id={examplesNote} className="home-search-featured-hint">{he ? 'קיצורי הדרך שומרים על המדינה והעיר שבחרתם.' : 'Shortcuts keep your chosen country and city.'}</p>
+        <p id={examplesNote} className="home-search-featured-hint">{he ? 'בחרו מדינה כדי להתחיל בחיפוש.' : 'Choose a country to start searching.'}</p>
       </div>}
     </PublicSearchForm>
   </div>;

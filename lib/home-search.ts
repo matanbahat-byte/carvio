@@ -6,8 +6,8 @@ export const HOME_COUNTRY_PREF = 'carvio.home-search-country.v1';
 export const HOME_FEATURED_FIELDS = ['data-analyst', 'product-manager', 'customer-success'] as const;
 
 export const homeSearchCopy = {
-  he: { heading: 'המשרה הבאה שלך מתחילה כאן', intro: 'חיפוש משרות ישירות מאתרי החברות', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חינם לחלוטין · ללא צורך בהרשמה', account: 'הרשמה בחינם / כניסה' },
-  en: { heading: 'Your next job starts here', intro: 'Find jobs directly from employer sites', role: 'What role interests you?', search: 'Search jobs', free: 'Completely free · No signup required', account: 'Sign up free / Sign in' },
+  he: { heading: 'משרות ישירות מאתרי החברות', intro: 'חפשו לפי תפקיד ומדינה. אפשר להשאיר את העיר ריקה.', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חיפוש חינם · ללא הרשמה', account: 'הרשמה בחינם / כניסה' },
+  en: { heading: 'Jobs directly from employers', intro: 'Search by role and country. Leave the city blank to search nationwide.', role: 'What role interests you?', search: 'Search jobs', free: 'Free search · No signup required', account: 'Sign up free / Sign in' },
 } as const;
 
 export function homeCountryOption(value: string) {
