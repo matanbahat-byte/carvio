@@ -160,6 +160,7 @@ export function Landing({ workspace }: LandingProps) {
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
+          <div className="home-first-climb"><HeroClimb language={language} /></div>
           <h1 id="home-first-heading">{homeSearchCopy[language].heading}</h1>
           <HomePublicSearch language={language} previousCountry={searchProfile.country} />
         </section>
@@ -180,7 +181,6 @@ export function Landing({ workspace }: LandingProps) {
 
           <div className="welcome-career-tools">{renderCareerToolsSection(workspace, "landing")}</div>
           <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
-          <div className="home-first-climb"><HeroClimb language={language} /></div>
         </section>
         <ProfessionDirectory language={language} featured />
         <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />

@@ -37,12 +37,17 @@
 }
 .home-first-account-panel .welcome-account-access { max-width: none; width: 100%; }
 .home-first-hero {
+  position: relative;
+  isolation: isolate;
   width: min(100%, 52rem);
   margin-inline: auto;
   padding-block: clamp(1.15rem, 4.2vw, 3.55rem) clamp(1.2rem, 3vw, 2.4rem);
   text-align: center;
 }
 .home-first-hero h1 {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 0 .48rem #f5faf8, 0 0 .84rem #f5faf8;
   color: #102d28;
   margin: 0;
   font-size: clamp(1.85rem, 6.7vw, 3.25rem);
@@ -150,8 +155,25 @@
 .home-search-featured-hint { margin: 0; width: 100%; color: #4b655f; font-size: .75rem; }
 .home-search-form:has(select:valid) .home-search-featured-hint { display: none; }
 .carvio-welcome .home-first-support { border-block-start: 1px solid #cfe7df; padding-inline: 0; }
-.home-first-climb { order: 6; }
-.home-first-climb .hero-climb { position: static; transform: none; opacity: .72; }
+.home-first-climb {
+  position: absolute;
+  z-index: 0;
+  inset-block-start: -1.35rem;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.home-first-climb .hero-climb {
+  position: static;
+  width: 11.5rem;
+  transform: none;
+  opacity: .48;
+}
+@media (max-width: 767px) {
+  .home-first-climb { inset-block-start: -.72rem; }
+  .home-first-climb .hero-climb { width: 6.8rem; opacity: .45; }
+}
 .home-first-loading { box-sizing: border-box; padding: 1.25rem clamp(1rem, 4vw, 4.5rem) 2rem; background: #f7fbf9; }
 .home-first-loading { font-family: var(--font-inter), Arial, sans-serif; }
 .home-first-loading .shell-he { display: none; }
