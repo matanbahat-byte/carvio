@@ -45,7 +45,7 @@ test('public index matches common singular and plural job-title nouns in both di
   const find = (role, city) => searchIsraelJobs(sample, { role, city, exact: true });
   const ids = (role, city) => find(role, city).jobs.map(j => [j.id, j.direct]);
   assert.deepEqual(find('data analysts'), find('data analyst'));
-  assert.deepEqual(ids('data analysts', 'תל אביב'), [['1', true], ['5', false], ['6', false]]);
+  assert.deepEqual(ids('data analysts', 'תל אביב'), [['1', true], ['5', true], ['6', true]]);
   assert.deepEqual(ids('Data Analysts', 'חיפה'), [['2', true]]);
   for (const role of ['אנליסטים נתונים', 'אנליסטי נתונים', ' אנליסטים־נתונים ']) {
     assert.deepEqual(find(role), find('אנליסט נתונים'), role);
@@ -59,6 +59,76 @@ test('public index matches common singular and plural job-title nouns in both di
   assert.deepEqual(ids('data analytic'), []);
   assert.deepEqual(ids('analystics'), []);
   assert.deepEqual(ids('data analysts', 'Jerusalem'), []);
+});
+
+test('22 professions preserve complete ordered match identity across case, spacing, punctuation and number', () => {
+  const roles = [
+    ['Data Analyst', 'Data Analysts'],
+    ['Product Manager', 'Product Managers'],
+    ['Product Designer', 'Product Designers'],
+    ['Software Engineer', 'Software Engineers'],
+    ['Software Developer', 'Software Developers'],
+    ['QA Engineer', 'QA Engineers'],
+    ['Data Scientist', 'Data Scientists'],
+    ['HR Business Partner', 'HR Business Partners'],
+    ['Project Manager', 'Project Managers'],
+    ['Marketing Manager', 'Marketing Managers'],
+    ['Customer Success Manager', 'Customer Success Managers'],
+    ['Supply Chain Manager', 'Supply Chain Managers'],
+    ['Operations Manager', 'Operations Managers'],
+    ['Sales Manager', 'Sales Managers'],
+    ['Business Analyst', 'Business Analysts'],
+    ['Financial Analyst', 'Financial Analysts'],
+    ['Accountant', 'Accountants'],
+    ['Bookkeeper', 'Bookkeepers'],
+    ['Research Scientist', 'Research Scientists'],
+    ['Legal Counsel', 'Legal Counsels'],
+    ['Systems Engineer', 'Systems Engineers'],
+    ['Analytics Engineer', 'Analytics Engineers'],
+  ];
+  const data = { ...index, jobs: roles.flatMap(([role, plural], i) => [
+    job(`${i}-a`, role, 'Tel Aviv', '2026-12-08T03:00:00Z'),
+    job(`${i}-b`, `Senior ${plural}`, 'Tel Aviv', '2026-12-07T03:00:00Z'),
+    job(`${i}-c`, role, 'Haifa', '2026-12-08T02:00:00Z'),
+    job(`${i}-d`, role, 'Tel Aviv', '2026-11-01T00:00:00Z'),
+  ]) };
+  for (const [role, plural] of roles) for (const criteria of [
+    { exact:true }, { exact:true, city:'תל אביב', since:'7d' }, { exact:true, city:'Haifa', since:'24h' },
+  ]) {
+    const find = value => searchIsraelJobs(data, { ...criteria, role:value, limit:5000 });
+    const baseline = find(role);
+    assert.ok(baseline.directTotal > 0, role);
+    for (const variant of [role.toLowerCase(), role.toUpperCase(), role.replace(/\w+$/, word=>word.toUpperCase()), plural, plural.toUpperCase(), plural.toLowerCase(), `  ${role.replaceAll(' ', '  ')}  `, role.replaceAll(' ', '‐'), `“${role}”!`]) assert.deepEqual(find(variant),baseline,variant);
+  }
+});
+
+test('technical tokens do not collapse to another language, a domain or a title without the skill', () => {
+  const titles = ['C++ Developer', 'C# Developer', 'C Developer', 'Net Developer', '.NET Developer', 'Node.js Developer', 'Node JS Developer', 'Developer, example.net', 'Developer', 'Java Developer'];
+  const sample = { ...index, jobs: titles.map((title, i) => job(String(i), title, 'Tel Aviv')) };
+  const find = (role, exact) => searchIsraelJobs(sample, { role, exact }).jobs.map(j => j.title);
+  for (const role of ['C++ Developer', 'C# Developer', '.NET Developer', 'Node.js Developer']) {
+    for (const q of [role, role.toUpperCase(), `  ${role.replace(' ', '  ')}  `, `${role}!`]) {
+      assert.deepEqual(find(q, true), [role], q);
+      assert.deepEqual(find(q, false), [role], q);
+    }
+  }
+  assert.deepEqual(find('C Developer', true), ['C Developer']);
+});
+
+test('known Hebrew and English equivalents have one ordered result set and keep adjacent roles labeled', () => {
+  const titles = ['HR Business Partner', 'Human Resources Business Partner', 'HRBP', 'HR Manager', 'HR Generalist', 'מנהל מוצר', 'מנהלת מוצר', 'Product Manager', 'QA Engineer', 'Software QA Engineer', 'QA Analyst', 'QA Engineer - Firmware Team', 'מדענית נתונים', 'Data Scientist', 'Research Scientist', 'מפתח תוכנה', 'Software Developer', 'Software Engineer'];
+  const sample = { ...index, jobs: titles.map((title, i) => job(String(i).padStart(2,'0'), title, 'Tel Aviv')) };
+  const find = role => searchIsraelJobs(sample,{role,exact:true,city:'תל אביב'}).jobs.map(j=>[j.title,j.direct,j.tier]);
+  for (const group of [
+    ['HRBP','Human Resources Business Partner','HR-Business Partners'], ['Software QA Engineer','Software QA Engineers'],
+    ['Product Manager','מנהל־מוצר','מנהלות מוצר','מְנַהֵל מוצר'], ['Data Scientist','מדעני נתונים','מדענית נתונים'],
+    ['Software Developer','מפתח תוכנה','מפתחות תוכנה'],
+  ]) for(const q of group) assert.deepEqual(find(q),find(group[0]),q);
+  assert.deepEqual(find('HRBP'), [['HR Business Partner',true,1], ['Human Resources Business Partner',true,1], ['HRBP',true,1], ['HR Manager',false,1], ['HR Generalist',false,1]]);
+  assert.ok(!find('QA Engineer').some(([title])=>title==='QA Analyst'));
+  assert.deepEqual(find('Software QA Engineer'), [['Software QA Engineer',true,1], ['QA Engineer',false,1]]);
+  assert.ok(find('Data Scientist').some(([title,direct])=>title==='Research Scientist'&&!direct));
+  assert.ok(find('Software Developer').some(([title,direct])=>title==='Software Engineer'&&!direct));
 });
 
 test('standalone Hebrew student searches find Student postings without widening other queries', () => {

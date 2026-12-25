@@ -16,7 +16,7 @@ const has = (text: string, term: string) => !!norm(term) && (` ${norm(text)} `).
 // Normalize known job-title nouns, not arbitrary suffixes: e.g. "operations",
 // "analytics", and "Sales" are meaningful words, not mechanical singulars.
 const PLURAL_ROLE_WORDS = new Map<string, string>([
-  ...['analyst', 'engineer', 'developer', 'designer', 'manager', 'director', 'scientist', 'researcher', 'student', 'recruiter', 'consultant', 'specialist', 'coordinator', 'architect', 'tester', 'accountant', 'bookkeeper', 'attorney', 'lawyer', 'partner', 'writer', 'technician'].map(word => [`${word}s`, word] as const),
+  ...['analyst', 'engineer', 'developer', 'designer', 'manager', 'director', 'scientist', 'researcher', 'student', 'recruiter', 'consultant', 'specialist', 'coordinator', 'architect', 'tester', 'accountant', 'bookkeeper', 'counsel', 'attorney', 'lawyer', 'partner', 'writer', 'technician'].map(word => [`${word}s`, word] as const),
   ['אנליסטים', 'אנליסט'], ['אנליסטי', 'אנליסט'], ['אנליסטיות', 'אנליסטית'],
   ['מפתחים', 'מפתח'], ['מפתחי', 'מפתח'], ['מפתחות', 'מפתחת'],
   ['מהנדסים', 'מהנדס'], ['מהנדסי', 'מהנדס'], ['מהנדסות', 'מהנדסת'],
@@ -28,7 +28,27 @@ const PLURAL_ROLE_WORDS = new Map<string, string>([
   ['מעצבים', 'מעצב'], ['מעצבי', 'מעצב'], ['מעצבות', 'מעצבת'],
 ]);
 const normalizedRoleWords = (clean: string) => clean.split(' ').map(word => PLURAL_ROLE_WORDS.get(word) ?? word).join(' ');
-const rolePhrase = (value: string) => normalizedRoleWords(norm(value));
+// These punctuation marks carry job-title meaning. Keep each technical term
+// whole and do not confuse an ordinary token or a domain name with it.
+const roleTokens = (value: string) => value.normalize('NFKC').toLowerCase()
+  .replace(/[\u0591-\u05bd\u05bf-\u05c7]/g, '')
+  .match(/(?<![\p{L}\p{N}])(?:c\+\+|c#|\.net|node\.js)(?![\p{L}\p{N}+#])|[\p{L}\p{N}]+|&/gu)?.join(' ') ?? '';
+const rolePhrase = (value: string) => normalizedRoleWords(roleTokens(value));
+
+// Bounded, bidirectional equivalents for the public index only. Adjacent
+// roles remain distinct; these aliases are not applied to provider URLs or Radar.
+const EXACT_ROLE_GROUPS = [
+  ['data analyst', 'אנליסט נתונים', 'אנליסטית נתונים'],
+  ['product manager', 'מנהל מוצר', 'מנהלת מוצר'],
+  ['data scientist', 'מדען נתונים', 'מדענית נתונים'],
+  ['software developer', 'מפתח תוכנה', 'מפתחת תוכנה'],
+  ['software engineer', 'מהנדס תוכנה', 'מהנדסת תוכנה'],
+  ['hr business partner', 'hrbp', 'human resources business partner', 'people business partner', 'people partner', 'business partner hr', 'שותף עסקי', 'שותפה עסקית'],
+];
+const HRBP_GROUP = EXACT_ROLE_GROUPS[5];
+const TECHNICAL_ROLE_TOKENS = new Set(['c', 'c++', 'c#', '.net', 'node.js']);
+const DATA_SCIENTIST_ADJACENT = ['applied scientist', 'research scientist', 'machine learning scientist', 'ml scientist'];
+const HRBP_ADJACENT = ['hr generalist', 'hr manager', 'hr operations', 'people operations', 'talent acquisition', 'recruiter'];
 
 const ISRAEL_CITIES = ['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'herzliya', 'hertzelia', 'hertzliya', 'ramat gan', 'petah tikva', 'petach tikva', 'raanana', 'ra anana', 'netanya', 'kfar saba', 'hod hasharon', 'rehovot', 'yokneam', 'yokneam illit', 'beer sheva', 'be er sheva', 'beersheba', 'haifa', 'jerusalem', 'modiin', 'rosh haayin', 'rosh ha ayin', 'givatayim', 'holon', 'bat yam', 'ramat hasharon', 'caesarea', 'kiryat ono', 'or yehuda', 'nes ziona', 'rishon lezion', 'rishon leziyon', 'ashdod', 'karmiel', 'nazareth', 'eilat', 'tiberias', 'airport city', 'bnei brak', 'lod', 'kiryat gat', 'omer', 'migdal haemek', 'ashkelon', 'hadera', 'tirat carmel'];
 const FOREIGN = ['germany', 'united states', 'usa', 'uk', 'united kingdom', 'england', 'france', 'spain', 'portugal', 'netherlands', 'poland', 'ukraine', 'india', 'china', 'japan', 'brazil', 'australia', 'canada', 'singapore', 'korea', 'italy', 'austria', 'switzerland', 'ireland', 'lithuania', 'estonia', 'czech', 'romania', 'bulgaria', 'greece', 'turkey', 'cyprus', 'united arab emirates', 'dubai', 'hong kong', 'mexico', 'argentina', 'chile', 'colombia', 'new york', 'london', 'california'];
@@ -75,25 +95,29 @@ const LOGISTICS_RELATED = ['head of supply chain', 'director of supply chain', '
 const CYBER_ROLES = ['cyber security', 'cybersecurity', 'סייבר', 'אבטחת סייבר'];
 type RoleMatch = { tier: 1 | 2; direct: boolean } | null;
 function buildRoleMatcher(role: string): (title: string) => RoleMatch {
-  const cleanRole = norm(role);
+  const cleanRole = roleTokens(role);
   const normalizedRole = normalizedRoleWords(cleanRole);
-  // Only change the input to translation/related-role helpers if an
-  // inflection changed; keep their existing literal matches otherwise.
-  const lookupRole = normalizedRole === cleanRole ? role : normalizedRole;
+  const equivalents = EXACT_ROLE_GROUPS.find(group => group.includes(normalizedRole));
+  const lookupRole = equivalents?.[0] ?? normalizedRole;
   const logistics = LOGISTICS_ROLES.includes(normalizedRole);
   const cyber = CYBER_ROLES.includes(normalizedRole);
+  const softwareQa = normalizedRole === 'software qa engineer';
   const operations = ['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].includes(normalizedRole);
   const studentTerms = HEBREW_STUDENT_QUERIES.has(normalizedRole) ? ['Student'] : [];
-  const directTerms = [...linkedInRoleTerms(lookupRole), lookupRole, ...studentTerms].map(rolePhrase);
-  const relatedTerms = suggestedRoleAlternatives(lookupRole).map(rolePhrase);
-  const family = familyTerms(normalizedRole).map(rolePhrase);
+  const directTerms = [...new Set([...linkedInRoleTerms(lookupRole), ...(equivalents ? [] : linkedInRoleTerms(role)), lookupRole, ...(equivalents ?? []), ...studentTerms].map(rolePhrase))];
+  const relatedTerms = [...suggestedRoleAlternatives(lookupRole), ...(equivalents === HRBP_GROUP ? HRBP_ADJACENT : []), ...(equivalents?.[0] === 'data scientist' ? DATA_SCIENTIST_ADJACENT : [])].map(rolePhrase);
+  const family = equivalents ? [] : familyTerms(lookupRole).map(rolePhrase);
   // Similar: every significant word of some term appears in the title, in any order.
-  const sets = [...directTerms, ...relatedTerms].map(t => t.split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
+  const sets = [...directTerms, ...relatedTerms].map(t => t.split(' ').filter(w => TECHNICAL_ROLE_TOKENS.has(w) || (w.length > 2 && !STOP.has(w)))).filter(w => w.length > 0);
   return (title: string) => {
     const normalizedTitle = rolePhrase(title);
     const padded = ` ${normalizedTitle} `;
     const hasTitle = (term: string) => !!term && padded.includes(` ${term} `);
     // Nearby work remains related, and never overrides the requested city.
+    if (softwareQa) {
+      if (!hasTitle('qa engineer') || ['hardware', 'firmware', 'semiconductor', 'asic', 'fpga'].some(hasTitle)) return null;
+      return { tier: 1, direct: ['software', 'full stack', 'web', 'mobile', 'test frameworks'].some(hasTitle) };
+    }
     if (logistics) {
       if (LOGISTICS_ROLES.some(hasTitle)) return { tier: 1, direct: true };
       if (LOGISTICS_RELATED.some(hasTitle)) return { tier: 1, direct: false };
