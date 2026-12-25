@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { PRODUCT_EVENT_CHANNEL } from "@/lib/product-analytics";
 
-const DURATION = 25;
+const DURATION = 27;
 const KEY = "carvio.product-demo-attribution.v1";
 const TTL = 30 * 60 * 1000;
 type Lang = "en" | "he";
@@ -87,6 +87,7 @@ export function HomeProductDemo({ language }: { language: Lang }) {
   const [layout,setLayout] = useState<Layout | null>(null);
   const [ended,setEnded] = useState(false);
   const [error,setError] = useState(false);
+  const [started,setStarted] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -110,7 +111,7 @@ export function HomeProductDemo({ language }: { language: Lang }) {
   },[language,layout]);
   const open = () => {
     watched.current = { started:false, complete:false, abandoned:false };
-    setEnded(false); setError(false);
+    setEnded(false); setError(false); setStarted(false);
     setLayout(matchMedia("(max-width: 767px), (orientation: portrait) and (pointer: coarse)").matches ? "mobile" : "desktop");
   };
   const close = () => {
@@ -138,13 +139,16 @@ export function HomeProductDemo({ language }: { language: Lang }) {
       className={`fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.25rem)] overflow-auto overscroll-contain rounded-2xl border border-teal-100 bg-white p-3 text-start text-[#102e28] shadow-2xl backdrop:bg-[#102e28]/75 sm:p-5 ${layout === "mobile" ? "max-w-sm" : "max-w-4xl"}`}
       onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if (e.target === e.currentTarget) {const r=e.currentTarget.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}}}>
       <header className="mb-2 flex items-start justify-between gap-3">
-        <div><p className="text-xs font-black tracking-widest text-teal-800" dir="ltr">CARVIO</p><h2 id={titleId} className="text-lg font-extrabold sm:text-xl">{t("איך CARVIO עובד?","See CARVIO in action")}</h2><p id={descriptionId} className="sr-only">{t("סיור של 25 שניות עם כיתוב על המסך. אפשר לצפות בלי קול.","A 25-second product tour with on-screen captions. Sound is optional.")}</p></div>
+        <div><p className="text-xs font-black tracking-widest text-teal-800" dir="ltr">CARVIO</p><h2 id={titleId} className="text-lg font-extrabold sm:text-xl">{t("איך CARVIO עובד?","See CARVIO in action")}</h2><p id={descriptionId} className="sr-only">{t(`סיור של ${DURATION} שניות עם כיתוב על המסך. מוזיקה וצלילים, ללא קריינות.`,`A ${DURATION}-second product tour with on-screen captions. Music and sound effects, no narration.`)}</p></div>
         <button type="button" autoFocus onClick={close} aria-label={t("סגירת הסרטון","Close video")} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-teal-100 text-2xl hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"><span aria-hidden="true">×</span></button>
       </header>
-      <video ref={player} data-product-demo-player className={`mx-auto block max-h-[66dvh] max-w-full rounded-lg bg-[#102e28] ${layout === "mobile" ? "aspect-[9/16]" : "aspect-video w-full"}`}
-        controls playsInline autoPlay muted preload="none" dir="ltr" aria-label={t("סרטון הדגמה של CARVIO","CARVIO demonstration video")}
-        src={`/carvio-demo-${language}-${layout}.mp4`}
+      <div className="relative">
+      <video ref={player} data-product-demo-player className={`mx-auto block h-auto max-w-full rounded-lg bg-[#102e28] ${layout === "mobile" ? "aspect-[9/16] w-[min(100%,37.125dvh)]" : "aspect-video w-[min(100%,117.333dvh)]"}`}
+        controls playsInline muted preload="none" dir="ltr" aria-label={t("סרטון הדגמה של CARVIO","CARVIO demonstration video")}
+        width={layout === "mobile" ? 1080 : 1920} height={layout === "mobile" ? 1920 : 1080}
+        poster={`/carvio-demo-v2-${language}-${layout}.webp`} src={`/carvio-demo-v2-${language}-${layout}.mp4`}
         onError={()=>setError(true)} onPlaying={()=>{
+          setStarted(true);
           if (watched.current.started) return;
           watched.current.started=true;
           if (allowed()) remember({ at:Date.now(),language,layout });
@@ -156,14 +160,29 @@ export function HomeProductDemo({ language }: { language: Lang }) {
           if (watched.current.started && !watched.current.complete && seconds>=v.duration*0.9) {
             watched.current.complete=true; metric("completion",{language,layout});
           }
-        }} />
+        }}>
+        <track kind="captions" srcLang={language} label={t("עברית","English")} src={`/carvio-demo-v2-${language}.vtt`} />
+      </video>
+      {!started && !error && <button type="button" onClick={()=>{
+        const v=player.current;
+        if (v) void v.play().then(()=>v.focus({preventScroll:true})).catch(()=>setError(true));
+      }} className="absolute start-1/2 top-1/2 z-10 grid min-h-12 min-w-12 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-teal-900/95 p-3 text-xl text-white shadow-lg hover:bg-teal-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900 ltr:-translate-x-1/2 rtl:translate-x-1/2" aria-label={t("הפעלת הסרטון","Play video")}><span aria-hidden="true">▶</span></button>}
+      </div>
       {error && <p role="status" className="my-2 text-sm">{t("לא הצלחנו לטעון את הסרטון. אפשר להמשיך לחיפוש או להתראות.","The video didn't load. You can still search jobs or set up alerts.")}</p>}
       {(ended || error) && <div className="mt-3 flex flex-wrap gap-2" aria-label={t("מה עכשיו?","What’s next?")}>
-        <button type="button" onClick={()=>next("search")} className="min-h-11 rounded-lg bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-950">{t("חפשו משרות","Search jobs")}</button>
-        <button type="button" onClick={()=>next("alerts")} className="min-h-11 rounded-lg border border-teal-700 px-4 text-sm font-bold text-teal-900 hover:bg-teal-50">{t("הגדרת התראות במייל","Set up email alerts")}</button>
+        <button type="button" onClick={()=>next("search")} className="min-h-11 rounded-lg bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-950">{t("חיפוש משרות בחינם","Search jobs for free")}</button>
+        <button type="button" onClick={()=>next("alerts")} className="min-h-11 rounded-lg border border-teal-700 px-4 text-sm font-bold text-teal-900 hover:bg-teal-50">{t("קבלת משרות למייל","Get jobs by email")}</button>
       </div>}
       <details className="mt-2 text-xs text-teal-950"><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2">{t("תיאור הסרטון בטקסט","Video transcript")}</summary>
-        <p className="pb-2 leading-relaxed">{t("חפשו Product Manager בישראל. פתחו משרה ושמרו אותה למעקב. התאימו את קורות החיים למשרה, עדכנו את שלב המועמדות והכינו מסמך לראיון. בחרו תפקיד ותדירות להתראות במייל. כל מה שצריך לחיפוש עבודה. במקום אחד. בחינם.","Search for Product Manager jobs in Israel. Open a job and save it to your tracker. Tailor your CV, change the application stage and prepare a brief for the interview. Choose a role and frequency for email alerts. Everything you need for your job search. One place. Free.")}</p>
+        <ol className="space-y-1 pb-2 leading-relaxed">
+          <li>{t("מחפשים עבודה? בואו נעשה את זה פשוט יותר.","Looking for a job? Let's make it simpler.")}</li>
+          <li>{t("מחפשים Product Manager בישראל ובוחרים משרת דוגמה בחברה הבדויה Northstar Labs.","Search for Product Manager in Israel and choose a demo job at the fictional Northstar Labs.")}</li>
+          <li>{t("בדיקת קורות חיים לדוגמה מוצאת שלוש התאמות ופער אחד: דוחות SQL. הטיפ: להעלות למעלה את הניסיון הרלוונטי שכבר מופיע בקורות החיים.","A sample CV shows three matches and one gap: SQL dashboards. The tip is to move existing relevant evidence higher in the CV.")}</li>
+          <li>{t("שומרים את אותה משרה במכשיר ומשנים את השלב במעקב משוקלים לראיון. זהו תרחיש הדגמה, לא הבטחה לראיון.","Save that job on the device and change its stage from Considering to Interview. This is a demo scenario, not a promise of an interview.")}</li>
+          <li>{t("פותחים שאלת תרגול לראיון שמתאימה לתפקיד.","Open an interview practice question tailored to the role.")}</li>
+          <li>{t("בוחרים תפקיד, ישראל ותדירות יומית בהתראות. שליחת מיילים מוגבלת לחשבונות שהופעלו בפיילוט.","Choose the same role, Israel and a daily alert frequency. Email delivery is limited to enabled pilot accounts.")}</li>
+          <li>{t("המטפס מגיע לפסגה. כל מה שצריך לחיפוש עבודה. במקום אחד. בחינם. התחילו עכשיו בחינם.","The climber reaches the summit. Everything you need for your job search. One place. Free. Start for free.")}</li>
+        </ol>
       </details>
     </dialog>,document.body)}
   </>;
