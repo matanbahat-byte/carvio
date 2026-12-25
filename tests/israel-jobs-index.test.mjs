@@ -32,6 +32,35 @@ test('empty role returns nothing and limit is respected', () => {
   assert.equal(searchIsraelJobs(index, { role: 'Product Manager', limit: 1 }).jobs.length, 1);
 });
 
+test('public index matches common singular and plural job-title nouns in both directions', () => {
+  const sample = { ...index, jobs: [
+    job('1', 'Data Analyst', 'Tel Aviv'),
+    job('2', 'Senior Data Analysts', 'Haifa'),
+    job('3', 'Data Analytics Manager', 'Tel Aviv'),
+    job('4', 'Software Engineers', 'Tel Aviv'),
+    job('5', 'אנליסטים נתונים', 'Tel Aviv'),
+    job('6', 'אנליסטיות נתונים', 'Tel Aviv'),
+    job('7', 'Data Scientist', 'Tel Aviv'),
+  ] };
+  const find = (role, city) => searchIsraelJobs(sample, { role, city, exact: true });
+  const ids = (role, city) => find(role, city).jobs.map(j => [j.id, j.direct]);
+  assert.deepEqual(find('data analysts'), find('data analyst'));
+  assert.deepEqual(ids('data analysts', 'תל אביב'), [['1', true], ['5', false], ['6', false]]);
+  assert.deepEqual(ids('Data Analysts', 'חיפה'), [['2', true]]);
+  for (const role of ['אנליסטים נתונים', 'אנליסטי נתונים', ' אנליסטים־נתונים ']) {
+    assert.deepEqual(find(role), find('אנליסט נתונים'), role);
+    assert.ok(ids(role, 'תל אביב').some(([id, direct]) => id === '5' && direct));
+  }
+  assert.deepEqual(find('אנליסטיות נתונים'), find('אנליסטית נתונים'));
+  assert.ok(ids('אנליסטיות נתונים', 'תל אביב').some(([id, direct]) => id === '6' && direct));
+  assert.deepEqual(ids('Software Engineer'), [['4', true]]);
+  assert.deepEqual(ids('מהנדסי תוכנה'), [['4', true]]);
+  assert.deepEqual(ids('data analyt'), []);
+  assert.deepEqual(ids('data analytic'), []);
+  assert.deepEqual(ids('analystics'), []);
+  assert.deepEqual(ids('data analysts', 'Jerusalem'), []);
+});
+
 test('standalone Hebrew student searches find Student postings without widening other queries', () => {
   const sample = { ...index, jobs: [
     job('1', 'PMO Student @ R&D', 'Netanya', '2026-12-14T00:00:00.000Z'),
