@@ -80,8 +80,17 @@ for (const lang of ['he', 'en']) await get(`/israel-jobs/product-manager-tel-avi
 for (const lang of ['he', 'en']) assert.ok(!links((await get(jobsUrl('/israel-jobs/product-manager', lang))).body).some(h => h?.includes('product-manager-tel-aviv')), 'no city discovery link');
 const sitemap = (await get('/sitemap.xml')).body;
 const sitemapLoc = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(row => row[1]);
-assert.equal(sitemapLoc.length, 21);
-assert.equal(new Set(sitemapLoc).size, 21);
+assert.equal(sitemapLoc.length, 40);
+assert.equal(new Set(sitemapLoc).size, 40);
 assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/') || u.includes('product-manager-tel-aviv')));
-for (const url of sitemapLoc) { assert.equal(new URL(url).origin, SEO_ORIGIN); assert.ok(!robotFlag(await get(new URL(url).pathname)), url); }
+for (const path of ['/find', JOBS_HUB, ...ISRAEL_PROFESSIONS.map(p => `${JOBS_HUB}/${p.slug}`)]) {
+  const { languages } = jobsAlternates(path, 'he');
+  for (const url of Object.values(languages)) {
+    assert.ok(sitemapLoc.includes(url), `${url} is its own loc`);
+    const record = sitemap.split('<url>').find(block => block.includes(`<loc>${url}</loc>`));
+    assert.ok(record);
+    for (const [language, href] of Object.entries(languages)) assert.ok(record.includes(`hreflang="${language}" href="${href}"`), `${url} alternate ${language}`);
+  }
+}
+for (const url of sitemapLoc) { const u = new URL(url); assert.equal(u.origin, SEO_ORIGIN); assert.ok(!robotFlag(await get(u.pathname + u.search)), url); }
 console.log('Raw response checks passed: home, 34 profession versions, hub/find, variants, utility/job noindex and sitemap.');
