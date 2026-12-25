@@ -1,6 +1,7 @@
 const {chromium}=await import(process.env.CARVIO_PLAYWRIGHT_MODULE||'playwright');
 const {default:AxeBuilder}=await import(process.env.CARVIO_AXE_MODULE||'@axe-core/playwright');
 import {writeFile,mkdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true}), report=[];
 const base=process.env.CARVIO_BASE_URL||'http://127.0.0.1:3120';
 await mkdir('artifacts/acceptance-65',{recursive:true});
@@ -8,7 +9,27 @@ try{for(const width of [390,1366])for(const lang of ['he','en']){
  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
  await context.addInitScript(lang=>{sessionStorage.setItem('carvio.language.v1',JSON.stringify(lang));localStorage.setItem('carvio.language.v1',JSON.stringify(lang));},lang);
  const page=await context.newPage();
- const scan=async label=>{const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();report.push({width,lang,label,violations:result.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))});await page.screenshot({path:`artifacts/acceptance-65/${lang}-${width}-${label}.png`,fullPage:true});await writeFile('artifacts/acceptance-65/accessibility.json',JSON.stringify(report,null,2));};
+ const scan=async (label,scope)=>{const builder=new AxeBuilder({page});if(scope)builder.include(scope);const result=await builder.withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();report.push({width,lang,label,violations:result.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))});await page.screenshot({path:`artifacts/acceptance-65/${lang}-${width}-${label}.png`,fullPage:true});await writeFile('artifacts/acceptance-65/accessibility.json',JSON.stringify(report,null,2));};
+ const publicHome=`${base}/?lang=${lang}`;
+ await page.goto(publicHome);
+ await page.locator('.home-first-climb img').waitFor({state:'visible'});
+ assert.equal(await page.locator('.home-climb-motion').count(),0,'reduced motion uses a still, with no pause control');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const pause=page.getByRole('button',{name:lang==='he'?'השהיית האנימציה':'Pause animation',exact:true});
+ const play=page.getByRole('button',{name:lang==='he'?'הפעלת האנימציה':'Play animation',exact:true});
+ await pause.waitFor();
+ const size=await pause.boundingBox(), glyph=await pause.locator('svg').boundingBox();
+ assert.ok(size.width>=44&&size.height>=44,'pause target remains large enough to tap');
+ assert.ok(glyph.width<=14&&glyph.height<=14,'visible pause badge stays compact');
+ // Click near the edge of the transparent target, not on the icon.
+ await pause.click({position:{x:6,y:22}});
+ await play.waitFor();
+ await page.waitForFunction(()=>document.querySelector('.home-first-climb video')?.paused===true);
+ await play.press('Enter');
+ await pause.waitFor();
+ assert.equal(await pause.evaluate(button=>button.matches(':focus-visible')),true,'keyboard operation retains visible focus');
+ await scan('public-home-motion','.home-first-hero');
+ await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto(`${base}/find?lang=${lang}`);await page.locator('form[data-find-search]').waitFor();await scan('find');
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});await scan('home');
  const cvEntry=page.locator('#home-career-tools [data-home-career-tool="cv"]');

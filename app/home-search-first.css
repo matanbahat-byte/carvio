@@ -191,7 +191,8 @@
   cursor: pointer;
   border-radius: .6rem;
 }
-.home-climb-motion svg { box-sizing: content-box; padding: 3px; border-radius: 4px; background: #f5faf8; }
+/* Keep the 44px target for touch and keyboard focus; shrink only the glyph and its backing. */
+.home-climb-motion svg { box-sizing: content-box; pointer-events: none; padding: 2px; border-radius: 3px; background: #f5faf8; }
 .home-climb-motion:hover svg { background: #d9f0e6; }
 @media (prefers-reduced-motion: reduce) { .home-climb-motion { display: none; } }
 .home-first-climb .hero-climb {

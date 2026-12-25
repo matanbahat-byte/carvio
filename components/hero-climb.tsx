@@ -112,7 +112,7 @@ export function HeroClimb({ language, pausable = false }: { language: "he" | "en
         </video>
       )}
     </div>
-    {pausable && !reduced && <button className="home-climb-motion" type="button" aria-label={action} onClick={() => setPaused(value => !value)}>{paused ? <Play aria-hidden="true" size={13} /> : <Pause aria-hidden="true" size={13} />}</button>}
+    {pausable && !reduced && <button className="home-climb-motion" type="button" aria-label={action} onClick={() => setPaused(value => !value)}>{paused ? <Play aria-hidden="true" size={10} /> : <Pause aria-hidden="true" size={10} />}</button>}
   </>);
 }
 
