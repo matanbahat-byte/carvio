@@ -12,7 +12,7 @@ try{for(const width of [390,1366])for(const language of ['he','en']){
  for(const [id,target] of [['cv','#cv-lab'],['interview','#interview-prep'],['studio','#message-studio']]){
   await home.locator(`[data-home-career-tool="${id}"]`).click();
   await page.locator(target).waitFor({state:'visible'});
-  if(id!=='studio'){await page.getByRole('button',{name:language==='he'?'סקירה':'Overview',exact:true}).click();await home.waitFor({state:'visible'});}
+  if(id!=='studio'){const homeTab=width<768?(language==='he'?'בית':'Home'):(language==='he'?'סקירה':'Overview');await page.getByRole('button',{name:homeTab,exact:true}).click();await home.waitFor({state:'visible'});}
  }
  console.log(`PASS one-click homepage tools ${language} ${width}`);
  const quick=page.locator('#message-studio');
