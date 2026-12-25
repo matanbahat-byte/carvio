@@ -99,7 +99,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
      <Link href={`/?lang=${language}`} className="inline-flex min-h-11 items-center font-extrabold tracking-[.19em] text-[#07645b]" dir="ltr" aria-label={t("CARVIO, דף הבית", "CARVIO, home")}>CARVIO</Link>
      <div className="flex flex-wrap items-center justify-end gap-2">
        <a href={`/find?${switchParams}`} hrefLang={he ? "en" : "he"} lang={he ? "en" : "he"} className="inline-flex min-h-11 items-center rounded-full border border-[#b9ded4] bg-white px-3 text-xs font-bold text-[#205d54] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">{he ? "English" : "עברית"}</a>
-       <Link href={workspaceUrl} className="career-workspace-cta inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-[#205d54] underline underline-offset-4">{t("סביבת העבודה", "Career workspace")}<ArrowLeft aria-hidden="true" size={15} className="ltr:rotate-180" /></Link>
+       <Link href={workspaceUrl} className="career-workspace-cta inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-[#205d54] underline underline-offset-4">{t("למרכז ניהול הקריירה", "Career workspace")}<ArrowLeft aria-hidden="true" size={15} className="ltr:rotate-180" /></Link>
      </div>
    </header>
    {matches && matches.total > 0 && <section data-find-indexed data-index-match={resultState} aria-labelledby="find-indexed-heading" className="mx-auto mt-5 max-w-5xl rounded-2xl border border-[#cfe7df] bg-white p-4 sm:p-6">

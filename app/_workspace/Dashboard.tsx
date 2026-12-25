@@ -156,7 +156,7 @@ export function Landing({ workspace }: LandingProps) {
               <summary>{homeSearchCopy[language].account}</summary>
               <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact /></div>
             </details>
-            <LanguageSwitcher workspace={workspace} />
+            <LanguageSwitcher workspace={workspace} publicLanding />
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
