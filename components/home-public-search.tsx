@@ -92,9 +92,9 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
         <button className="home-search-primary" type="submit" aria-label={copy.search} aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? "מחפשים…" : "Searching…"}</span></button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
-      <div className="home-search-quick-slot" data-home-section="quick-search">{featured.length > 0 && <div className="home-search-featured">
+      <div className="home-search-quick-slot" data-home-section="quick-search"><div className="home-search-featured">
         <span className="home-search-featured-title">{he ? 'חיפוש מהיר' : 'Quick search'}</span>
-        <ul>{featured.map(field => <li key={field.slug}>
+        {featured.length > 0 ? <><ul>{featured.map(field => <li key={field.slug}>
           <button type="button" aria-describedby={examplesNote} onClick={event => {
             const form = event.currentTarget.form;
             const country = place.current;
@@ -110,8 +110,8 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
             form.requestSubmit();
           }}>{he ? field.he : field.en}</button>
         </li>)}</ul>
-        <p id={examplesNote} className="home-search-featured-hint">{he ? 'בחרו מדינה כדי להתחיל בחיפוש.' : 'Choose a country to start searching.'}</p>
-      </div>}</div>
+        <p id={examplesNote} className="home-search-featured-hint">{he ? 'בחרו מדינה כדי להתחיל בחיפוש.' : 'Choose a country to start searching.'}</p></> : <a className="home-search-browse-link" href="#home-professions">{he ? 'עיון במשרות לפי תחום' : 'Browse jobs by profession'}</a>}
+      </div></div>
     </PublicSearchForm>
   </div>;
 }
