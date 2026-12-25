@@ -50,6 +50,9 @@ if(watchdog){
 const worker=dryRun?createRadarWorker(client):createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress});
 const summary=await runRadarBatch({userIds:ids,dispatch:id=>worker.dispatch(id,dryRun?'dry-run':'live'),maxSends:Number(process.env.RADAR_MAX_SENDS_PER_RUN)||25,throttleMs:Number(process.env.RADAR_THROTTLE_MS)||3000});
 const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,summary});
-// No recipient, account ID, subject, body or token is logged.
+// Keep source evidence separate from per-subscriber skip reasons. No recipient,
+// account ID, subject, body, headers, URL or token is logged.
+const sourceHealth=worker.sourceHealth();
+if(sourceHealth.length)console.log(JSON.stringify({event:'radar_source_health',sources:sourceHealth}));
 console.log(JSON.stringify({mode:dryRun?'dry-run':'live',eligible:ids.length,dueToday,windowState,outcome,...summary}));
 if(outcome==='send_failed')process.exit(1);

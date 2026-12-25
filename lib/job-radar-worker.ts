@@ -10,5 +10,5 @@ export function createRadarWorker(client:SupabaseClient,options:{credentials?:Gm
  const request=options.request||fetch;
  const collectFresh=createRadarSourceCollector(request,options.approvedBoards||APPROVED_RADAR_BOARDS);
  const deps={store:createRadarDispatchStore(client),collectFresh,verifyApplication:(job:Parameters<typeof verifyRadarApplication>[0])=>verifyRadarApplication(job,request),publish:(input:Parameters<typeof prepareRadarEmail>[1])=>prepareRadarEmail(client,input),transport:options.credentials?createRadarGmailTransport(options.credentials,options.request):undefined,liveEnabled:options.liveEnabled===true,postalAddress:options.postalAddress,approvedBoards:options.approvedBoards,probeEmailPrefix:options.probeEmailPrefix,now:options.now};
- return {dispatch:(userId:string,mode:DispatchMode='dry-run')=>runRadarDispatch(userId,deps,mode)};
+ return {dispatch:(userId:string,mode:DispatchMode='dry-run')=>runRadarDispatch(userId,deps,mode),sourceHealth:collectFresh.healthSummary};
 }
