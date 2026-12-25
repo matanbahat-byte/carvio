@@ -167,8 +167,14 @@ try {
       assert.equal(await country.inputValue(), '');
       assert.ok(await form.locator('[name=q]').inputValue(), 'The shortcut fills only the role');
       assert.equal(await country.evaluate(input => document.activeElement === input), true);
+      const city = form.locator('[name=city]');
+      await country.selectOption('Israel');
+      assert.ok(await city.getAttribute('list'), 'Israel has city suggestions');
+      await city.fill('Tel Aviv');
       await country.selectOption('United States');
-      await form.locator('[name=city]').fill('New York');
+      assert.equal(await city.inputValue(), '', 'A country change clears the previous city');
+      assert.equal(await city.getAttribute('list'), null, 'Do not suggest Israeli cities in the US');
+      await city.fill('New York');
       await shortcut.click();
       await page.waitForURL('**/find?**');
       const params = new URL(page.url()).searchParams;
@@ -182,7 +188,7 @@ try {
       const linkedin = new URL(await external.locator('[data-search-provider=linkedin]').getAttribute('href'));
       assert.match(linkedin.searchParams.get('location'), /New York, United States/);
       await page.goto(base);
-      await page.getByRole('button', { name: language === 'he' ? /החלפת שפה לאנגלית/ : /Switch language to Hebrew/ }).click();
+      await page.locator('.home-first-nav .carvio-language-switch').click();
       const otherLanguage = language === 'he' ? 'en' : 'he';
       await page.waitForFunction(expected => document.querySelector('form[data-search-surface=home] input[name=lang]')?.value === expected, otherLanguage);
       assert.equal(await country.inputValue(), 'United States');
@@ -193,7 +199,7 @@ try {
   await local.route('**/api/israel-jobs/inventory?home=1', route => route.fulfill({ json: { countryHint: '', inventory: { jobs: 888888, generatedAt: '2020-01-01T00:00:00Z' }, featuredFields: ['data-analyst'] } }));
   const fallback = await local.newPage();
   await fallback.goto(base);
-  assert.equal(await fallback.locator('.home-search-inventory').innerText(), homeSearchCopy.en.intro);
+  assert.equal(await fallback.locator('.home-search-intro').innerText(), homeSearchCopy.en.intro);
   assert.equal(await fallback.locator('[data-home-inventory]').count(), 0);
   assert.equal(await fallback.locator('.home-search-featured button').count(), 0);
   const form = fallback.locator('form[data-search-surface=home]');

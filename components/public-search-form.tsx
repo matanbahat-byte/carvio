@@ -76,10 +76,15 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
   const resume = saved && <button type="button" onClick={resumeSearch} className={resumeBelow ? "home-search-resume" : "mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"}><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>;
   return <>
     {!resumeBelow && resume}
-    <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => { if (event.nativeEvent.isTrusted) {
-      if (event.target instanceof HTMLSelectElement&&event.target.name==="country") countrySelection.current="explicit";
-      recordSearchStart();
-    } }}>
+    <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => {
+      if (event.target instanceof HTMLSelectElement && event.target.name === "country") {
+        if (event.nativeEvent.isTrusted) countrySelection.current = "explicit";
+        const city = event.currentTarget.elements.namedItem("city");
+        // A city belongs to the previous destination. Never carry it into the new country.
+        if (city instanceof HTMLInputElement) city.value = "";
+      }
+      if (event.nativeEvent.isTrusted) recordSearchStart();
+    }}>
     <input type="hidden" name="searchedAt" />
     {children}
   </form>

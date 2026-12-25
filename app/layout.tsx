@@ -4,6 +4,7 @@ import { GuestAnalytics } from "@/components/guest-analytics";
 import { ProductAnalytics } from "@/components/product-analytics";
 import { Inter, Heebo } from "next/font/google";
 import "./globals.css";
+import "./home-search-first.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const heebo = Heebo({ subsets: ["hebrew", "latin"], display: "swap", variable: "--font-heebo" });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import "./hero-climb.css";
 
 /**
@@ -20,10 +21,11 @@ const FLAG_GAP_PX = 12;
 const HOLD_MS = 1300;
 const FADE_MS = 650;
 
-export function HeroClimb({ language }: { language: "he" | "en" }) {
+export function HeroClimb({ language, pausable = false }: { language: "he" | "en"; pausable?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [reduced, setReduced] = useState(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -63,6 +65,7 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     const video = videoRef.current;
     const box = boxRef.current;
     if (reduced || !video || !box) return;
+    if (paused) { video.pause(); return; }
     let visible = false;
     const timers: number[] = [];
     const restart = () => {
@@ -91,12 +94,13 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
       video.removeEventListener("ended", ended);
       timers.forEach((t) => window.clearTimeout(t));
       observer?.disconnect();
-      void visible;
+      delete box.dataset.fade;
     };
-  }, [reduced]);
+  }, [reduced, paused]);
 
   const label = language === "he" ? "אדם מטפס על פסגה ונועץ בה דגל CARVIO" : "A person climbs a peak and plants the CARVIO flag";
-  return (
+  const action = paused ? (language === "he" ? "הפעלת האנימציה" : "Play animation") : (language === "he" ? "השהיית האנימציה" : "Pause animation");
+  return (<>
     <div ref={boxRef} className="hero-climb" role="img" aria-label={label}>
       {reduced ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -108,6 +112,7 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
         </video>
       )}
     </div>
-  );
+    {pausable && !reduced && <button className="home-climb-motion" type="button" aria-label={action} onClick={() => setPaused(value => !value)}>{paused ? <Play aria-hidden="true" size={13} /> : <Pause aria-hidden="true" size={13} />}</button>}
+  </>);
 }
 

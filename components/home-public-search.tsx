@@ -55,8 +55,9 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
   const locale = he ? 'he-IL' : 'en-GB';
   const date = inventory && new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' }).format(new Date(inventory.generatedAt));
   return <div className="home-search" data-home-public-search>
+    <p className="home-search-intro">{copy.intro}</p>
     <p className="home-search-inventory" data-home-inventory={showInventory ? 'verified' : undefined}>
-      {showInventory && inventory ? <><strong>{inventory.jobs.toLocaleString(locale)}</strong>{he ? ' משרות פעילות בישראל' : ' active jobs in Israel'}<span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span></> : copy.intro}
+      {showInventory && inventory ? <><span><strong>{inventory.jobs.toLocaleString(locale)}</strong>{he ? ' משרות פעילות בישראל' : ' active jobs in Israel'}</span><span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span></> : <span>{he ? 'חפשו לפי תפקיד ומדינה' : 'Search by role and country'}</span>}
     </p>
     <PublicSearchForm surface="home" className="home-search-form" countries={{}} cities={cities} hasExplicitSearch={false} resumeLabel={he ? 'המשך החיפוש האחרון' : 'Continue your last search'} resumeBelow>
       <input type="hidden" name="lang" value={language} />
@@ -72,7 +73,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
             // Remember only the public search country, separately from private workspace data.
             try { localStorage.setItem(HOME_COUNTRY_PREF, event.currentTarget.value); } catch { /* Optional preference. */ }
           }}>
-            <option value="">{he ? 'בחירת מדינה' : 'Choose a country'}</option>
+            <option value="">{he ? 'בחירת מדינה' : 'Select'}</option>
             {countryOptions.map(country => <option key={country} value={country}>{countryLabel(country, language).replace(/^[\u{1F1E6}-\u{1F1FF}]{2} /u, '')}</option>)}
           </select>
         </label>
@@ -83,7 +84,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
         <button className="home-search-primary" type="submit" aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" />{copy.search}</button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
-      {featured.length > 0 && <div className="home-search-featured">
+      <div className="home-search-quick-slot">{featured.length > 0 && <div className="home-search-featured">
         <span className="home-search-featured-title">{he ? 'חיפוש מהיר' : 'Quick search'}</span>
         <ul>{featured.map(field => <li key={field.slug}>
           <button type="button" aria-describedby={examplesNote} onClick={event => {
@@ -101,7 +102,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
           }}>{he ? field.he : field.en}</button>
         </li>)}</ul>
         <p id={examplesNote} className="home-search-featured-hint">{he ? 'בחרו מדינה כדי להתחיל בחיפוש.' : 'Choose a country to start searching.'}</p>
-      </div>}
+      </div>}</div>
     </PublicSearchForm>
   </div>;
 }

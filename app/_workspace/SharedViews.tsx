@@ -368,14 +368,13 @@ export function LanguageSwitcher({ workspace }: WorkspaceProps<"language" | "set
   const { language, setLanguage } = workspace;
   return (
     <button
-      aria-label={language === "en" ? "Switch language to Hebrew" : "החלפת שפה לאנגלית"}
       className="carvio-language-switch"
       onClick={() => setLanguage(language === "en" ? "he" : "en")}
       type="button"
     >
       <Languages aria-hidden="true" className="h-4 w-4" />
-      <span data-current={language === "en"} lang="en">English</span>
-      <span data-current={language === "he"} lang="he">עברית</span>
+      <span aria-hidden={language === "en" || undefined} data-current={language === "en"} lang="en">English</span>
+      <span aria-hidden={language === "he" || undefined} data-current={language === "he"} lang="he">עברית</span>
     </button>
   );
 }

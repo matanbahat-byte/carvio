@@ -160,7 +160,7 @@ export function Landing({ workspace }: LandingProps) {
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
-          <div className="home-first-climb"><HeroClimb language={language} /></div>
+          <div className="home-first-climb"><HeroClimb language={language} pausable /></div>
           <h1 id="home-first-heading">{homeSearchCopy[language].heading}</h1>
           <HomePublicSearch language={language} previousCountry={searchProfile.country} />
         </section>

@@ -20,7 +20,7 @@ export function PublicLandingShell({ discovery }: { discovery?: ReactNode }) {
         {/* eslint-enable @next/next/no-html-link-for-pages */}
       </div></header>
       <section className="home-first-hero">
-        <h1><Localized field="heading" /></h1><p className="home-search-inventory"><Localized field="intro" /></p>
+        <h1><Localized field="heading" /></h1><p className="home-search-intro"><Localized field="intro" /></p>
         {languages.map(lang => <a key={lang} className={`home-search-primary home-first-loading-action shell-${lang}`} href={`/find?lang=${lang}`} lang={lang}><Search size={19} aria-hidden="true" />{homeSearchCopy[lang].search}</a>)}
         <p className="home-search-free"><ShieldCheck size={16} aria-hidden="true" /><Localized field="free" /></p>
       </section>
