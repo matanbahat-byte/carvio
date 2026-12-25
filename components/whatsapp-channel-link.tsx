@@ -1,13 +1,17 @@
+"use client";
+
 import { ArrowUpRight } from "lucide-react";
+import { emitProductEvent } from "@/lib/product-analytics";
 
 const channelUrl = "https://whatsapp.com/channel/0029VbE9VnH1noz8vVX5nO1x?utm_source=site&utm_medium=whatsapp_button";
 
-export function WhatsAppChannelLink({ language }: { language: "he" | "en" }) {
+export function WhatsAppChannelLink({ language, home = false }: { language: "he" | "en"; home?: boolean }) {
   const he = language === "he";
 
   return (
     <a
       className="inline-flex min-h-11 max-w-full items-center justify-center gap-2.5 rounded-xl border border-[#a5d8ce] bg-[#effaf6] px-3.5 py-2 text-sm font-bold !text-[#135750] transition-colors hover:bg-[#ddf4eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+      onClick={home ? () => emitProductEvent("landing_cta_clicked", { method: "whatsapp_channel", screen: "home" }) : undefined}
       data-whatsapp-channel-link
       href={channelUrl}
       target="_blank"

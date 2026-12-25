@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Bell, ChevronDown } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { markBrowserAuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -9,13 +10,15 @@ import { ALERT_PENDING_KEY, alertFrequencyLabel, type AlertFrequency } from "@/l
 
 // Landing-page entry to job alerts. It collects preferences only. Consent is given and recorded
 // after sign-in with a verified email, in the Job Radar settings form.
-export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
+export function JobAlertsLanding({ language, lastSearch }: { language: "he" | "en"; lastSearch?: { role: string; country: string; location: string } }) {
   const he = language === "he";
   const t = (a: string, b: string) => (he ? a : b);
-  const [role, setRole] = useState("");
+  const [roleEdit, setRole] = useState<string | null>(null);
+  const role = roleEdit ?? lastSearch?.role ?? "";
   const [countryEdit, setCountryEdit] = useState<string | null>(null);
-  const country = countryEdit ?? (he ? "ישראל" : "Israel");
-  const [city, setCity] = useState("");
+  const country = countryEdit ?? lastSearch?.country ?? "";
+  const [cityEdit, setCity] = useState<string | null>(null);
+  const city = cityEdit ?? lastSearch?.location ?? "";
   const [frequency, setFrequency] = useState<AlertFrequency>(7);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,14 +43,16 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
     } finally { setBusy(false); }
   }
   return (
-    <section id="job-alerts" aria-label={t("התראות משרות במייל", "Job alerts by email")} dir={he ? "rtl" : "ltr"} className="mx-auto my-8 w-full max-w-5xl rounded-[1.6rem] border border-[#cfe9e1] bg-gradient-to-br from-[#f0fdfa] to-white p-5 text-[#134e4a] shadow-[0_14px_40px_rgba(30,74,62,0.08)] sm:p-8">
-      <span className="text-sm font-extrabold text-teal-700">{t("התראות משרות", "Job alerts")}</span>
-      <h2 className="mt-1 text-2xl font-black sm:text-3xl">{t("המשרות הבאות שלך, ישר למייל", "Your next jobs, straight to your inbox")}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-7 text-[#526b63]">{t("בחרו תפקיד, מיקום ותדירות. לפני הפעלה תאשרו בעצמכם קבלת מיילים. אם שליחה זמינה לחשבון, המייל יישלח רק כשיש התאמות חדשות. אפשר להפסיק בכל רגע.", "Choose a role, a location and a schedule, then confirm emails yourself. When sending is available for your account, we email only when there are new matches. Stop anytime.")}</p>
+    <section id="job-alerts" aria-labelledby="home-radar-heading" dir={he ? "rtl" : "ltr"} className="home-radar-card" data-home-section="radar">
+      <div className="home-radar-kicker"><Bell aria-hidden="true" size={16} /> Job Radar <span>{t("בחינם", "Free")}</span></div>
+      <h2 id="home-radar-heading">{t("משרות חדשות שמתאימות לך, ישירות למייל", "Get relevant jobs delivered to your inbox")}</h2>
+      <p>{t("השליחה בפיילוט מוגבל. אפשר לשמור העדפות בחינם; מיילים יישלחו רק לחשבונות שהופעלו ואישרו קבלה.", "Email delivery is in a limited pilot. Save preferences for free; only eligible accounts that opt in receive emails.")}</p>
+      <details onToggle={event => { if (event.currentTarget.open) emitProductEvent("landing_cta_clicked", { method: "job_radar_open", screen: "home" }); }}>
+      <summary className="home-radar-open">{t("הגדרת התראות", "Set up alerts")} <ChevronDown aria-hidden="true" size={16} /></summary>
       <form className="mt-5 grid min-w-0 gap-4" onSubmit={submit}>
         <div className="grid min-w-0 gap-3 sm:grid-cols-3">
           <label className="grid min-w-0 gap-1 text-sm font-bold">{t("תפקיד", "Role")}<input className={field} required maxLength={120} value={role} onChange={e => setRole(e.target.value)} /></label>
-          <label className="grid min-w-0 gap-1 text-sm font-bold">{t("מדינה", "Country")}<input className={field} required maxLength={120} value={country} onChange={e => setCountryEdit(e.target.value)} /></label>
+          <label className="grid min-w-0 gap-1 text-sm font-bold">{t("מדינה", "Country")}<input className={field} required maxLength={120} value={country} onChange={e => { setCountryEdit(e.target.value); setCity(""); }} /></label>
           <label className="grid min-w-0 gap-1 text-sm font-bold">{t("עיר (לא חובה)", "City (optional)")}<input className={field} maxLength={120} value={city} onChange={e => setCity(e.target.value)} /></label>
         </div>
         <label className="grid min-w-0 gap-1 text-sm font-bold">{t("המייל שלכם", "Your email")}<input className={field} type="email" autoComplete="email" inputMode="email" maxLength={200} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" /></label>
@@ -66,6 +71,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
         {sentTo && <p role="status" className="rounded-xl bg-white/80 p-3 text-sm font-bold text-teal-800">{t("שלחנו קישור אל ", "We sent a link to ")}<span dir="ltr">{sentTo}</span>{t(". פתחו אותו באותו דפדפן, ואז תאשרו את ההתראות. בדקו גם בספאם.", ". Open it in this same browser, then confirm your alerts. Check spam too.")}</p>}
         {error && <p role="alert" className="text-sm font-bold text-red-700">{error}</p>}
       </form>
+      </details>
     </section>
   );
 }

@@ -27,8 +27,8 @@ const STATUS: Record<Tone, { he: string; en: string }> = {
 };
 
 export type MineRow = { id: string; role: string; company: string; statusText: string; tone: Tone; next?: string };
-export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpenRow }: { language: "he" | "en"; onAddFirst: () => void; mine?: MineRow[]; onOpenRow?: (id: string) => void }) {
-  const real = mine.length > 0;
+export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpenRow, allowSample = true }: { allowSample?: boolean; language: "he" | "en"; onAddFirst: () => void; mine?: MineRow[]; onOpenRow?: (id: string) => void }) {
+  const real = mine.length > 0 || !allowSample;
   const he = language === "he";
   const t = (a: string, b: string) => (he ? a : b);
   const scroller = useRef<HTMLDivElement>(null);
@@ -53,7 +53,7 @@ export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpe
         </header>
         <div className="sample-board-scroll-wrap">
           <div className="sample-board-scroll" ref={scroller} role="region" aria-label={real ? t("המועמדויות שלי", "My applications") : t("לוח מועמדויות לדוגמה", "Sample applications board")} data-sample-board-scroll>
-            {real ? <ul>
+            {real ? <ul aria-label={mine.length ? undefined : t("אין מועמדויות במעקב", "No tracked applications")}>
               {mine.slice(0, 3).map((row) => (
                 <li key={row.id} data-real-row={row.id} data-tone={row.tone}>
                   <button type="button" onClick={() => onOpenRow?.(row.id)}>
@@ -90,7 +90,7 @@ export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpe
         {more && <p className="sample-board-hint" data-sample-hint>{t("↓ גללו בלוח כדי לראות מועמדויות נוספות", "↓ Scroll the board to see more applications")}</p>}
       </div>
       <div className="sample-board-actions">
-        <button type="button" className="sample-board-cta" data-sample-cta="add" onClick={onAddFirst}>{real ? t("הוספת מועמדות", "Add application") : t("הוספת מועמדות ראשונה", "Add your first application")}</button>
+        <button type="button" className="sample-board-cta" data-sample-cta="add" onClick={onAddFirst}>{real ? t("הוספת מועמדות", "Add application") : t("התחילו לנהל את המועמדויות שלכם בחינם", "Start tracking your applications for free")}</button>
       </div>
     </section>
   );

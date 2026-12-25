@@ -5,6 +5,7 @@ import { Search, ShieldCheck } from 'lucide-react';
 import { countryLabel, countryOptions } from '@/lib/country-options';
 import { chooseHomeCountry, HOME_COUNTRY_PREF, homeFeaturedFields, homeInventoryStatus, homeSearchCopy } from '@/lib/home-search';
 import { PublicSearchForm } from '@/components/public-search-form';
+import { emitProductEvent } from '@/lib/product-analytics';
 
 const roleSuggestions = [
   ['Software Engineer', 'מהנדס תוכנה'], ['Product Manager', 'מנהל מוצר'], ['Data Analyst', 'אנליסט נתונים'],
@@ -64,11 +65,11 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
           {inventory.companies && <> · <b>{inventory.companies.toLocaleString(locale)}</b>{he ? ' חברות' : ' companies'}</>}
         </span>}
         <span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span>
-      </> : <span>{he ? 'חפשו לפי תפקיד ומדינה' : 'Search by role and country'}</span>}
+      </> : <span>{he ? 'חפשו לפי תפקיד ומדינה' : 'Find jobs by role and country'}</span>}
     </p>
     <PublicSearchForm surface="home" className="home-search-form" countries={{}} cities={cities} hasExplicitSearch={false} resumeLabel={he ? 'המשך החיפוש האחרון' : 'Continue your last search'} resumeBelow>
       <input type="hidden" name="lang" value={language} />
-      <div className="home-search-fields">
+      <div className="home-search-fields" data-home-section="search">
         <label className="home-search-role">{copy.role}
           <input name="q" type="search" dir="auto" list={roleSuggestionId} required maxLength={80} autoComplete="off" placeholder={he ? 'למשל: מנהל מוצר' : 'e.g. Product Manager'} />
         </label>
@@ -91,7 +92,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
         <button className="home-search-primary" type="submit" aria-label={copy.search} aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? "מחפשים…" : "Searching…"}</span></button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
-      <div className="home-search-quick-slot">{featured.length > 0 && <div className="home-search-featured">
+      <div className="home-search-quick-slot" data-home-section="quick-search">{featured.length > 0 && <div className="home-search-featured">
         <span className="home-search-featured-title">{he ? 'חיפוש מהיר' : 'Quick search'}</span>
         <ul>{featured.map(field => <li key={field.slug}>
           <button type="button" aria-describedby={examplesNote} onClick={event => {
@@ -99,6 +100,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
             const country = place.current;
             const role = form?.elements.namedItem('q');
             if (!form || !country || !(role instanceof HTMLInputElement)) return;
+            emitProductEvent("landing_cta_clicked", { method: "quick_search", screen: "home" });
             role.value = field.role;
             // A shortcut supplies the role, never the user's destination.
             if (!country.value) {

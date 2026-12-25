@@ -15,7 +15,7 @@ import { countryOptions, countryLabel } from "@/lib/country-options";
 import { searchPreferencesNeedReview, localizedSearchFilter, jobSearchSources, savedJobListingUrl, uniqueSavedJobs } from "@/lib/job-search";
 import { greetingForHour } from "@/lib/ux-context";
 import { emitProductEvent } from "@/lib/product-analytics";
-import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleHelp, Clock3, ExternalLink, FileCheck2, HeartHandshake, Link as LinkIcon, ListChecks, MessagesSquare, Pencil, Palette, Plus, Search, ShieldCheck, Sparkles, Moon, Sun, Target, TrendingUp, Users2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleHelp, Clock3, ExternalLink, HeartHandshake, Link as LinkIcon, ListChecks, MessagesSquare, Pencil, Palette, Plus, Search, ShieldCheck, Sparkles, Moon, Sun, Target, TrendingUp, Users2, X, Zap } from "lucide-react";
 import { CloudAccount, WelcomeAccountAccess } from "@/components/cloud-account";
 
 import { renderCareerToolsSection } from "./CareerTools";
@@ -99,7 +99,6 @@ type LandingProps = WorkspaceProps<
   | "homeSteps"
   | "hydrated"
   | "insightPanel"
-  | "landingIntent"
   | "language"
   | "navigateToSection"
   | "openCareerTool"
@@ -122,15 +121,13 @@ type LandingProps = WorkspaceProps<
   | "theme"
 >;
 
-export function Landing({ workspace }: LandingProps) {
+export function Landing({ workspace, fiveNav = false, signedIn = false }: LandingProps & { fiveNav?: boolean; signedIn?: boolean }) {
   const {
     applications,
     demoMode,
     enterWorkspace,
     hydrated,
-    landingIntent,
     language,
-    openCareerTool,
     openQuickAdd,
     searchProfile,
     setShowSmartCapture,
@@ -144,10 +141,10 @@ export function Landing({ workspace }: LandingProps) {
 
   return (
     <main className={`carvio-welcome welcome-theme-${theme}`} lang={language} dir={language === "he" ? "rtl" : "ltr"}>
-        <header className="welcome-nav home-first-nav">
+        <header className="welcome-nav home-first-nav" data-home-section="header">
           <strong dir="ltr">CARVIO</strong>
           <div className="home-first-nav-actions">
-            <details id="home-account" ref={signupDisclosure} className="home-first-account" onKeyDown={event => {
+            {signedIn ? <button type="button" className="home-first-account-link" onClick={enterWorkspace}>{language === "he" ? "סביבת העבודה שלי" : "My workspace"}</button> : <details id="home-account" ref={signupDisclosure} className="home-first-account" onKeyDown={event => {
               if (event.key === "Escape" && event.currentTarget.open) {
                 event.currentTarget.open = false;
                 event.currentTarget.querySelector("summary")?.focus();
@@ -155,44 +152,31 @@ export function Landing({ workspace }: LandingProps) {
             }} onToggle={(event) => { if (event.currentTarget.open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}>
               <summary><span>{homeSearchCopy[language].account.split(" / ")[0]}</span>{" / "}<span>{homeSearchCopy[language].account.split(" / ")[1]}</span></summary>
               <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact /></div>
-            </details>
+            </details>}
             <LanguageSwitcher workspace={workspace} publicLanding />
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
           <div className="home-first-climb"><HeroClimb language={language} pausable summit /></div>
-          <h1 id="home-first-heading">{homeSearchCopy[language].heading}</h1>
+          <h1 id="home-first-heading" data-home-section="hero">{homeSearchCopy[language].heading}</h1>
           <HomePublicSearch language={language} previousCountry={searchProfile.country} />
         </section>
-        <section className="welcome-hero home-first-support" aria-label={language === "he" ? "כלים לחיפוש העבודה" : "Tools for your job search"}>
-          <div className="welcome-copy">
-            <section className="p0-cv-entry" aria-labelledby="p0-cv-title">
-              <div><h2 id="p0-cv-title">{language === "he" ? "לפני ששולחים קורות חיים, בודקים התאמה" : "Check your CV before you apply"}</h2><p>{language === "he" ? "גלו מה חסר ואיך לשפר את ההתאמה למשרה." : "See what’s missing and how to improve your match."}</p></div>
-              <button className="p0-cv-button" type="button" data-home-career-tool="cv-entry" onClick={() => { enterWorkspace(); switchView("tools"); openCareerTool("cv"); }}><FileCheck2 size={17} aria-hidden="true" />{language === "he" ? "בדיקת התאמה בחינם" : "Check my CV for free"}</button>
-            </section>
+        <div className="home-ordered-sections">
+          {!signedIn && <JobAlertsLanding language={language} lastSearch={searchProfile.lastSearchedAt ? searchProfile : undefined} />}
+          {renderCareerToolsSection(workspace, "landing")}
+          <section className="home-tracking" aria-label={language === "he" ? "מעקב מועמדויות" : "Application tracking"} data-home-section="tracking">
             {renderNextStepArea(workspace, "landing")}
-            <div className="welcome-primary-actions" data-landing-intent={landingIntent}>
-              <a href={`/find?lang=${language}#paste-job`} className="mx-auto inline-flex min-h-11 items-center px-2 text-sm font-bold text-[#0f665b] underline underline-offset-4" data-landing-action="paste">{language === "he" ? "כבר יש לי קישור למשרה" : "I already have a job link"}</a>
-            </div>
-            <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "התראות משרות במייל בחינם" : "Free job alerts by email"}</a>
-            <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
-            <SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
-          </div>
-
-          <div className="welcome-career-tools">{renderCareerToolsSection(workspace, "landing")}</div>
-          <figure className="carvio-art carvio-art-landing"><Image alt={language === "he" ? "איור של אדם שמסדר משרות, אנשי קשר וצעדים בדרך אחת ברורה" : "Illustration of a person organizing jobs, contacts and next steps along one clear path"} height={479} loading="lazy" sizes="(max-width: 640px) 78vw, 340px" src="/carvio-landing-journey-v7.webp" width={640} /></figure>
-        </section>
-        <ProfessionDirectory language={language} featured />
-        <JobAlertsLanding language={language} /><MarketCharts language={language} /><MySearchCharts language={language} applications={demoMode || !hydrated ? [] : applications} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "my_charts_add" }); enterWorkspace(); openQuickAdd(); }} />
-        <section className="welcome-benefits">
-          {[
-            { Icon: BriefcaseBusiness, title: language === "he" ? "לארגן את החיפוש במקום אחד" : "Organize the search in one place", text: language === "he" ? "מועמדויות, קשרים, פגישות וצעדים הבאים נשארים בתמונה אחת ברורה." : "Keep applications, contacts, meetings, and next steps in one clear view." },
-            { Icon: Target, title: language === "he" ? "לדעת מה הצעד הבא" : "Know the next move", text: language === "he" ? "Carvio מרכז את תשומת הלב בפעולה המועילה ביותר כרגע." : "Carvio focuses your attention on the most useful action right now." },
-            { Icon: HeartHandshake, title: language === "he" ? "להחזיר את התנופה" : "Recover momentum", text: language === "he" ? "התקדמו לפי הפעולות שבשליטתכם, גם כשהתהליך אינו צפוי." : "Keep moving through the actions you control, even when the search is unpredictable." },
-          ].map(({ Icon, title, text }) => <article key={title}><Icon className="h-5 w-5" /><h2>{title}</h2><p>{text}</p></article>)}
-        </section>
-        <footer className="welcome-footer"><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
-        {renderMobileNavigation(workspace, true)}
+            <SampleApplicationsBoard language={language} allowSample={!signedIn} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
+            {landingMine.length > 0 && <MySearchCharts language={language} applications={applications} onAddFirst={() => { enterWorkspace(); openQuickAdd(); }} />}
+          </section>
+          <ProfessionDirectory language={language} featured homepage />
+          <MarketCharts language={language} />
+          <footer className="home-public-footer" data-home-section="footer">
+            <section className="home-channel-card" aria-labelledby="home-channel-title"><div><h2 id="home-channel-title">{language === "he" ? "CARVIO בוואטסאפ" : "CARVIO on WhatsApp"}</h2><p>{language === "he" ? "טיפים קצרים לחיפוש עבודה, קורות חיים וראיונות." : "Short tips on job search, CVs and interviews."}</p></div><WhatsAppChannelLink language={language} home /></section>
+            <nav aria-label={language === "he" ? "מידע וקישורים" : "Information and links"}><a href={`/privacy?lang=${language}`}>{language === "he" ? "פרטיות" : "Privacy"}</a><a href="mailto:carvio.team@gmail.com">{language === "he" ? "יצירת קשר" : "Contact"}</a><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a></nav>
+          </footer>
+        </div>
+        {renderMobileNavigation(workspace, true, fiveNav)}
       </main>
   );
 }

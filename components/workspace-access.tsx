@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { PublicLandingShell } from "@/components/public-landing-shell";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+
+const SignedInWorkspace = createContext(false);
+export const useSignedInWorkspace = () => useContext(SignedInWorkspace);
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
 export function WorkspaceAccessGate({ children, publicDiscovery }: { children: ReactNode; publicDiscovery?: ReactNode }) {
@@ -84,7 +87,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     } catch (error) { setMessage(authErrorMessage(error, language)); setBusy(false); }
   }
 
-  if (access === "ready") return <div key={identity || "local"}>{children}</div>;
+  if (access === "ready") return <SignedInWorkspace.Provider value={Boolean(identity)}><div key={identity || "local"}>{children}</div></SignedInWorkspace.Provider>;
   if (access === "loading") return <PublicLandingShell discovery={publicDiscovery} />;
   return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
     <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">

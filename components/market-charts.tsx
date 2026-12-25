@@ -40,7 +40,18 @@ export function MarketCharts({ language }: { language: Lang }) {
   const [theme] = useState<"a" | "b">(() => {
     try { return new URLSearchParams(window.location.search).get("mkt") === "b" ? "b" : "a"; } catch { return "a"; }
   });
-  useEffect(() => { fetch("/api/israel-jobs/market").then((r) => r.json()).then(setStats).catch(() => setStats(null)); }, []);
+  const [section, near] = useInView<HTMLElement>();
+  useEffect(() => {
+    if (!near) return;
+    const request = new AbortController();
+    fetch("/api/israel-jobs/market", { signal: request.signal }).then(r => r.ok ? r.json() : null).then((data: MarketStats | null) => {
+      if (request.signal.aborted || !data || !Number.isFinite(Date.parse(data.generatedAt)) || !Number.isFinite(data.totalJobs) || data.totalJobs < 1 || !Array.isArray(data.sectors) || !data.sectors.length) return;
+      setStats(data);
+    }).catch(() => { /* External benchmark remains available if CARVIO has no data. */ });
+    return () => request.abort();
+  }, [near]);
+  const sample = process.env.NEXT_PUBLIC_CARVIO_NAV_COMPARE === "true";
+  const asOf = stats ? new Intl.DateTimeFormat(he ? "he-IL" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Jerusalem" }).format(new Date(stats.generatedAt)) : null;
   const [r1, in1] = useInView<HTMLElement>(!!stats);
   const [r3, in3] = useInView<HTMLElement>();
   const maxMonths = Math.max(...SEARCH_TIME.map((x) => x.months));
@@ -54,17 +65,18 @@ export function MarketCharts({ language }: { language: Lang }) {
   }));
   const pickedColor = segs.find((s) => s.id === pickedSector?.id)?.color ?? PALETTE[0];
   return (
-    <section className="mkt" data-theme={theme} dir={he ? "rtl" : "ltr"} aria-label={he ? "משרות וחיפוש עבודה" : "Jobs and job search"}>
+    <section ref={section} className="mkt" data-home-section="insights" data-theme={theme} dir={he ? "rtl" : "ltr"} aria-label={he ? "משרות וחיפוש עבודה" : "Jobs and job search"}>
       <header className="mkt-head">
-        <p className="mkt-eyebrow">{he ? "במאגר המשרות של CARVIO" : "Inside the CARVIO job index"}</p>
-        <h2>{he ? "שתי תמונות קצרות על משרות וחיפוש" : "Two quick pictures of jobs and searching"}</h2>
-        <p className="mkt-sub">{he ? "לחצו על פריט כדי לראות פרטים." : "Tap an item for details."}</p>
+        <p className="mkt-eyebrow">{he ? "מקורות ומתודולוגיה" : "Sources and methodology"}</p>
+        <h2>{he ? "שוק העבודה במספרים" : "Job Market Insights"}</h2>
+        <p className="mkt-sub">{he ? "גלו מגמות בגיוס ובחיפוש עבודה." : "Explore hiring trends and job search data."}</p>
       </header>
 
       {stats && (
         <article className="mkt-card" ref={r1} data-seen={in1} data-chart="sectors">
-          <h3>{he ? "באילו תחומים יש משרות פתוחות" : "Which fields have open jobs"}</h3>
+          <h3>{he ? "תחומים במאגר CARVIO" : "Fields in the CARVIO index"}</h3>
           <p className="mkt-note">{he ? `אחוז מהמשרות ש־CARVIO מאנדקס: ${stats.totalJobs.toLocaleString("he-IL")} משרות ב־${stats.companies} חברות, לפי כותרת התפקיד.` : `Share of the jobs CARVIO indexes: ${stats.totalJobs.toLocaleString("en-US")} jobs at ${stats.companies} companies, by job title.`}</p>
+          <p className="mkt-note">{sample ? (he ? "מדגם לסביבת הבדיקה · " : "Review sample · ") : null}{he ? "מקור: אינדקס CARVIO · " : "Source: CARVIO index · "}<time dateTime={stats.generatedAt}>{asOf}</time></p>
           <div className="mkt-donut-wrap">
             <div className="mkt-donut" role="img" aria-label={he ? "טבעת התפלגות התחומים" : "Field share ring"}>
               <svg viewBox="0 0 42 42" aria-hidden="true">

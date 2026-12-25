@@ -46,9 +46,9 @@ export function Preview({ html, pages, title }: { html: string; pages: number; t
   return <div className="cvs-sheet" ref={wrap} style={{ height: 1123 * pages * scale }}><iframe title={title} sandbox="" srcDoc={html} style={{ width: 794, height: 1123 * pages, transform: `scale(${scale})` }} /></div>;
 }
 
-export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, onSelectJob, profile, presetJob }: {
+export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setError, handleFile, startFromText, onContinue, onScratch, onMatch, onSelectJob, profile, presetJob, prioritizeMatch }:  {
   ui: UI; lang: CvLang; resumes: { id: string; name: string; extractedText?: string }[]; jobs: JobInput[]; studio: CvStudioState; busy: boolean; error: string; setError: (s: string) => void;
-  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; onSelectJob: (jobId: string) => void; profile: StudioProfile; presetJob?: string;
+  handleFile: (f: File | undefined) => void; startFromText: (text: string, title: string, save?: boolean) => void; onContinue: () => void; onScratch: (d: CvDocument) => void; onMatch: (jobId: string) => void; onSelectJob: (jobId: string) => void; profile: StudioProfile; presetJob?: string; prioritizeMatch?: boolean;
 }) {
   const [paste, setPaste] = useState(""); const [saved, setSaved] = useState(""); const [jobId, setJobId] = useState(presetJob || "");
   useEffect(() => { if (presetJob) setJobId(presetJob); }, [presetJob]);
@@ -65,7 +65,7 @@ export function StartScreen({ ui, lang, resumes, jobs, studio, busy, error, setE
     onScratch(d);
   };
   return (
-    <div className="cvs" data-cv-studio data-start dir={lang === "he" ? "rtl" : "ltr"}>
+    <div className="cvs" data-cv-studio data-start data-prioritize-match={prioritizeMatch || undefined} dir={lang === "he" ? "rtl" : "ltr"}>
       <div className="cvs-hero"><figure className="cvs-art"><Image alt={ui("Illustration of CV versions improving step by step", "איור של גרסאות קורות חיים שמשתפרות שלב אחר שלב")} height={112} loading="lazy" sizes="112px" src="/carvio-cv-review-versions-v2.webp" width={112} /></figure><span className="cvs-free"><CheckIcon aria-hidden="true" size={14} />{ui("All tools are free", "כל הכלים בחינם")}</span><h3>{ui("Build a resume that opens doors.", "בנו קורות חיים שיפתחו לכם דלתות")}</h3><p>{ui("Pick a starting point. First insights in seconds, free, with no sign-up.", "בחרו נקודת פתיחה. תובנות ראשונות תוך שניות, בחינם ובלי הרשמה.")}</p>
         {studio.docs.length > 0 && <button type="button" className="cvs-btn cvs-primary" onClick={onContinue}>{ui("Continue where you left off", "המשך מהמקום שעצרתם")}</button>}</div>
       {error && <p className="cvs-error" role="alert">{error}</p>}

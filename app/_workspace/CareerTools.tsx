@@ -7,7 +7,8 @@ import dynamic from "next/dynamic";
 import { reviewResumeText } from "@/lib/resume-review";
 import { extractJobRequirements, splitRequirementText } from "@/lib/job-requirements";
 import { Fragment } from "react";
-import { ArrowUpRight, ChevronDown, Copy, FileCheck2, FileText, LoaderCircle, MessagesSquare, Scale, Sparkles, Target, UploadCloud, X, WandSparkles, Wrench } from "lucide-react";
+import { emitProductEvent } from '@/lib/product-analytics';
+import { ArrowUpRight, Check, ChevronDown, Copy, FileCheck2, FileText, Link2, LoaderCircle, MessagesSquare, Scale, Sparkles, Target, UploadCloud, X, WandSparkles, Wrench } from "lucide-react";
 
 import { Field } from "./SharedViews";
 import { CareerTool, HOME_TOOL_IDS, OFFER_REVIEW_ENABLED, PICKER_TOOL_IDS, careerToolMeta, extractResumeText, formatFileSize, isClosedApplicationStatus, makeId, workspaceStorage } from "./WorkspaceModel";
@@ -33,19 +34,35 @@ export function renderCareerToolsSection(workspace: RenderCareerToolsSectionProp
     switchView,
   } = workspace;
 
+  const he = language === "he";
+  const meta = careerToolMeta(language);
+  const launch = (id: CareerTool, cvPath?: "match" | "studio") => {
+    if (where === "landing") {
+      emitProductEvent("landing_cta_clicked", { method: cvPath ? `career_cv_${cvPath}` : `career_${id}`, screen: "home" });
+      enterWorkspace();
+    }
+    switchView("tools"); openCareerTool(id, cvPath);
+  };
+  const cards = [
+    { key: "cv-entry", ...meta.cv, onClick: () => launch("cv", "match") },
+    { key: "cv-studio", Icon: FileText, title: "CV Studio", detail: he ? "יצירה ושיפור של קורות חיים" : "Build and improve your CV", onClick: () => launch("cv", "studio") },
+    { key: "interview", ...meta.interview, onClick: () => launch("interview") },
+    { key: "studio", ...meta.studio, onClick: () => launch("studio") },
+  ];
   return (
-    <section className="home-career-tools" id={where === "workspace" ? "home-career-tools" : "home-career-tools-landing"} aria-labelledby={`home-career-tools-title-${where}`}>
+    <section data-home-section={where === "landing" ? "tools" : undefined} className="home-career-tools" id={where === "workspace" ? "home-career-tools" : "home-career-tools-landing"} aria-labelledby={`home-career-tools-title-${where}`}>
       <div className="home-career-tools-heading">
         <div>
-          <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free">{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
+          <div className="home-career-tools-eyebrow"><p className="home-career-tools-kicker"><Sparkles aria-hidden="true" /> CARVIO INSIDER</p><span className="home-career-tools-free"><Check size={14} aria-hidden="true" />{language === "he" ? "כל הכלים בחינם" : "All tools are free"}</span></div>
           <h2 id={`home-career-tools-title-${where}`}>{language === "he" ? "הצעד הבא בקריירה שלך" : "Your next career move"}</h2>
           <p>{language === "he" ? "להתבלט, להגיע מוכנים ולהתקדם בקריירה." : "Stand out. Feel prepared. Get ahead."}</p>
         </div>
 
       </div>
       <div className="home-career-tools-grid">
-        {(HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
-          <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { if (where === "landing") enterWorkspace(); switchView("tools"); openCareerTool(id); }}>
+        {where === "landing" ? <>{cards.map(({ key, Icon, title, detail, onClick }) => <button type="button" className="home-career-tool" data-home-career-tool={key} onClick={onClick} key={key}><span className="home-career-tool-icon"><Icon aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></button>)}
+        <a href={`/find?lang=${language}#paste-job`} className="home-career-tool" data-landing-action="paste" onClick={() => emitProductEvent("landing_cta_clicked", { method: "add_by_job_link", screen: "home" })}><span className="home-career-tool-icon"><Link2 aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{he ? "הוספת משרה מקישור" : "Add a job by link"}</strong><small>{he ? "כבר יש לכם קישור למשרה?" : "Already have a job link?"}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></a></> : (HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
+          <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { launch(id); }}>
             <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
             <span className="home-career-tool-copy"><strong>{title}</strong><small>{language === "he" ? (id === HOME_TOOL_IDS[0] ? "ליצור רושם ראשוני חזק" : id === HOME_TOOL_IDS[1] ? "להתכונן בביטחון" : "לגלות חוזקות ופערים") : (id === HOME_TOOL_IDS[0] ? "Make a stronger first impression" : id === HOME_TOOL_IDS[1] ? "Practice with confidence" : "Discover your strengths and gaps")}</small></span>
             <ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" />
@@ -88,6 +105,7 @@ type CareerToolsProps = WorkspaceProps<
   | "cvEvidenceApplicationId"
   | "cvJobEntry"
   | "cvMatchJobId"
+  | "cvEntryPath"
   | "expandedTools"
   | "hydrated"
   | "interviewPrepDraft"
@@ -139,6 +157,7 @@ export function CareerTools({ workspace }: CareerToolsProps) {
     cvEvidenceApplicationId,
     cvJobEntry,
     cvMatchJobId,
+    cvEntryPath,
     expandedTools,
     hydrated,
     interviewPrepDraft,
@@ -181,7 +200,7 @@ export function CareerTools({ workspace }: CareerToolsProps) {
   return (
     <>
       <section className={`calm-view panel overflow-hidden ${activeView !== "tools" || !expandedTools.cv ? "calm-view-hidden" : ""}`} id="cv-lab">
-          {expandedTools.cv && <CvStudio key={cvMatchJobId || "cv-workspace"} language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} initialJobId={cvMatchJobId} jobs={[...(cvJobEntry && !savedCvJob ? [{ id: CV_INDEXED_JOB_ID, role: cvJobEntry.role, company: cvJobEntry.company }] : []), ...applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))]} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
+          {expandedTools.cv && <CvStudio key={cvMatchJobId || cvEntryPath || "cv-workspace"} initialMatch={cvEntryPath === "match"} language={language} signedIn={Boolean(cloudAccountStatus.email)} resumes={resumes.map(item => ({ id: item.id, name: item.name, extractedText: item.extractedText }))} initialJobId={cvMatchJobId} jobs={[...(cvJobEntry && !savedCvJob ? [{ id: CV_INDEXED_JOB_ID, role: cvJobEntry.role, company: cvJobEntry.company }] : []), ...applications.map(item => ({ id: item.id, role: item.role, company: item.company, requirements: item.requirements, jobDescription: item.jobDescription }))]} profile={{ name: userProfile.name, targetRole: userProfile.targetRole, seniority: userProfile.seniority, professionalSummary: userProfile.professionalSummary, cvStudio: userProfile.cvStudio, careerDna: userProfile.careerDna }} storage={workspaceStorage} extractFile={async (file) => { if (file.size > 10_000_000) throw new Error("too-large"); return extractResumeText(file); }} onSaveResume={(name, text) => setResumes((items) => items.some((item) => item.extractedText === text) || items.length >= 6 ? items : [...items, { id: makeId("resume"), name, size: text.length, type: "text/plain", addedAt: new Date().toISOString(), extractedText: text, readState: "ready" }])} onProfile={(patch) => setUserProfile((current) => ({ ...current, ...patch }))} />}
           <details className="panel" id="cv-evidence-details"><summary>{language === "he" ? "מיפוי ראיות למשרה" : "Map evidence to an application"}</summary><Field label={language === "he" ? "בחירת משרה לראיה" : "Choose an application for evidence"}><select className="form-control" value={cvEvidenceApplicationId} onChange={event => setCvEvidenceApplicationId(event.target.value)}><option value="">{language === "he" ? "בחירה" : "Choose"}</option>{applications.map(item => <option key={item.id} value={item.id}>{item.role} · {item.company}</option>)}</select></Field>{applications.filter(item => item.id === cvEvidenceApplicationId).map(item => { const he = language === "he"; const reqs = item.requirementEvidence?.length ? item.requirementEvidence.map(r => r.requirement) : item.requirements?.trim() ? splitRequirementText(item.requirements) : extractJobRequirements(item.jobDescription || ""); const fit = buildCvJobFit(reqs, resumeText, userProfile.professionalSummary || ""); return <section className="cv-job-fit" key={"fit-" + item.id} aria-label={he ? "התאמה בין קורות החיים למשרה" : "CV fit for this job"}>
             <h4>{he ? "התאמת קורות החיים למשרה" : "CV fit for this job"}</h4>
             {!reqs.length ? <><p>{he ? "אם הדרישות לא מופיעות כאן, אפשר להדביק אותן ידנית." : "If the requirements do not appear here, you can paste them manually."}</p><button type="button" className="secondary-button" onClick={() => openEditApplication(item)}>{he ? "הדבקת דרישות המשרה" : "Paste job requirements"}</button></> : !resumeText.trim() ? <ul data-cv-saved-requirements aria-label={he ? "דרישות מהמשרה השמורה" : "Requirements from the saved job"}>{reqs.map((requirement, index) => <li key={index} dir="auto">{requirement}</li>)}</ul> : <>
