@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { countryLabel, countryOptions } from '@/lib/country-options';
 import type { JobInventorySummary } from '@/lib/daily-alert-inventory';
 import { PublicSearchForm } from '@/components/public-search-form';
+import { HomeProductDemo } from '@/components/home-product-demo';
 
 const roleSuggestions = [
   ['Software Engineer', 'מהנדס תוכנה'], ['Product Manager', 'מנהל מוצר'], ['Data Analyst', 'אנליסט נתונים'],
@@ -51,6 +52,7 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
       <button className="welcome-search-primary" type="submit" data-landing-action="search"><Search size={19} aria-hidden="true" />{t('חיפוש משרות', 'Search jobs')}</button>
     </PublicSearchForm>
     <p className="p0-search-note">{t('אפשר לחפש בלי הרשמה.', 'No account needed to search.')}</p>
+    <HomeProductDemo language={language} />
     {inventory && <p className="p0-index-note" data-home-inventory>
       {t(`${inventory.jobs.toLocaleString(locale)} משרות מ-${inventory.companies.toLocaleString(locale)} חברות במאגר הישראלי`, `${inventory.jobs.toLocaleString(locale)} jobs from ${inventory.companies.toLocaleString(locale)} companies in the Israel index`)}
       {' · '}<time dateTime={inventory.generatedAt}>{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(inventory.generatedAt))}</time>

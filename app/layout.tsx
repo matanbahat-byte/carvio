@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { GuestAnalytics } from "@/components/guest-analytics";
+import { DemoConversionObserver } from "@/components/home-product-demo";
 import { ProductAnalytics } from "@/components/product-analytics";
 import { Inter, Heebo } from "next/font/google";
 import "./globals.css";
@@ -51,6 +52,7 @@ export default function RootLayout({
         {children}
         <ProductAnalytics />
         <GuestAnalytics />
+        <DemoConversionObserver />
         <Analytics />
       </body>
     </html>
