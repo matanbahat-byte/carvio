@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { trackHomeUX } from "@/lib/home-ux-metrics";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { PUBLIC_SEARCH_RECEIPT, readPublicSearchReceiptDetails } from "@/lib/public-search-measurement";
 
@@ -10,7 +11,7 @@ export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedOb
  useEffect(()=>{
   const store=window.sessionStorage;
   let searchId:string|null=null,resultEventId:string|null=null;
-  let lastShown:number|null|undefined,receiptChecked=false;
+  let lastShown:number|null|undefined,receiptChecked=false, measuredView=false;
   const seenCards=new Set<Element>();
   const timer=window.setTimeout(()=>{try {
    if(!store.getItem("carvio.journey-start")) store.setItem("carvio.journey-start",String(Date.now()));
@@ -31,6 +32,13 @@ export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedOb
    if (!resultsIntersect || document.visibilityState !== "visible" || (proof&&!receiptChecked)) return;
    try {
     const marker=submittedAt || "shared";
+    if (!measuredView && submittedAt && searchId && store.getItem("carvio.ux-results-tracked.v1")!==marker) {
+     const elapsed=Math.floor((Date.now()-Date.parse(submittedAt))/1000);
+     if (Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=1800) {
+      trackHomeUX(elapsed<=30?"results_30s_results":"results_later_results",elapsed);
+      store.setItem("carvio.ux-results-tracked.v1",marker);measuredView=true;
+     }
+    }
     const stored=store.getItem("carvio.public-results-viewed.v2")===marker;
     if(searchId&&resultEventId&&browserAllowsAdvancedSearch(navigator)){
      if(indexedObserved)for(const node of document.querySelectorAll('[data-find-indexed-job]')) {

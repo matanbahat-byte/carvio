@@ -1,6 +1,7 @@
 "use client";
 import "./market-charts.css";
 import { useEffect, useRef, useState } from "react";
+import { trackHomeUX } from "@/lib/home-ux-metrics";
 import { SECTORS, OTHER_SECTOR, type MarketStats } from "@/lib/israel-market-stats";
 
 type Lang = "he" | "en";
@@ -34,7 +35,7 @@ function useInView<T extends HTMLElement>(ready = true) {
 
 export function MarketCharts({ language }: { language: Lang }) {
   const he = language === "he";
-  const [stats, setStats] = useState<MarketStats | null>(null);
+  const [stats, setStats] = useState<(MarketStats & { sample?: boolean }) | null>(null);
   const [sectorPick, setSectorPick] = useState<string | null>(null);
   const [timePick, setTimePick] = useState<string>("il");
   const [theme] = useState<"a" | "b">(() => {
@@ -44,13 +45,13 @@ export function MarketCharts({ language }: { language: Lang }) {
   useEffect(() => {
     if (!near) return;
     const request = new AbortController();
-    fetch("/api/israel-jobs/market", { signal: request.signal }).then(r => r.ok ? r.json() : null).then((data: MarketStats | null) => {
+    fetch("/api/israel-jobs/market", { signal: request.signal }).then(r => r.ok ? r.json() : null).then((data: (MarketStats & { sample?: boolean }) | null) => {
       if (request.signal.aborted || !data || !Number.isFinite(Date.parse(data.generatedAt)) || !Number.isFinite(data.totalJobs) || data.totalJobs < 1 || !Array.isArray(data.sectors) || !data.sectors.length) return;
       setStats(data);
     }).catch(() => { /* External benchmark remains available if CARVIO has no data. */ });
     return () => request.abort();
   }, [near]);
-  const sample = process.env.NEXT_PUBLIC_CARVIO_NAV_COMPARE === "true";
+  const sample = stats?.sample === true;
   const asOf = stats ? new Intl.DateTimeFormat(he ? "he-IL" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Jerusalem" }).format(new Date(stats.generatedAt)) : null;
   const [r1, in1] = useInView<HTMLElement>(!!stats);
   const [r3, in3] = useInView<HTMLElement>();
@@ -99,7 +100,7 @@ export function MarketCharts({ language }: { language: Lang }) {
             <ul className="mkt-legend">
               {segs.map((s) => (
                 <li key={s.id}>
-                  <button type="button" aria-pressed={pickedSector?.id === s.id} className={pickedSector?.id === s.id ? "is-on" : ""} onClick={() => setSectorPick(s.id)}>
+                  <button type="button" aria-pressed={pickedSector?.id === s.id} className={pickedSector?.id === s.id ? "is-on" : ""} data-ux-action="chart_tap_home" onClick={() => setSectorPick(s.id)}>
                     <i style={{ background: s.color }} />
                     <span className="mkt-bar-label">{sectorName(s.id, he)}</span>
                     <b>{pct(s.pct)}</b>
@@ -113,6 +114,9 @@ export function MarketCharts({ language }: { language: Lang }) {
         </article>
       )}
 
+      <div className="mkt-home-actions"><a href={`/israel-jobs?lang=${language}&browse=active`} data-ux-action="active_jobs_insights">{he ? 'למשרות הפעילות עכשיו' : 'Explore available jobs'} <bdi aria-hidden="true">↗</bdi></a></div>
+      <details className="mkt-expand" onToggle={e=>{ if(e.currentTarget.open) trackHomeUX('insights_open_home'); }}>
+      <summary>{he ? 'לכל תובנות שוק העבודה' : 'See all job market insights'}</summary>
       <article className="mkt-card" ref={r3} data-seen={in3} data-chart="time">
         <h3>{he ? "כמה זמן מובטלים כבר מחפשים עבודה" : "How long unemployed people have been searching"}</h3>
         <p className="mkt-note">{he ? "חציון החודשים של החיפוש עד היום, 2025. זה לא הזמן עד קבלת הצעה." : "Median months searched so far, 2025. This is not the time to an offer."}</p>
@@ -124,7 +128,7 @@ export function MarketCharts({ language }: { language: Lang }) {
           <ul className="mkt-race">
             {RACE.map((x, i) => (
               <li key={x.id}>
-                <button type="button" aria-pressed={timePick === x.id} className={`${timePick === x.id ? "is-on" : ""} ${x.me ? "is-me" : ""}`} onClick={() => setTimePick(x.id)}>
+                <button type="button" aria-pressed={timePick === x.id} className={`${timePick === x.id ? "is-on" : ""} ${x.me ? "is-me" : ""}`} data-ux-action="chart_tap_home" onClick={() => setTimePick(x.id)}>
                   <span className="mkt-bar-label">{he ? x.he : x.en}</span>
                   <span className="mkt-track"><i style={{ width: in3 ? `${(x.months / maxMonths) * 100}%` : "0%", transitionDelay: `${i * 140}ms` }} /></span>
                   <b>{fmtMonths(x.months, he)}</b>
@@ -136,6 +140,7 @@ export function MarketCharts({ language }: { language: Lang }) {
         <p className="mkt-detail" role="status">{he ? `${picked.he}: ${fmtMonths(picked.months, true)} חודשים.` : `${picked.en}: ${picked.months.toFixed(1)} months.`}</p>
         <p className="mkt-foot">{he ? <>זה משך החיפוש עד כה של מובטלים, לא הזמן עד קבלת הצעה. המקור: נתוני OECD 2025 בדירוג של <a href={SOURCE_URL} target="_blank" rel="noreferrer">Visual Capitalist</a>.</> : <>This is the search time so far of unemployed people, not time to an offer. Source: 2025 OECD data, as ranked by <a href={SOURCE_URL} target="_blank" rel="noreferrer">Visual Capitalist</a>.</>}</p>
       </article>
+      </details>
     </section>
   );
 }

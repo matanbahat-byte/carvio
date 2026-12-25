@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
-import { searchIsraelJobs, jobFreshAt } from '@/lib/israel-jobs-index';
+import { publicIsraelJobsIndex as israelJobsIndex } from '@/lib/israel-jobs-data';
+import { searchIsraelJobs } from '@/lib/israel-jobs-index';
+import { employerKey, intakeJobs } from '@/lib/public-job-inventory';
 import { ISRAEL_PROFESSIONS } from '@/lib/israel-job-professions';
 
 // Hidden for now: the route returns 404 unless NEXT_PUBLIC_SHOW_MARKET_SNAPSHOT=1 is set at build time. Code kept so it can be turned on later.
@@ -29,11 +30,12 @@ export default async function IsraelJobsInsights({ searchParams }: { searchParam
   const t = (a: string, b: string) => (he ? a : b);
   const jobs = israelJobsIndex.jobs;
   const generated = Date.parse(israelJobsIndex.generatedAt);
+  if (!jobs.length || !Number.isFinite(generated)) return <main lang={language} dir={he ? "rtl" : "ltr"} className="p-6"><p role="status">{t("נתוני המאגר אינם זמינים כרגע.", "Inventory data is not available right now.")}</p><Link href={`/israel-jobs?lang=${language}`}>{t("חיפוש משרות", "Search jobs")}</Link></main>;
   const weekAgo = generated - 7 * 86400000;
-  const fresh = jobs.filter(j => jobFreshAt(j) >= weekAgo).length;
-  const byCompany = new Map<string, number>();
-  for (const j of jobs) byCompany.set(j.company, (byCompany.get(j.company) || 0) + 1);
-  const topCompaniesAll = [...byCompany.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const fresh = intakeJobs(israelJobsIndex).complete ? jobs.filter(j => Date.parse(j.firstSeenAt || '') >= weekAgo).length : null;
+  const byCompany = new Map<string, { label: string; count: number }>();
+  for (const j of jobs) { const key = employerKey(j.company); const current = byCompany.get(key); byCompany.set(key,{label: current?.label || j.company, count: (current?.count || 0) + 1}); }
+  const topCompaniesAll = [...byCompany.values()].map(({label,count}) => [label,count] as const).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const topCompanies = topCompaniesAll.slice(0, 10).map(([label, value]) => ({ label, value }));
   const topCompaniesJobs = topCompanies.reduce((n, r) => n + r.value, 0);
   const matchedIds = new Set<string>();
@@ -49,7 +51,7 @@ export default async function IsraelJobsInsights({ searchParams }: { searchParam
       <header><h1 className="text-3xl font-black">{t('תמונת שוק העבודה בישראל', 'Israel job market snapshot')}</h1>
         <p className="mt-2 text-[#526b63]">{t(`מבוסס על ${jobs.length.toLocaleString('he-IL')} משרות פתוחות מ־${israelJobsIndex.companyCount} חברות. עודכן ${updated}.`, `Based on ${jobs.length.toLocaleString('en-US')} open jobs at ${israelJobsIndex.companyCount} companies. Updated ${updated}.`)}</p></header>
       <section className={card}><p className="text-sm text-[#526b63]">{t('במבט אחד', 'At a glance')}</p>
-        <p className="mt-1 text-lg font-black leading-snug">{t(`${pct(fresh, jobs.length, he)} מהמשרות חדשות מהשבוע האחרון. ${pct(topCompaniesJobs, jobs.length, he)} מהן אצל 10 חברות בלבד. ${pct(cities.find(c => c.label === 'תל אביב' || c.label === 'Tel Aviv')?.value || 0, jobs.length, he)} בתל אביב.`, `${pct(fresh, jobs.length, he)} of jobs are from the last 7 days. ${pct(topCompaniesJobs, jobs.length, he)} sit at just 10 companies. ${pct(cities.find(c => c.label === 'Tel Aviv')?.value || 0, jobs.length, he)} are in Tel Aviv.`)}</p></section>
+        <p className="mt-1 text-lg font-black leading-snug">{t(`${fresh === null ? "" : `${pct(fresh, jobs.length, he)} מהמשרות נוספו למאגר בשבוע שלפני הסריקה. `}${pct(topCompaniesJobs, jobs.length, he)} מהן אצל 10 חברות בלבד. ${pct(cities.find(c => c.label === 'תל אביב' || c.label === 'Tel Aviv')?.value || 0, jobs.length, he)} בתל אביב.`, `${fresh === null ? "" : `${pct(fresh, jobs.length, he)} were added in the 7 days before the scan. `}${pct(topCompaniesJobs, jobs.length, he)} sit at just 10 companies. ${pct(cities.find(c => c.label === 'Tel Aviv')?.value || 0, jobs.length, he)} are in Tel Aviv.`)}</p></section>
       <section className={card}><h2 className="font-black">{t('חלק כל תחום מכלל המשרות', 'Share of all jobs by field')}</h2><p className="mb-3 mt-1 text-xs text-[#526b63]">{t(`${pct(matchedIds.size, jobs.length, he)} מהמשרות משויכות לאחד התחומים האלה. השאר הן תפקידים אחרים.`, `${pct(matchedIds.size, jobs.length, he)} of jobs match one of these fields. The rest are other roles.`)}</p><Shares rows={fields} total={jobs.length} he={he} /></section>
       <section className={card}><h2 className="font-black">{t('חלק כל עיר מכלל המשרות', 'Share of all jobs by city')}</h2><div className="mt-3"><Shares rows={cities} total={jobs.length} he={he} /></div></section>
       <section className={card}><h2 className="font-black">{t('ריכוז אצל חברות גדולות', 'Concentration at larger companies')}</h2><p className="mb-3 mt-1 text-xs text-[#526b63]">{t('חלק כל חברה מכלל המשרות הפתוחות', 'Each company as a share of all open jobs')}</p><Shares rows={topCompanies} total={jobs.length} he={he} /></section>

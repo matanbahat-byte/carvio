@@ -49,10 +49,10 @@ export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpe
       <div className="sample-board-card">
         <header>
           <h3 id="sample-board-title">{real ? t("המועמדויות שלי", "My applications") : t("כך נראה לוח מועמדויות", "What an applications board looks like")}</h3>
-          {!real && <span className="sample-board-tag">{t("לוח לדוגמה", "Sample board")}</span>}
+          {!real && <span className="sample-board-tag">{t("לוח לדוגמה", "Example board")}</span>}
         </header>
         <div className="sample-board-scroll-wrap">
-          <div className="sample-board-scroll" ref={scroller} role="region" aria-label={real ? t("המועמדויות שלי", "My applications") : t("לוח מועמדויות לדוגמה", "Sample applications board")} data-sample-board-scroll>
+          <div className="sample-board-scroll" ref={scroller} role="region" aria-label={real ? t("המועמדויות שלי", "My applications") : t("לוח מועמדויות לדוגמה", "Example applications board")} data-sample-board-scroll>
             {real ? <ul aria-label={mine.length ? undefined : t("אין מועמדויות במעקב", "No tracked applications")}>
               {mine.slice(0, 3).map((row) => (
                 <li key={row.id} data-real-row={row.id} data-tone={row.tone}>
@@ -90,7 +90,7 @@ export function SampleApplicationsBoard({ language, onAddFirst, mine = [], onOpe
         {more && <p className="sample-board-hint" data-sample-hint>{t("↓ גללו בלוח כדי לראות מועמדויות נוספות", "↓ Scroll the board to see more applications")}</p>}
       </div>
       <div className="sample-board-actions">
-        <button type="button" className="sample-board-cta" data-sample-cta="add" onClick={onAddFirst}>{real ? t("הוספת מועמדות", "Add application") : t("התחילו לנהל את המועמדויות שלכם בחינם", "Start tracking your applications for free")}</button>
+        <button type="button" className="sample-board-cta" data-sample-cta="add" data-ux-action={!real ? "signup_tap_board" : undefined} onClick={onAddFirst}>{real ? t("הוספת מועמדות", "Add application") : t("התחילו לנהל את המועמדויות שלכם בחינם", "Start tracking your applications for free")}</button>
       </div>
     </section>
   );

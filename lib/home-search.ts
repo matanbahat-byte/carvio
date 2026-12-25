@@ -6,8 +6,8 @@ export const HOME_COUNTRY_PREF = 'carvio.home-search-country.v1';
 export const HOME_FEATURED_FIELDS = ['data-analyst', 'product-manager', 'customer-success'] as const;
 
 export const homeSearchCopy = {
-  he: { heading: 'משרות ישירות מאתרי החברות', intro: 'משרות ממקור ראשון וכלים בחינם.', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חיפוש חינם · ללא הרשמה', account: 'הרשמה / כניסה' },
-  en: { heading: 'Jobs directly from employers', intro: 'Find jobs at the source. Free tools.', role: 'What role interests you?', search: 'Search jobs', free: 'Free search · No signup required', account: 'Sign up / Sign in' },
+  he: { heading: 'משרות ישירות מאתרי החברות', intro: 'משרות ממקור ראשון וכלים בחינם.', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חיפוש חינם · ללא הרשמה', account: 'הרשמה בחינם | כניסה' },
+  en: { heading: 'Jobs directly from employers', intro: 'Find jobs at the source. Free tools.', role: 'What role interests you?', search: 'Search jobs', free: 'Free search · No signup required', account: 'Sign up free | Sign in' },
 } as const;
 
 export function homeCountryOption(value: string) {
@@ -39,7 +39,8 @@ export function homeInventoryStatus(raw: unknown, sample = false, now = Date.now
   if (!Number.isFinite(timestamp) || timestamp > now + 300_000) return null;
   const counts = homeInventory(raw, now);
   const companies = 'companies' in raw && typeof raw.companies === 'number' && Number.isSafeInteger(raw.companies) && raw.companies > 0 && counts && raw.companies <= counts.jobs ? raw.companies : null;
-  return { generatedAt: new Date(timestamp).toISOString(), jobs: counts?.jobs ?? null, companies,
+  const new24h = counts && raw && 'firstSeenComplete' in raw && raw.firstSeenComplete === true && 'new24h' in raw && typeof raw.new24h === 'number' && Number.isSafeInteger(raw.new24h) && raw.new24h > 0 && raw.new24h <= counts.jobs && now - timestamp <= 86_400_000 ? raw.new24h : null;
+  return { new24h, generatedAt: new Date(timestamp).toISOString(), jobs: counts?.jobs ?? null, companies,
     fresh: !sample && Boolean(counts) && 'unavailableBoards' in raw && raw.unavailableBoards === 0 && now - timestamp <= 86_400_000,
     sample,
   };

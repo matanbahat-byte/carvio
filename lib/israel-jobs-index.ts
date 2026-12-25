@@ -1,5 +1,6 @@
 // Own index of open jobs in Israel, built from employer-published public boards (see israel-job-registry.ts).
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
+import { countEmployers } from './public-job-inventory.ts';
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
 
 export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday' | 'smart' | 'amazon' | 'eightfold' | 'workable'; postedAt: string | null; firstSeenAt?: string | null };
@@ -158,7 +159,7 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
     if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct });
   }
   found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
-  return { total: found.length, companies: new Set(found.map(j => j.company)).size, directTotal: found.filter(j => j.direct).length, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
+  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
 }
 
 // Jobs at followed companies. `lastVisit` marks jobs that appeared after the user last looked (posting date, else first-seen).

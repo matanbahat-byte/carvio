@@ -1,3 +1,5 @@
+import { ContextualSearchSignup } from "@/components/contextual-search-signup";
+import { HomeUXObserver } from "@/components/home-ux-observer";
 import type { Metadata } from "next";
 import { jobsAlternates, seoLanguage } from "@/lib/israel-jobs-seo";
 import { headers } from "next/headers";
@@ -6,8 +8,9 @@ import { advancedPublicSearchEnabled,runPublicIndexLookup } from "@/lib/advanced
 import { issuePublicSearchProof } from "@/lib/advanced-search-proof";
 import { respectsAnalyticsPrivacy } from "@/lib/advanced-analytics-dimensions";
 import { searchResult } from "@/lib/advanced-search-metrics";
+import { trustworthyJobDate } from "@/lib/public-job-inventory";
 import { TailorCvForJob } from "@/components/tailor-cv-for-job";
-import { israelJobsIndex } from "@/lib/israel-jobs-data";
+import { publicIsraelJobsIndex as israelJobsIndex } from "@/lib/israel-jobs-data";
 import { searchIsraelJobs } from "@/lib/israel-jobs-index";
 import { SaveIndexedJob } from "@/components/save-indexed-job";
 import { PublicJobCapture } from "@/components/public-job-capture";
@@ -51,15 +54,10 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const switchParams = new URLSearchParams({ lang: he ? "en" : "he", ...(q ? { q } : {}), ...(country ? { country } : {}), ...(city ? { city } : {}), ...(typeof p.searchedAt === "string" ? { searchedAt: p.searchedAt } : {}) });
  const searchedAt = typeof p.searchedAt === "string" && Number.isFinite(Date.parse(p.searchedAt)) ? new Date(p.searchedAt).toISOString() : "";
  const productDesignRadar = p.radar === 'profession' && q === 'Product Designer' && profile.country === 'Israel' && !city;
- const radar = <JobRadar key={searchedAt || q} language={language} profile={profile} contextOffer />;
- const radarOffer = productDesignRadar ? <div id="job-radar-search" className="scroll-mt-4">
-   {radar}
-   <div className="mx-auto max-w-5xl px-4 pb-2 text-sm"><Link className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={`/radar/preferences?lang=${language}`}>{t("כבר יש לכם התראות? ניהול ההעדפות", "Already getting alerts? Manage preferences")}</Link></div>
- </div> : radar;
  const editParams = new URLSearchParams({ lang: language, q, country, city, edit: "1" });
  const editUrl = `/find?${editParams}#edit-search`;
  const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
- const useIsraelIndex = Boolean(q) && providerCountry(country) === "Israel";
+ const useIsraelIndex = Boolean(israelJobsIndex.generatedAt && q) && providerCountry(country) === "Israel";
  const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
  const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);
  const lookup=useIsraelIndex?runPublicIndexLookup(()=>searchIsraelJobs(israelJobsIndex,{role:q,city:cities[city]||city,exact:true,limit:3}),analyticsAllowed):null;
@@ -76,6 +74,11 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel" })}` : "";
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const resultState = matches ? matches.total === 0 ? "zero-index" : matches.directTotal > 0 ? "indexed" : "related-only" : country ? "external-only" : "destination-missing";
+ const radar = <JobRadar key={searchedAt || q} language={language} profile={profile} contextOffer contextOutcome={resultState === 'zero-index' ? 'zero' : 'results'} />;
+ const radarOffer = productDesignRadar ? <div id="job-radar-search" className="scroll-mt-4">
+   {radar}
+   <div className="mx-auto max-w-5xl px-4 pb-2 text-sm"><Link className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={`/radar/preferences?lang=${language}`}>{t("כבר יש לכם התראות? ניהול ההעדפות", "Already getting alerts? Manage preferences")}</Link></div>
+ </div> : radar;
  const externalStatus = resultState === "zero-index"
    ? t("לא נמצאו התאמות במאגר CARVIO לחיפוש הזה.", "No matches in the CARVIO index for this search.")
    : resultState === "external-only"
@@ -84,15 +87,17 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        ? t("לא נבחרה מדינה. כדי לחפש ביעד מסוים, בחרו מדינה בעריכת החיפוש.", "No country selected. To search a specific destination, choose a country in Edit search.")
        : t("עוד מקומות לחפש בהם", "More places to look");
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
- const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
-       <Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(city ? { fromCity: cities[city] || city } : {}) })}`} data-funnel-indexed-job className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
+ const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => { const date = trustworthyJobDate(job, israelJobsIndex.generatedAt); return <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
+       <Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(city ? { fromCity: cities[city] || city } : {}) })}`} data-funnel-indexed-job data-ux-action="job_open_results" className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
+       {date && <p className="mb-2 text-xs text-[#526b63]" data-job-dates>{date.kind === 'posted' ? t('פורסמה ', 'Posted ') : t('נוספה למאגר ', 'Added to the index ')}<time dateTime={date.iso}>{new Date(date.iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' })}</time></p>}
        <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} language={language} /></div>
-     </li>;
+     </li>; };
  const indexParams = new URLSearchParams({ lang: language, q, ...(city ? { city: cities[city] || city } : {}) });
  const whatsappChannel = <div className="mx-auto mt-4 flex max-w-5xl"><WhatsAppChannelLink language={language} /></div>;
  const pasteJob = <section id="paste-job" className="scroll-mt-4 rounded-2xl border border-teal-200 bg-teal-50 p-4"><PublicJobCapture workspaceUrl={workspaceUrl} language={language} firstUse /></section>;
  return <main lang={language} dir={he ? "rtl" : "ltr"} className="search-short-flow min-h-screen bg-[#f5faf8] text-[#102d28]">
+  <HomeUXObserver surface="results" />
   {q && <SearchJourneyAnalytics indexedObserved={matches!==null} proof={analyticsProof} submittedAt={searchedAt} resultsKind={matches?.total ? "indexed" : "external_only"} />}
   <div className="mx-auto max-w-6xl px-4 pb-20 pt-3 sm:px-8 sm:pt-6">
    <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 border-b border-[#cfe7df] pb-2">
@@ -120,6 +125,8 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
    {q&&<section id="search-sources" data-search-result-state={resultState} aria-label={t("אתרים לחיפוש חיצוני", "External search destinations")} className="mx-auto mt-5 max-w-5xl rounded-2xl border border-[#ccfbf1] bg-white/95 p-3 shadow-[0_16px_50px_rgba(19,78,74,0.08)] sm:p-7"><p role="status" className="mb-1 text-xs font-bold text-[#0f766e]">{externalStatus}</p><div className="mb-3 flex items-center gap-2"><Search size={19} className="text-[#0f766e]"/>{matches?.total ? <h2 className="text-lg font-black">{t("חיפוש באתרי דרושים חיצוניים", "Search external job sites")}</h2> : <h1 className="text-xl font-black">{t("חיפוש באתרי דרושים חיצוניים", "Search external job sites")}</h1>}</div><div className="flex items-center justify-between gap-2"><p className="min-w-0 text-sm leading-6 text-[#526b63]"><bdi>{q}</bdi> · {[he ? (Object.keys(countries).find(key => countries[key] === providerCountry(country)) || country) : country,city].filter(Boolean).join(" · ")}</p><Link href={editUrl} className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-[#b9e5dc] px-3 py-2 text-xs font-bold text-[#0f766e]">{t("עריכה","Edit")}</Link></div><div className="mt-3 grid gap-2">{[...sorted.filter(route=>route.id==="linkedin"||route.id==="indeed").map(route=>({id:route.id,url:route.url,name:route.id==="linkedin"?"LinkedIn":"Indeed"})),{id:"glassdoor",name:"Glassdoor",url:providerCountry(country)==="Israel"?`https://www.glassdoor.com/Job/israel-${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g,"-"))}-jobs-SRCH_IL.0,6_IN119_KO7,${7+q.trim().replace(/\s+/g," ").length}.htm`:"https://www.glassdoor.com/Job/jobs.htm?"+new URLSearchParams({"sc.keyword":q,locKeyword:[city,providerCountry(country)].filter(Boolean).join(", ")}).toString()}].map(route=><a key={route.id} data-search-provider={route.id} href={route.url} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 rounded-xl border border-[#b9e5dc] bg-white px-3 py-2 text-[#18223c]"><span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg font-black text-white ${route.id==="linkedin"?"bg-[#0a66c2]":route.id==="indeed"?"bg-[#2557a7]":"bg-[#087c46]"}`}>{route.id==="linkedin"?"in":route.id==="indeed"?"i":"G"}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{route.name}</span><span className="block text-xs text-[#526b63]">{route.id==="linkedin"?t("משרות ורשת קשרים","Jobs and networking"):route.id==="indeed"?t("משרות ממגוון מעסיקים","Jobs across employers"):(providerCountry(country)==="Israel" && city ? t("חיפוש בכל ישראל (לא מוגבל לעיר)", "Search all of Israel (not filtered by city)") : t("משרות ומידע על חברות","Jobs and company insights"))}</span></span><span className="flex shrink-0 items-center gap-1 rounded-lg bg-[#e0f5ee] px-2 py-2 text-xs font-bold text-[#0f766e]">{t("חיפוש","Search")}<ExternalLink size={14}/></span></a>)}</div><details className="mt-2 text-xs text-[#526b63]"><summary className="cursor-pointer py-2">{t("מקורות נוספים","More sources")}</summary>{sorted.filter(route=>route.id!=="linkedin"&&route.id!=="indeed").map(route=><a key={route.id} data-search-provider={route.id} href={route.url} target="_blank" rel="noopener noreferrer" className="block py-3 text-[#0f766e]">{route.name}</a>)}{employerCareerUrl&&<a data-search-provider="careers" href={employerCareerUrl} target="_blank" rel="noopener noreferrer" className="block py-3 text-[#0f766e]">{t("משרות מאתרי החברות","Employer career sites")}</a>}</details><p className="mt-2 text-xs text-[#526b63]">{t("הקישורים פותחים חיפוש באתר אחר, לא מודעת משרה. בדקו זמינות באתר המקור.", "These links open searches on other sites, not individual jobs. Check availability at the source.")}</p><div className="mt-4">{pasteJob}</div><details id="track-job" className="job-track-card mt-4 rounded-xl border border-[#99f6e4] bg-[#f0fdfa] p-3 sm:p-4"><summary className="min-h-11 cursor-pointer py-2 text-base font-bold text-[#0f766e]">{t("אין קישור? הוספה ידנית למעקב", "No link? Add a job manually")}</summary><p className="mt-1 text-xs leading-5 text-[#526b63]">{t("מלאו תפקיד וחברה, ו־CARVIO ישמור אותה בלוח ויזכיר מה הצעד הבא.","Add the role and company. CARVIO keeps it on your board and shows the next step.")}</p><PublicJobTrack language={language} workspaceUrl={workspaceUrl} /></details><div className="mt-4"><ShareSearchButton path={publicSearchSharePath(q, country, city, language)} labels={{button:t("שיתוף החיפוש","Share search"),shared:t("החיפוש שותף.","Search shared."),copied:t("קישור החיפוש הועתק.","Search link copied."),error:t("לא ניתן לשתף או להעתיק את הקישור. נסו שוב.","Could not share or copy the link. Please try again.")}} /></div></section>}
    {q && !matches?.total && !!routes.length && radarOffer}
    {q && !matches?.total && whatsappChannel}
+   {q && !!matches?.total && <ContextualSearchSignup language={language} />}
+   {p.accountLink === 'failed' && <p role="status" className="mx-auto mt-4 max-w-5xl rounded-xl bg-teal-50 p-3 text-sm">{t('לא הושלמה הכניסה. אפשר להמשיך לחפש בלי חשבון.', 'Sign-in did not finish. You can keep searching without an account.')}</p>}
    {!q && <h1 className="my-8 text-center text-3xl font-bold">{t("חיפוש משרות", "Search jobs")}</h1>}
    <details id="edit-search" open={!q || p.edit === "1"} className="relative mx-auto mt-5 max-w-5xl rounded-2xl border border-white/90 bg-white/90 p-4 sm:p-7"><summary className="min-h-11 cursor-pointer py-2 text-sm font-bold text-[#0f766e]">{q ? t("עריכת החיפוש", "Edit search") : t("פרטי החיפוש", "Search details")}</summary><section aria-label={t("חיפוש משרות", "Search jobs")}><PublicSearchForm hasExplicitSearch={p.q !== undefined || p.country !== undefined || p.city !== undefined} resumeLabel={t("המשך החיפוש האחרון", "Continue your last search")} countries={countries} cities={cities} className="home-search-fields">
     <input type="hidden" name="lang" value={language} />

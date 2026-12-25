@@ -1,3 +1,4 @@
+import { HomeUXObserver } from "@/components/home-ux-observer";
 import { MarketCharts } from "@/components/market-charts";
 import { MySearchCharts } from "@/components/my-search-charts";
 import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
@@ -141,6 +142,7 @@ export function Landing({ workspace, fiveNav = false, signedIn = false }: Landin
 
   return (
     <main className={`carvio-welcome welcome-theme-${theme}`} lang={language} dir={language === "he" ? "rtl" : "ltr"}>
+        <HomeUXObserver surface="home" />
         <header className="welcome-nav home-first-nav" data-home-section="header">
           <strong dir="ltr">CARVIO</strong>
           <div className="home-first-nav-actions">
@@ -150,30 +152,30 @@ export function Landing({ workspace, fiveNav = false, signedIn = false }: Landin
                 event.currentTarget.querySelector("summary")?.focus();
               }
             }} onToggle={(event) => { if (event.currentTarget.open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}>
-              <summary><span>{homeSearchCopy[language].account.split(" / ")[0]}</span>{" / "}<span>{homeSearchCopy[language].account.split(" / ")[1]}</span></summary>
-              <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact /></div>
+              <summary data-ux-view="signup_impression_header" data-ux-action="signup_tap_header"><span>{homeSearchCopy[language].account.split(" | ")[0]}</span><span className="home-account-divider" aria-hidden="true">|</span><span>{homeSearchCopy[language].account.split(" | ")[1]}</span></summary>
+              <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact analyticsSource="header" /></div>
             </details>}
             <LanguageSwitcher workspace={workspace} publicLanding />
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
-          <div className="home-first-climb"><HeroClimb language={language} pausable summit /></div>
+          <div className="home-first-climb" data-home-section="climber"><HeroClimb language={language} pausable summit /></div>
           <h1 id="home-first-heading" data-home-section="hero">{homeSearchCopy[language].heading}</h1>
           <HomePublicSearch language={language} previousCountry={searchProfile.country} />
         </section>
         <div className="home-ordered-sections">
-          {!signedIn && <JobAlertsLanding language={language} lastSearch={searchProfile.lastSearchedAt ? searchProfile : undefined} />}
+          {!signedIn && <div className="home-radar-group"><JobAlertsLanding language={language} lastSearch={searchProfile.lastSearchedAt ? searchProfile : undefined} /><div data-home-section="whatsapp-inline"><WhatsAppChannelLink language={language} placement="inline" /></div></div>}
           {renderCareerToolsSection(workspace, "landing")}
           <section className="home-tracking" aria-label={language === "he" ? "מעקב מועמדויות" : "Application tracking"} data-home-section="tracking">
             {renderNextStepArea(workspace, "landing")}
-            <SampleApplicationsBoard language={language} allowSample={!signedIn} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
+            <SampleApplicationsBoard language={language} allowSample={!signedIn} onAddFirst={() => { if (!signedIn && !landingMine.length && signupDisclosure.current) { signupDisclosure.current.open = true; signupDisclosure.current.querySelector("summary")?.focus(); signupDisclosure.current.scrollIntoView({ behavior: "instant", block: "start" }); return; } enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
             {landingMine.length > 0 && <MySearchCharts language={language} applications={applications} onAddFirst={() => { enterWorkspace(); openQuickAdd(); }} />}
           </section>
           <ProfessionDirectory language={language} featured homepage />
           <MarketCharts language={language} />
-          <footer className="home-public-footer" data-home-section="footer">
-            <section className="home-channel-card" aria-labelledby="home-channel-title"><div><h2 id="home-channel-title">{language === "he" ? "CARVIO בוואטסאפ" : "CARVIO on WhatsApp"}</h2><p>{language === "he" ? "טיפים קצרים לחיפוש עבודה, קורות חיים וראיונות." : "Short tips on job search, CVs and interviews."}</p></div><WhatsAppChannelLink language={language} home /></section>
-            <nav aria-label={language === "he" ? "מידע וקישורים" : "Information and links"}><a href={`/privacy?lang=${language}`}>{language === "he" ? "פרטיות" : "Privacy"}</a><a href="mailto:carvio.team@gmail.com">{language === "he" ? "יצירת קשר" : "Contact"}</a><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a></nav>
+          <footer className="home-public-footer">
+            <section className="home-channel-card" data-home-section="whatsapp-footer" aria-labelledby="home-channel-title"><div><h2 id="home-channel-title">{language === "he" ? "משרות והזדמנויות גם בוואטסאפ" : "Jobs and opportunities on WhatsApp"}</h2><p>{language === "he" ? "הצטרפו לערוץ החינמי של CARVIO וקבלו עדכונים על משרות נבחרות." : "Join CARVIO’s free channel for updates on selected jobs."}</p></div><WhatsAppChannelLink language={language} placement="footer" /></section>
+            <nav data-home-section="footer" aria-label={language === "he" ? "מידע וקישורים" : "Information and links"}><a href={`/privacy?lang=${language}`}>{language === "he" ? "פרטיות" : "Privacy"}</a><a href="mailto:carvio.team@gmail.com">{language === "he" ? "יצירת קשר" : "Contact"}</a><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore a separate example workspace"}</a></nav>
           </footer>
         </div>
         {renderMobileNavigation(workspace, true, fiveNav)}

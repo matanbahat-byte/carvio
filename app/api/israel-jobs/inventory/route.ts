@@ -1,17 +1,19 @@
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { publicIsraelJobsIndex as israelJobsIndex, isReviewJobIndex } from '@/lib/israel-jobs-data';
+import { intakeJobs } from '@/lib/public-job-inventory';
 import { summarizeJobInventory } from '@/lib/daily-alert-inventory';
 
 import { searchIsraelJobs } from '@/lib/israel-jobs-index';
-import { homeFeaturedFields, HOME_FEATURED_FIELDS, homeInventory, verifiedHomeIndex } from '@/lib/home-search';
+import { homeFeaturedFields, HOME_FEATURED_FIELDS, homeInventory } from '@/lib/home-search';
 
-const inventory = summarizeJobInventory(israelJobsIndex);
+const summary = summarizeJobInventory(israelJobsIndex);
+const intake = intakeJobs(israelJobsIndex);
+const inventory = summary && summary.jobs ? { ...summary, firstSeenComplete: intake.complete, new24h: intake.complete ? intake.jobs.length : null } : null;
 let featuredFields: string[] | undefined;
 function getFeaturedFields() {
   if (!homeInventory(inventory)) return [];
   if (featuredFields) return featuredFields;
-  const current = verifiedHomeIndex(israelJobsIndex);
   featuredFields = homeFeaturedFields(HOME_FEATURED_FIELDS).filter(({ role }) =>
-    searchIsraelJobs(current, { role, exact: true, limit: 1 }).directTotal > 0,
+    searchIsraelJobs(israelJobsIndex, { role, exact: true, limit: 1 }).directTotal > 0,
   ).map(({ slug }) => slug);
   return featuredFields;
 }
@@ -20,7 +22,7 @@ export function GET(request: Request) {
   // Vercel's coarse country hint is used only for the initial default, never stored.
   const edgeCountry = request.headers.get('x-vercel-ip-country');
   const isHome = new URL(request.url).searchParams.get('home') === '1';
-  return Response.json({ inventory, countryHint: edgeCountry === 'IL' ? 'Israel' : '', ...(isHome ? { featuredFields: getFeaturedFields() } : {}) }, {
+  return Response.json({ inventory, ...(isReviewJobIndex ? { sample: true } : {}), countryHint: edgeCountry === 'IL' ? 'Israel' : '', ...(isHome ? { featuredFields: getFeaturedFields() } : {}) }, {
     headers: { 'Cache-Control': 'private, no-store' },
   });
 }

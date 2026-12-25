@@ -4,7 +4,7 @@ import { emitProductEvent } from "@/lib/product-analytics";
 /** Hands an employer job link to the workspace, which reads title, company and description from it and saves it to tracking. */
 export function SaveIndexedJob({ url, language, firstUse, reviewJob, source = "israel_jobs_index" }: { url: string; language: "he" | "en"; source?: "israel_jobs_index" | "job_radar"; reviewJob?: { role: string; company: string; location: string }; firstUse?: { role: string; company: string; location: string; workspaceUrl: string } }) {
   const he = language === "he";
-  return <button type="button" data-save-indexed-job className="inline-flex min-h-11 items-center rounded-xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2 text-sm font-bold text-[#0f766e]" onClick={() => {
+  return <button type="button" data-save-indexed-job data-ux-action={firstUse ? "job_save_attempt_results" : undefined} className="inline-flex min-h-11 items-center rounded-xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2 text-sm font-bold text-[#0f766e]" onClick={() => {
     try {
       sessionStorage.setItem("carvio.capture-handoff.v1", JSON.stringify(firstUse ? { url, language, quick: true, commit: true, indexed: true, firstUse: true, role: firstUse.role, company: firstUse.company, location: firstUse.location } : reviewJob ? { url, language, quick: true, indexed: true, role: reviewJob.role, company: reviewJob.company, location: reviewJob.location } : { url, language }));
       emitProductEvent("job_link_review_started", { method: source });

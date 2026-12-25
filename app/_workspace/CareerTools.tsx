@@ -7,7 +7,6 @@ import dynamic from "next/dynamic";
 import { reviewResumeText } from "@/lib/resume-review";
 import { extractJobRequirements, splitRequirementText } from "@/lib/job-requirements";
 import { Fragment } from "react";
-import { emitProductEvent } from '@/lib/product-analytics';
 import { ArrowUpRight, Check, ChevronDown, Copy, FileCheck2, FileText, Link2, LoaderCircle, MessagesSquare, Scale, Sparkles, Target, UploadCloud, X, WandSparkles, Wrench } from "lucide-react";
 
 import { Field } from "./SharedViews";
@@ -38,7 +37,6 @@ export function renderCareerToolsSection(workspace: RenderCareerToolsSectionProp
   const meta = careerToolMeta(language);
   const launch = (id: CareerTool, cvPath?: "match" | "studio") => {
     if (where === "landing") {
-      emitProductEvent("landing_cta_clicked", { method: cvPath ? `career_cv_${cvPath}` : `career_${id}`, screen: "home" });
       enterWorkspace();
     }
     switchView("tools"); openCareerTool(id, cvPath);
@@ -60,8 +58,8 @@ export function renderCareerToolsSection(workspace: RenderCareerToolsSectionProp
 
       </div>
       <div className="home-career-tools-grid">
-        {where === "landing" ? <>{cards.map(({ key, Icon, title, detail, onClick }) => <button type="button" className="home-career-tool" data-home-career-tool={key} onClick={onClick} key={key}><span className="home-career-tool-icon"><Icon aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></button>)}
-        <a href={`/find?lang=${language}#paste-job`} className="home-career-tool" data-landing-action="paste" onClick={() => emitProductEvent("landing_cta_clicked", { method: "add_by_job_link", screen: "home" })}><span className="home-career-tool-icon"><Link2 aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{he ? "הוספת משרה מקישור" : "Add a job by link"}</strong><small>{he ? "כבר יש לכם קישור למשרה?" : "Already have a job link?"}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></a></> : (HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
+        {where === "landing" ? <>{cards.map(({ key, Icon, title, detail, onClick }) => <button type="button" className="home-career-tool" data-home-career-tool={key} data-ux-action={key === "cv-entry" ? "tool_match_home" : key === "cv-studio" ? "tool_studio_home" : key === "interview" ? "tool_interview_home" : "tool_outreach_home"} onClick={onClick} key={key}><span className="home-career-tool-icon"><Icon aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{title}</strong><small>{detail}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></button>)}
+        <a href={`/find?lang=${language}#paste-job`} className="home-career-tool" data-landing-action="paste" data-ux-action="tool_paste_home"><span className="home-career-tool-icon"><Link2 aria-hidden="true" /></span><span className="home-career-tool-copy"><strong>{he ? "הוספת משרה מקישור" : "Add a job by link"}</strong><small>{he ? "כבר יש לכם קישור למשרה?" : "Already have a job link?"}</small></span><ArrowUpRight className="home-career-tool-arrow" aria-hidden="true" /></a></> : (HOME_TOOL_IDS.map(id => ({ id, ...careerToolMeta(language)[id] })) as { id: CareerTool; Icon: typeof MessagesSquare; title: string; detail: string }[]).map(({ id, Icon, title }) => (
           <button key={id} type="button" data-home-career-tool={id} className="home-career-tool" onClick={() => { launch(id); }}>
             <span className="home-career-tool-icon"><Icon aria-hidden="true" /></span>
             <span className="home-career-tool-copy"><strong>{title}</strong><small>{language === "he" ? (id === HOME_TOOL_IDS[0] ? "ליצור רושם ראשוני חזק" : id === HOME_TOOL_IDS[1] ? "להתכונן בביטחון" : "לגלות חוזקות ופערים") : (id === HOME_TOOL_IDS[0] ? "Make a stronger first impression" : id === HOME_TOOL_IDS[1] ? "Practice with confidence" : "Discover your strengths and gaps")}</small></span>

@@ -576,3 +576,25 @@ html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
   .home-first-hero .home-search-quick-slot { min-block-size: 118px; }
 }
 .home-search-browse-link { min-height: 44px; display: inline-flex; align-items: center; padding-inline: .45rem; color: var(--carvio-dark); font-size: .8rem; font-weight: 680; text-decoration: underline; text-underline-offset: .15em; }
+
+/* Keep conversion controls secondary to the search on short mobile screens. */
+.home-first-account summary { white-space: nowrap; gap: .24em; }
+.home-account-divider { color: #51736a; font-weight: 450; }
+@media (max-width: 375px) { .home-first-nav-actions .home-first-account summary { font-size: .69rem; padding-inline: .42rem; } }
+.home-search-new { display: inline; color: #15584d; text-decoration: underline; text-underline-offset: 2px; }
+.home-search-fresh-dot[data-fresh="false"] { background: #65877a; }
+.home-search-inventory[data-has-intake="true"] .home-search-new { margin-inline-start: .15rem; }
+.home-radar-group { display: grid; gap: .35rem; }
+.home-radar-group > .home-radar-card { margin: 0; }
+.home-channel-inline { margin-inline: .3rem; color: #17624e; text-decoration: underline; text-underline-offset: 3px; }
+.home-ordered-sections .home-career-tool-copy small { color: #38594f; }
+.home-ordered-sections .mkt .mkt-head { margin-block-end: .6rem; }
+.home-ordered-sections .mkt .mkt-eyebrow { display: none; }
+.home-ordered-sections .mkt-expand summary, .home-ordered-sections .mkt-home-actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .91rem; font-weight: 750; color: #15584d; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.home-ordered-sections .mkt-expand summary::before { content: '+'; margin-inline-end: .35em; }
+.home-ordered-sections .mkt-expand[open] summary::before { content: '−'; }
+.home-ordered-sections .mkt-home-actions { margin-block-start: .35rem; }
+.home-ordered-sections .mkt:has(.mkt-expand) { padding-block-end: .3rem; }
+.home-ordered-sections .mkt-legend { row-gap: .15rem; }
+.home-ordered-sections .mkt-legend button { min-block-size: 36px; }
+@media (pointer: coarse) { .home-ordered-sections .mkt-legend button { min-block-size: 42px; } }
