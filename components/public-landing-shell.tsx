@@ -21,13 +21,27 @@ export function PublicLandingShell({ discovery }: { discovery?: ReactNode }) {
       </div></header>
       <section className="home-first-hero">
         <div className="home-first-climb" aria-hidden="true"><div className="hero-climb">
-          {/* Same local poster and reserved dimensions as the hydrated landing. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/carvio-summit.webp" alt="" width="1008" height="364" decoding="async" />
         </div></div>
-        <h1><Localized field="heading" /></h1><p className="home-search-intro"><Localized field="intro" /></p>
-        {languages.map(lang => <a key={lang} className={`home-search-primary home-first-loading-action shell-${lang}`} href={`/find?lang=${lang}`} lang={lang}><Search size={19} aria-hidden="true" />{homeSearchCopy[lang].search}</a>)}
-        <p className="home-search-free"><ShieldCheck size={16} aria-hidden="true" /><Localized field="free" /></p>
+        <h1><Localized field="heading" /></h1>
+        {languages.map(lang => {
+          const he = lang === 'he', copy = homeSearchCopy[lang];
+          return <div className={`home-search home-loading-form shell-${lang}`} lang={lang} key={lang}>
+            <p className="home-search-intro">{copy.intro}</p>
+            <p className="home-search-inventory">{he ? 'חפשו לפי תפקיד ומדינה' : 'Find jobs by role and country'}</p>
+            <div className="home-search-form">
+              <div className="home-search-fields">
+                <label className="home-search-role" aria-hidden="true">{copy.role}<input type="search" disabled placeholder={he ? 'למשל: מנהל מוצר' : 'e.g. Product Manager'} /></label>
+                <label aria-hidden="true">{he ? 'מדינה' : 'Country'}<select disabled><option>{he ? 'בחירת מדינה' : 'Select'}</option></select></label>
+                <label aria-hidden="true">{he ? 'עיר (לא חובה)' : 'City (optional)'}<input disabled placeholder={he ? 'כל הערים' : 'Any city'} /></label>
+                <a className="home-search-primary home-first-loading-action" href={`/find?lang=${lang}`}><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? 'מחפשים…' : 'Searching…'}</span></a>
+              </div>
+              <p className="home-search-free"><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
+              <div className="home-search-quick-slot" aria-hidden="true" />
+            </div>
+          </div>;
+        })}
       </section>
     </main>
     {discovery && <div className="access-shell-discovery px-5">{discovery}</div>}

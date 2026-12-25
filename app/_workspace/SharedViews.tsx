@@ -308,7 +308,6 @@ type RenderMobileNavigationProps = WorkspaceProps<
   | "copy"
   | "demoMode"
   | "enterWorkspace"
-  | "insightPanel"
   | "language"
   | "navigateToSection"
   | "openCloudAccount"
@@ -321,14 +320,13 @@ type RenderMobileNavigationProps = WorkspaceProps<
   | "switchView"
 >;
 
-export function renderMobileNavigation(workspace: RenderMobileNavigationProps["workspace"], isLanding: boolean, fiveNav = false) {
+export function renderMobileNavigation(workspace: RenderMobileNavigationProps["workspace"], isLanding: boolean) {
   const {
     activeView,
     cloudAccountStatus,
     copy,
     demoMode,
     enterWorkspace,
-    insightPanel,
     language,
     navigateToSection,
     openCloudAccount,
@@ -342,10 +340,8 @@ export function renderMobileNavigation(workspace: RenderMobileNavigationProps["w
   } = workspace;
 
   const openMobileView = (view: AppView) => {
-    if (fiveNav) { try { sessionStorage.setItem("carvio.qa-nav", "five"); } catch { /* optional comparison continuity */ } }
-    else { try { sessionStorage.removeItem("carvio.qa-nav"); } catch { /* optional comparison continuity */ } }
-    if (fiveNav && isLanding && view === "home") { window.scrollTo({ top: 0 }); return; }
-    if (fiveNav && isLanding && view === "search") { document.querySelector<HTMLInputElement>('[data-home-public-search] input[name="q"]')?.focus(); return; }
+    if (isLanding && view === "home") { window.scrollTo({ top: 0 }); return; }
+    if (isLanding && view === "search") { document.querySelector<HTMLInputElement>('[data-home-public-search] input[name="q"]')?.focus(); return; }
     if (isLanding) enterWorkspace();
     switchView(view);
   };
@@ -361,25 +357,24 @@ export function renderMobileNavigation(workspace: RenderMobileNavigationProps["w
       document.getElementById("job-alerts")?.scrollIntoView({ block: "start" });
       return;
     }
-    if (demoMode) { window.location.assign(`/?lang=${language}&nav=five#job-alerts`); return; }
+    if (demoMode) { window.location.assign(`/?lang=${language}#job-alerts`); return; }
     const scrollToRadar = () => { const target = document.getElementById("workspace-radar"); if (target) { target.scrollIntoView({ block: "start" }); target.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true }); } };
     if (!document.getElementById("workspace-radar")) { switchView("home"); requestAnimationFrame(() => requestAnimationFrame(scrollToRadar)); }
     else scrollToRadar();
   };
   return (
     <>
-    <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav" data-nav-variant={fiveNav ? "five" : "six"}>
+    <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav" data-nav-variant="five">
       {([
-        ["home", House, isLanding ? (language === "he" ? "בית" : "Home") : copy.overview],
-        ["search", Search, isLanding ? (language === "he" ? "חיפוש" : "Search") : copy.search],
+        ["home", House, language === "he" ? "בית" : "Home"],
+        ["search", Search, language === "he" ? "חיפוש" : "Search"],
         ["applications", BriefcaseBusiness, copy.applications],
-        ["networking", Users2, copy.networking],
-                ] as [AppView, typeof House, string][]).filter(([view]) => !fiveNav || view !== "networking").map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
-      {fiveNav ? <button type="button" data-nav-alerts onClick={openAlerts}><Bell className="h-5 w-5" aria-hidden="true" /><span>{language === "he" ? "התראות" : "Alerts"}</span></button> : <button aria-current={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "page" : undefined} className={!isLanding && !showMobileMore && activeView === "more" && insightPanel === "analytics" ? "calm-mobile-tab-active" : ""} data-insights-tab onClick={openInsights} type="button"><BarChart3 className="h-5 w-5" /><span>{language === "he" ? "תובנות" : "Insights"}</span></button>}
-      <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || (activeView === "more" && insightPanel !== "analytics"))) ? "calm-mobile-tab-active" : ""} onClick={() => { try { if (fiveNav) sessionStorage.setItem("carvio.qa-nav", "five"); else sessionStorage.removeItem("carvio.qa-nav"); } catch { /* optional */ } setShowMobileMore((current) => !current); }} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
+      ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
+      <button type="button" data-nav-alerts onClick={openAlerts}><Bell className="h-5 w-5" aria-hidden="true" /><span>{language === "he" ? "התראות" : "Alerts"}</span></button>
+      <button aria-expanded={showMobileMore} className={showMobileMore || (!isLanding && (activeView === "tools" || activeView === "networking" || activeView === "more")) ? "calm-mobile-tab-active" : ""} onClick={() => setShowMobileMore((current) => !current)} type="button"><Menu className="h-5 w-5" /><span>{language === "he" ? "עוד" : "More"}</span></button>
 
     </nav>
-    {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => openMobileView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button>{fiveNav && <button onClick={() => { setShowMobileMore(false); openMobileView("networking"); }} type="button"><Users2 className="h-5 w-5" aria-hidden="true" /><span><strong>{copy.networking}</strong></span></button>}<button onClick={fiveNav ? openInsights : () => openMobileView("more")} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => { if (isLanding) enterWorkspace(); openCloudAccount("mobile_more"); }} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => { if (isLanding) enterWorkspace(); navigateToSection("preferences"); }} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
+    {showMobileMore && <div className="mobile-more-menu"><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowQuickAdd(true); }} type="button"><Plus className="h-5 w-5" /><span><strong>{language === "he" ? "הוספה מהירה" : "Quick add"}</strong></span></button><button onClick={() => { if (isLanding) enterWorkspace(); setShowMobileMore(false); setShowCommandBar(true); }} type="button"><Search className="h-5 w-5" /><span><strong>{language === "he" ? "חיפוש או מעבר מהיר" : "Search or jump"}</strong><small>{language === "he" ? "חיפוש בכל סביבת העבודה" : "Search across your workspace"}</small></span></button><button onClick={() => openMobileView("tools")} type="button"><Wrench className="h-5 w-5" /><span><strong>{copy.tools}</strong><small>{language === "he" ? "הודעות, פוסטים וקורות חיים" : "Messages, posts and CV"}</small></span></button><button data-mobile-more-networking onClick={() => { setShowMobileMore(false); openMobileView("networking"); }} type="button"><Users2 className="h-5 w-5" aria-hidden="true" /><span><strong>{copy.networking}</strong></span></button><button data-mobile-more-insights onClick={openInsights} type="button"><BarChart3 className="h-5 w-5" /><span><strong>{copy.insights}</strong><small>{language === "he" ? "תובנות והפעולה הבאה" : "Insights and next actions"}</small></span></button>{!demoMode && <button onClick={() => { if (isLanding) enterWorkspace(); openCloudAccount("mobile_more"); }} type="button"><Cloud className="h-5 w-5" /><span><strong>{language === "he" ? "חשבון וסנכרון בענן" : "Account and cloud sync"}</strong><small>{cloudAccountStatus.email ? (language === "he" ? `מחוברים: ${cloudAccountStatus.email}` : `Signed in: ${cloudAccountStatus.email}`) : (language === "he" ? "כניסה במייל וגיבוי בין מכשירים" : "Email sign-in and cross-device backup")}</small></span></button>}<button onClick={() => { if (isLanding) enterWorkspace(); navigateToSection("preferences"); }} type="button"><Settings className="h-5 w-5" /><span><strong>{language === "he" ? "הגדרות וגיבוי" : "Settings and backup"}</strong><small>{language === "he" ? "שפה, תצוגה והמידע שלכם" : "Language, appearance and your data"}</small></span></button></div>}
 
     </>
   );

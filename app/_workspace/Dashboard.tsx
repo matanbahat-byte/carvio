@@ -122,7 +122,7 @@ type LandingProps = WorkspaceProps<
   | "theme"
 >;
 
-export function Landing({ workspace, fiveNav = false, signedIn = false }: LandingProps & { fiveNav?: boolean; signedIn?: boolean }) {
+export function Landing({ workspace, signedIn = false }: LandingProps & { signedIn?: boolean }) {
   const {
     applications,
     demoMode,
@@ -178,7 +178,7 @@ export function Landing({ workspace, fiveNav = false, signedIn = false }: Landin
             <nav data-home-section="footer" aria-label={language === "he" ? "מידע וקישורים" : "Information and links"}><a href={`/privacy?lang=${language}`}>{language === "he" ? "פרטיות" : "Privacy"}</a><a href="mailto:carvio.team@gmail.com">{language === "he" ? "יצירת קשר" : "Contact"}</a><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore a separate example workspace"}</a></nav>
           </footer>
         </div>
-        {renderMobileNavigation(workspace, true, fiveNav)}
+        {renderMobileNavigation(workspace, true)}
       </main>
   );
 }

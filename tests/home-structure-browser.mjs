@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.CARVIO_PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.env.CARVIO_BASE_URL || 'http://127.0.0.1:3222');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
-const compare = process.env.CARVIO_TEST_FIVE_NAV === '1';
 const browser = await chromium.launch({ headless: true });
 const order=['header','climber','hero','trust','search','free-search','quick-search','radar','whatsapp-inline','tools','tracking','professions','insights','whatsapp-footer','footer'];
 const pages=[];
@@ -25,7 +24,7 @@ async function device(lang, viewport, fixture={}) {
 try {
  for(const lang of ['he','en']) {
   const {ctx,p}=await device(lang,{width:320,height:568});
-  await p.goto(`${base}?lang=${lang}&nav=six`);
+  await p.goto(`${base}?lang=${lang}`);
   await p.locator('.carvio-welcome [data-home-inventory="verified"]').waitFor();
   const metrics=await p.evaluate(()=>{
    const r=s=>document.querySelector(s).getBoundingClientRect();
@@ -52,31 +51,27 @@ try {
   assert.equal(new Set([...raw.matchAll(/href="(\/israel-jobs\/[a-z0-9-]+)(?:\?[^"<>]*)?"/g)].map(m=>m[1])).size,17);
   await ctx.close();
   const ret=await device(lang,{width:390,height:844},{country:'United States',seed:true});
-  await ret.p.goto(`${base}?lang=${lang}&nav=${compare?'five':'six'}`);
+  await ret.p.goto(`${base}?lang=${lang}`);
   await ret.p.locator('.carvio-welcome').waitFor();
   assert.equal(await ret.p.locator('select[name=country]').inputValue(),'United States');
-  if(compare) {
-    assert.equal(await ret.p.locator('.calm-mobile-nav').getAttribute('data-nav-variant'),'five');
-    assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
-    await ret.p.locator('[data-nav-alerts]').click();
-    assert.equal(await ret.p.locator('#job-alerts summary').evaluate(el=>el===document.activeElement),true);
-  }else await ret.p.locator('#job-alerts summary').click();
+  assert.equal(await ret.p.locator('.calm-mobile-nav').getAttribute('data-nav-variant'),'five');
+  assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
+  await ret.p.locator('[data-nav-alerts]').click();
+  assert.equal(await ret.p.locator('#job-alerts summary').evaluate(el=>el===document.activeElement),true);
   const prefill=await ret.p.locator('#job-alerts form input').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.value));
   assert.deepEqual(prefill,['Data Analyst','United States','Boston']);
   await ret.p.locator('.home-search-form input[name=q]').focus();
   await ret.p.locator('.calm-mobile-nav').waitFor({state:'hidden'});
   await ret.p.locator('.home-search-form input[name=q]').blur();
   await ret.p.locator('.calm-mobile-nav').waitFor({state:'visible'});
-  if(compare){
-    await ret.p.locator('.calm-mobile-nav button').last().click();
-    await ret.p.locator('.mobile-more-menu button').filter({hasText:/Networking|נטוורקינג/}).click();
-    await ret.p.locator('#networking').waitFor({state:'visible'});
-    assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
-    await ret.p.locator('.calm-mobile-nav button').last().click();
-    await ret.p.locator('.mobile-more-menu button').filter({hasText:/Insights|תובנות/}).click();
-    await ret.p.locator('.calm-mobile-nav button').last().waitFor();
-    assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
-  }
+  await ret.p.locator('.calm-mobile-nav button').last().click();
+  await ret.p.locator('.mobile-more-menu button').filter({hasText:/Networking|נטוורקינג/}).click();
+  await ret.p.locator('#networking').waitFor({state:'visible'});
+  assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
+  await ret.p.locator('.calm-mobile-nav button').last().click();
+  await ret.p.locator('.mobile-more-menu button').filter({hasText:/Insights|תובנות/}).click();
+  await ret.p.locator('.calm-mobile-nav button').last().waitFor();
+  assert.equal(await ret.p.locator('.calm-mobile-nav button').count(),5);
   await ret.ctx.close();
   const quick=await device(lang,{width:390,height:844},{country:'United States'});
   await quick.p.goto(`${base}?lang=${lang}`);
@@ -90,5 +85,5 @@ try {
   await quick.ctx.close();
  }
  assert.deepEqual(pages.flatMap(x=>x.errors),[]);
- console.log('PASS: EN/HE guest order, 320px clearance, 17 crawlable links, one progressive Radar, return prefill, five tools, labeled tracking, disclosures and both mobile navigation options.');
+ console.log('PASS: EN/HE guest order, 320px clearance, 17 crawlable links, one progressive Radar, return prefill, five tools, labeled tracking, disclosures and fixed five-item mobile navigation.');
 } finally { await browser.close(); }

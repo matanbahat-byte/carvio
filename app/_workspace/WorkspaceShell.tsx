@@ -2,7 +2,6 @@ import { PublicLandingShell } from "@/components/public-landing-shell";
 import { RadarAttribution } from "@/components/radar-attribution";
 import Image from "next/image";
 import { useSignedInWorkspace } from "@/components/workspace-access";
-import { useSyncExternalStore } from 'react';
 import { ArrowUp, BarChart3, BriefcaseBusiness, CheckCircle2, House, Plus, Search, Settings, Users2, X, Wrench } from "lucide-react";
 
 import { ApplicationDetails, InterviewPreparationDialog } from "./ApplicationDetails";
@@ -21,18 +20,9 @@ import { useWorkspace } from "./useWorkspace";
 import { AppView, LANGUAGE_KEY, isActiveApplicationStatus } from "./WorkspaceModel";
 import { WritingTools } from "./WritingTools";
 
-function alternateNavigation() {
-  if (process.env.NEXT_PUBLIC_CARVIO_NAV_COMPARE !== "true") return false;
-  const variant = new URLSearchParams(window.location.search).get("nav");
-  if (variant === "five" || variant === "six") return variant === "five";
-  try { return sessionStorage.getItem("carvio.qa-nav") === "five"; } catch { return false; }
-}
-const noNavSubscription = () => () => {};
-
 export function WorkspaceShell() {
   const workspace = useWorkspace();
   const signedIn = useSignedInWorkspace();
-  const fiveNav = useSyncExternalStore(noNavSubscription, alternateNavigation, () => false);
   const {
     activeView,
     applications,
@@ -66,7 +56,7 @@ export function WorkspaceShell() {
   }
 
   const firstSaveInvite = renderFirstSaveInvite(workspace);
-  if (showLanding) return <Landing workspace={workspace} fiveNav={fiveNav} signedIn={signedIn} />;
+  if (showLanding) return <Landing workspace={workspace} signedIn={signedIn} />;
 
   const onInsights = activeView === "more" && insightPanel === "analytics";
   const jobRadarEl = renderJobRadar(workspace);
@@ -117,7 +107,7 @@ export function WorkspaceShell() {
         <FeedbackCard workspace={workspace} />
       </div>
 
-      {renderMobileNavigation(workspace, false, fiveNav)}
+      {renderMobileNavigation(workspace, false)}
 
       {notice && <div aria-atomic="true" aria-live="polite" className="toast" role="status"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" /><span>{notice}</span>{offerClosureUndo && <button className="toast-undo" onClick={undoOfferClosure} type="button">{language === "he" ? "ביטול" : "Undo"}</button>}<button aria-label={language === "he" ? "סגירת ההודעה" : "Dismiss notification"} className="ml-1 rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={() => { setNotice(""); setOfferClosureUndo(null); }} type="button"><X className="h-4 w-4" /></button></div>}
 

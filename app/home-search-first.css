@@ -212,7 +212,9 @@ html[data-lang="he"] .home-first-loading { direction: rtl; font-family: var(--fo
 html[data-lang="he"] .home-first-loading .shell-he { display: inline; }
 html[data-lang="he"] .home-first-loading .shell-en { display: none; }
 html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
-.home-first-loading-action { display: flex; width: min(100%, 18rem); margin-inline: auto; }
+.home-first-loading .home-first-loading-action { display: grid; grid-template-columns: auto auto; justify-content: center; text-decoration: none; }
+html[data-lang="he"] .home-first-loading .home-loading-form.shell-he { display: block; }
+.home-first-loading input:disabled, .home-first-loading select:disabled { opacity: 1; }
 @media (min-width: 840px) {
   .home-search-fields { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: .75rem; }
   .home-search-fields .home-search-role, .home-search-fields .home-search-primary { grid-column: auto; }
@@ -394,7 +396,7 @@ html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
 .home-search-featured button:hover, .home-search-resume:hover { background: var(--carvio-mint); }
 .home-search-quick-slot { margin-block-start: .4rem; }
 .home-first-nav :focus-visible, .home-first-hero :focus-visible { outline-color: var(--carvio-dark); }
-.home-first-loading .home-first-loading-action { margin-block-start: .65rem; }
+
 @media (min-width: 768px) {
   .home-first-climb { height: clamp(145px, 17vw, 180px); }
   .home-first-climb .hero-climb { width: 575px; }
@@ -473,12 +475,7 @@ html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
   /* Fixed navigation must yield to input and select focus, including on a 320px screen. */
   body:has(.carvio-welcome :is(input,select,textarea):focus) .carvio-welcome .calm-mobile-nav { display: none !important; }
 }
-@media (max-width: 767px) {
-  /* Give the two longest labels more room without reducing any target below 44px. */
-  .carvio-welcome .calm-mobile-nav:has([data-insights-tab]) {
-    grid-template-columns: minmax(44px,.86fr) minmax(44px,.93fr) minmax(44px,1.24fr) minmax(44px,1.20fr) minmax(44px,.93fr) minmax(44px,.86fr) !important;
-  }
-}
+.home-first-loading .home-first-nav { margin-block-end: 0; }
 
 /* Guest homepage hierarchy. Keep the approved climber size and search touch targets. */
 .home-ordered-sections { width: min(100%, 58rem); margin-inline: auto; display: grid; gap: clamp(14px, 3.4vw, 26px); text-align: start; }
@@ -598,3 +595,7 @@ html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
 .home-ordered-sections .mkt-legend { row-gap: .15rem; }
 .home-ordered-sections .mkt-legend button { min-block-size: 36px; }
 @media (pointer: coarse) { .home-ordered-sections .mkt-legend button { min-block-size: 42px; } }
+
+@media (max-width: 767px) {
+  .home-first-loading .home-first-nav { height: 44px; }
+}
