@@ -382,9 +382,12 @@ html[data-lang="he"] .home-first-loading a.shell-he { display: flex; }
 }
 .home-search-primary:hover { background: var(--carvio-hover); }
 .home-search-primary:active { background: var(--carvio-dark); }
-.home-search-cta-pending { display: none; }
-.home-search-form[aria-busy="true"] .home-search-cta-label { display: none; }
-.home-search-form[aria-busy="true"] .home-search-cta-pending { display: inline; }
+/* Keep both labels in the same reserved cell so a slow response cannot resize the form. */
+.home-search-fields button[data-landing-action="search"] { display: grid; grid-template-columns: auto auto; justify-content: center; }
+.home-search-cta-label, .home-search-cta-pending { grid-area: 1 / 2; }
+.home-search-cta-pending { visibility: hidden; }
+.home-search-form[aria-busy="true"] .home-search-cta-label { visibility: hidden; }
+.home-search-form[aria-busy="true"] .home-search-cta-pending { visibility: visible; }
 .home-search-free { margin-block-start: .48rem; color: var(--carvio-muted); font-size: 13px; font-weight: 560; }
 .home-search-featured-title, .home-search-featured-hint { color: var(--carvio-muted); }
 .home-search-featured button, .home-search-resume { padding-inline: .65rem; background: var(--carvio-wash); border-color: #cce6df; color: var(--carvio-dark); font-size: .81rem; font-weight: 560; }

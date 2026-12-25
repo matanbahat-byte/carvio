@@ -88,7 +88,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
           <input name="city" dir="auto" list={destination === 'Israel' ? citySuggestions : undefined} maxLength={80} autoComplete="off" placeholder={he ? 'כל הערים' : 'Any city'} />
         </label>
         <datalist id={citySuggestions}>{Object.entries(cities).map(([local, en]) => <option key={en} value={he ? local : en} />)}</datalist>
-        <button className="home-search-primary" type="submit" aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? "מחפשים…" : "Searching…"}</span></button>
+        <button className="home-search-primary" type="submit" aria-label={copy.search} aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? "מחפשים…" : "Searching…"}</span></button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
       <div className="home-search-quick-slot">{featured.length > 0 && <div className="home-search-featured">
