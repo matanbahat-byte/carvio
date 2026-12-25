@@ -154,8 +154,8 @@ export function HomeProductDemo({ language }: { language: Lang }) {
   };
   return <>
     <button ref={launcher} type="button" data-product-demo-launcher aria-haspopup="dialog" onClick={open}
-      className="mx-auto inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-bold text-teal-800 underline decoration-teal-600/50 underline-offset-4 hover:text-teal-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800" dir={he ? "rtl" : "ltr"}>
-      <span aria-hidden="true">▶</span>{t(`איך CARVIO עובד? צפו ב־${DURATION} שניות`,`See CARVIO in action in ${DURATION} seconds`)}
+      className="mx-auto inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50 hover:text-teal-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800" dir={he ? "rtl" : "ltr"}>
+      <span aria-hidden="true" className="text-[0.7rem]">▶</span>{t(`איך זה עובד? • ${DURATION} שניות`,`See how it works • ${DURATION} sec`)}
     </button>
     {layout && createPortal(<dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId} lang={language} dir={he ? "rtl" : "ltr"}
       className={`fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.25rem)] overflow-auto overscroll-contain rounded-2xl border border-teal-100 bg-white p-3 text-start text-[#102e28] shadow-2xl backdrop:bg-[#102e28]/75 sm:p-5 ${layout === "mobile" ? "max-w-sm" : "max-w-4xl"}`}
