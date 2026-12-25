@@ -6,17 +6,9 @@ import "./hero-climb.css";
 /**
  * Decorative home-page hero animation: a person climbs a mint peak and plants the CARVIO flag.
  * Loops while visible: the picture fades out after the flag is planted, then the climb restarts and fades in.
- * Reduced motion shows the final still only. The media box has a fixed aspect ratio and is absolutely
- * positioned, so nothing shifts while it loads. Its height is aligned to the green headline line, so the
- * climber and flag sit at the same place relative to the text in English and Hebrew, on desktop and mobile.
+ * Reduced motion shows the final still only. A fixed aspect ratio reserves space between the
+ * signup button and headline, with the same placement in Hebrew and English.
  */
-// The planted flag cloth ends at this fraction of the frame height. The picture is placed so that line sits
-// just above the headline block (above the small kicker pill when it is shown), so the CARVIO lettering on the
-// flag is not hidden behind the headline text.
-// The frame is anchored with its bottom edge just above the headline block (above the small kicker pill
-// when it is shown), so the climb never overlaps the headline text in either language.
-const FRAME_BOTTOM = 1;
-const FLAG_GAP_PX = 12;
 const HOLD_MS = 1300;
 const FADE_MS = 650;
 
@@ -32,32 +24,6 @@ export function HeroClimb({ language }: { language: "he" | "en" }) {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-
-  useEffect(() => {
-    const box = boxRef.current;
-    const copy = box?.closest(".welcome-copy") as HTMLElement | null;
-    if (!box || !copy) return;
-    const align = () => {
-      const heading = copy.querySelector("h1") as HTMLElement | null;
-      if (!heading) return;
-      const kicker = heading.previousElementSibling as HTMLElement | null;
-      const anchor = kicker && kicker !== box && kicker.getBoundingClientRect().height > 0 ? kicker : heading;
-      const copyRect = copy.getBoundingClientRect();
-      const anchorRect = anchor.getBoundingClientRect();
-      if (!anchorRect.height) return;
-      const top = anchorRect.top - copyRect.top - FLAG_GAP_PX - box.offsetHeight * FRAME_BOTTOM;
-      box.style.setProperty("--hero-top", `${Math.round(top)}px`);
-    };
-    align();
-    window.addEventListener("resize", align);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
-    observer?.observe(copy);
-    void document.fonts?.ready.then(align);
-    return () => {
-      window.removeEventListener("resize", align);
-      observer?.disconnect();
-    };
-  }, [language, reduced]);
 
   useEffect(() => {
     const video = videoRef.current;

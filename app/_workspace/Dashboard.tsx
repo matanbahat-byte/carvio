@@ -152,6 +152,7 @@ export function Landing({ workspace }: LandingProps) {
           </div>
         <section className="welcome-hero">
           <div className="welcome-copy">
+            <HeroClimb language={language} />
             <h1>{language === "he" ? "בואו נמצא את העבודה הבאה שלכם" : "Let’s find your next job"}</h1>
             <p className="welcome-value-line">{language === "he" ? "חיפוש משרות, התאמת קורות חיים וניהול חיפוש העבודה במקום אחד. הכל בחינם." : "Search jobs, match your CV and track applications in one place. All free."}</p>
             <HomePublicSearch language={language} />
@@ -165,7 +166,7 @@ export function Landing({ workspace }: LandingProps) {
             </div>
             <a className="welcome-alerts-link" href="#job-alerts">{language === "he" ? "התראות משרות במייל בחינם" : "Free job alerts by email"}</a>
             <div className="my-3 flex justify-center"><WhatsAppChannelLink language={language} /></div>
-            <HeroClimb language={language} /><SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
+            <SampleApplicationsBoard language={language} onAddFirst={() => { emitProductEvent("landing_cta_clicked", { method: "sample_board_add" }); enterWorkspace(); openQuickAdd(); }} mine={landingMine} onOpenRow={(applicationId) => { emitProductEvent("next_step_opened", { screen: "landing_board" }); enterWorkspace(); setShowSmartCapture(false); switchView("applications"); setWorkspaceApplicationId(applicationId); }} />
           </div>
 
           <div className="welcome-career-tools">{renderCareerToolsSection(workspace, "landing")}</div>
