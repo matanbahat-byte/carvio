@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {ISRAEL_PROFESSIONS} from '../lib/israel-job-professions.ts';
 import {JOBS_HUB, PILOT_COPY, SEO_ORIGIN, jobsAlternates, jobsUrl} from '../lib/israel-jobs-seo.ts';
 
+import { isPhase3Slug, phase3Copy, phase3SearchHref } from '../lib/seo-phase3.ts';
+
 const base = process.env.CARVIO_SEO_BASE_URL;
 if (!base) throw Error('Set CARVIO_SEO_BASE_URL');
 const bot = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
@@ -42,20 +44,22 @@ for (const lang of ['he','en']) {
     const related = metas(page.body, 'a').filter(a => /\bdata-related-profession\b/.test(a));
     assert.ok(related.length >= 3 && related.length <= 5, p);
     for (const a of related) assert.ok(ISRAEL_PROFESSIONS.some(r => r.slug !== slug && attr(a, 'href') === jobsUrl(`${JOBS_HUB}/${r.slug}`, lang)), p);
-    if (PILOT_COPY[slug]) {
+    if (PILOT_COPY[slug] || isPhase3Slug(slug)) {
       assert.ok(page.body.includes('BreadcrumbList') && page.body.includes('data-pilot-alert-entry') && page.body.includes('data-pilot-jobs-count'), p);
-      assert.ok(page.body.includes(PILOT_COPY[slug][lang].heading), p);
+      const copy = isPhase3Slug(slug) ? phase3Copy(slug, lang) : PILOT_COPY[slug][lang];
+      assert.ok(page.body.includes(copy.heading), p);
       assert.ok(!page.body.includes('"@type":"JobPosting"'), p);
-      if (slug === 'product-designer') {
-        const {title, description, question} = PILOT_COPY[slug][lang];
+      if (isPhase3Slug(slug)) {
+        const {title, description, question} = copy;
         assert.ok(page.body.includes(`<title>${title.replaceAll('&', '&amp;')}</title>`), `${p} ${lang} editorial title`);
         assert.ok(metas(page.body, 'meta').some(m => attr(m, 'name') === 'description' && attr(m, 'content') === description), `${p} ${lang} description`);
-        assert.ok(page.body.includes(question), `${p} ${lang} portfolio FAQ`);
-        const cta = `/find?lang=${lang}&q=Product+Designer&country=Israel&radar=profession#job-radar-search`;
+        assert.ok(page.body.includes(question), `${p} ${lang} role FAQ`);
+        assert.ok(page.body.includes('data-phase3-freshness') && page.body.includes('data-phase3-breakdown'), `${p} ${lang} dataset caveats and freshness`);
+        const cta = phase3SearchHref(slug, lang, true);
         assert.ok(links(page.body).includes(cta), `${p} ${lang} scoped Radar handoff`);
         const search = await get(cta.split('#')[0]);
         assert.ok(robotFlag(search) && search.body.includes('id="job-radar-search"'), `${p} ${lang} anchored search noindex`);
-        const ordinarySearch = await get(`/find?lang=${lang}&q=Product+Designer&country=Israel`);
+        const ordinarySearch = await get(phase3SearchHref(slug, lang, false));
         assert.ok(!ordinarySearch.body.includes('id="job-radar-search"'), `${p} ${lang} ordinary search unchanged`);
       } else {
         assert.ok(!links(page.body).some(h => h?.includes('radar=profession')), `${p} no Designer offer`);

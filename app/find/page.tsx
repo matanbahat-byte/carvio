@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { jobsAlternates, seoLanguage } from "@/lib/israel-jobs-seo";
+import { isPhase3RadarEntry } from "@/lib/seo-phase3";
 import { headers } from "next/headers";
 import { guestGateway } from "@/lib/guest-gateway";
 import { advancedPublicSearchEnabled,runPublicIndexLookup } from "@/lib/advanced-analytics-transport-server";
@@ -50,9 +51,9 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const sorted=[...routes].sort((a,b)=>({linkedin:0,indeed:1,google:2}[a.id]-{linkedin:0,indeed:1,google:2}[b.id]));
  const switchParams = new URLSearchParams({ lang: he ? "en" : "he", ...(q ? { q } : {}), ...(country ? { country } : {}), ...(city ? { city } : {}), ...(typeof p.searchedAt === "string" ? { searchedAt: p.searchedAt } : {}) });
  const searchedAt = typeof p.searchedAt === "string" && Number.isFinite(Date.parse(p.searchedAt)) ? new Date(p.searchedAt).toISOString() : "";
- const productDesignRadar = p.radar === 'profession' && q === 'Product Designer' && profile.country === 'Israel' && !city;
+ const professionRadar = isPhase3RadarEntry(q, profile.country, city, p.radar);
  const radar = <JobRadar key={searchedAt || q} language={language} profile={profile} contextOffer />;
- const radarOffer = productDesignRadar ? <div id="job-radar-search" className="scroll-mt-4">
+ const radarOffer = professionRadar ? <div id="job-radar-search" className="scroll-mt-4">
    {radar}
    <div className="mx-auto max-w-5xl px-4 pb-2 text-sm"><Link className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={`/radar/preferences?lang=${language}`}>{t("כבר יש לכם התראות? ניהול ההעדפות", "Already getting alerts? Manage preferences")}</Link></div>
  </div> : radar;

@@ -6,6 +6,17 @@ import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professions';
 import { JOBS_HUB, SEO_ORIGIN, PILOT_COPY, jobsAlternates, jobsUrl, relatedProfessions, seoLanguage } from '@/lib/israel-jobs-seo';
 import { professionResult } from '@/lib/israel-profession-pilot';
+import { isPhase3Slug, phase3Copy, phase3Inventory, phase3SearchHref, phase3CityLabels, type Phase3Slug } from '@/lib/seo-phase3';
+
+// The committed snapshot cannot change during this process. Max five entries.
+const phase3Cache = new Map<Phase3Slug, ReturnType<typeof phase3Inventory>>();
+function phase3Result(slug: Phase3Slug) {
+  const cached = phase3Cache.get(slug);
+  if (cached) return cached;
+  const result = phase3Inventory(israelJobsIndex, slug);
+  phase3Cache.set(slug, result);
+  return result;
+}
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { FollowCompany } from '@/components/follow-company';
 
@@ -17,7 +28,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { slug } = await params; const p = professionBySlug(slug); if (!p) return {};
   const language = seoLanguage((await searchParams).lang);
   const he = language === 'he';
-  const copy = PILOT_COPY[p.slug]?.[language];
+  const copy = isPhase3Slug(p.slug) ? phase3Copy(p.slug, language) : PILOT_COPY[p.slug]?.[language];
   const n = copy ? null : professionResult(p.role, false).total;
   const title = copy?.title ?? (he ? `משרות ${p.he} בישראל | CARVIO` : `${p.en} jobs in Israel | CARVIO`);
   const description = copy?.description ?? (he ? `${n} משרות ${p.he} פתוחות, ישירות מאתרי הקריירה של החברות בישראל. חינם, בלי הרשמה.` : `${n} open ${p.en} jobs straight from Israeli company career pages. Free, no sign-up.`);
@@ -29,8 +40,10 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const { slug } = await params; const p = professionBySlug(slug); if (!p) notFound();
   const language = seoLanguage((await searchParams).lang); const he = language === 'he';
   const t = (a: string, b: string) => (he ? a : b);
-  const copy = PILOT_COPY[p.slug]?.[language];
-  const result = professionResult(p.role, !!copy);
+  const copy = isPhase3Slug(p.slug) ? phase3Copy(p.slug, language) : PILOT_COPY[p.slug]?.[language];
+  const phase3Slug = isPhase3Slug(p.slug) ? p.slug : null;
+  const market = phase3Slug ? phase3Result(phase3Slug) : null;
+  const result = market ? { ...market, companies: market.companies.length } : professionResult(p.role, !!copy);
   const displayedJobs = result.jobs.slice(0, 50);
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
   const date = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
@@ -46,10 +59,10 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
     { '@type': 'ListItem', position: 1, name: directoryLabel, item: SEO_ORIGIN + hub },
     { '@type': 'ListItem', position: 2, name: heading, item: shareUrl },
   ] } : null;
-  const isProductDesigner = slug === 'product-designer';
-  const designerAlertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel', radar: 'profession' })}#job-radar-search`;
-  const alertScope = t('עיצוב מוצר (UX/UI)', 'Product Designer (UX/UI)');
+  const phase3Search = phase3Slug ? phase3SearchHref(phase3Slug, language, false) : null;
+  const phase3Alert = phase3Slug ? phase3SearchHref(phase3Slug, language, true) : null;
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
+  const updatedFull = new Intl.DateTimeFormat(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(israelJobsIndex.generatedAt));
   const companyExamples = [...new Set(displayedJobs.map(job => job.company))].slice(0, 4);
   const locationExamples = [...new Set(displayedJobs.map(job => job.location))].slice(0, 3);
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8" data-profession={slug}>
@@ -69,14 +82,26 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
           <p className="mt-1 text-sm text-[#526b63]">{t('הזמינות עשויה להשתנות. בפתיחה באתר המעסיק מתבצעת בדיקה נוספת.', 'Availability can change. We check the listing again when you open it at the employer.')}</p>
           <div className="mt-2 flex flex-wrap gap-x-4 text-sm font-bold text-[#0f766e]">
             {displayedJobs.length > 0 && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="#profession-listings">{t('למשרות', 'See listings')}</a>}
-            {!isProductDesigner && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={alertUrl} data-pilot-alert-entry>{t('לקבלת התראות דרך Job Radar', 'Get alerts through Job Radar')}</a>}
+            {!market && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={alertUrl} data-pilot-alert-entry>{t('לקבלת התראות דרך Job Radar', 'Get alerts through Job Radar')}</a>}
           </div>
         </> : <p className="mt-2 text-[#526b63]">{t(`${result.total} משרות פתוחות ב־${result.companies} חברות, ישירות מאתרי הקריירה שלהן. עודכן ${updated}.`, `${result.total} open jobs at ${result.companies} companies, straight from their career pages. Updated ${updated}.`)}</p>}
       </header>
-      {isProductDesigner && <section className="rounded-2xl border border-teal-200 bg-white p-4 sm:p-5" aria-labelledby="profession-alert-title">
-        <h2 id="profession-alert-title" className="font-black text-[#134e4a]">{t('התראות משרות:', 'Job alerts:')} <bdi>{alertScope}</bdi></h2>
-        <p className="mt-1 text-sm text-[#526b63]">{t('החיפוש כבר מוגדר. אפשר לבדוק את ההעדפות לפני שמאשרים התראות במייל ב־Job Radar.', 'Your search is prefilled. Review your preferences before opting in to email alerts in Job Radar.')}</p>
-        <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-extrabold text-white" href={designerAlertUrl} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>
+      {market && phase3Search && phase3Alert && <section aria-labelledby="profession-market-title" className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
+        <h2 id="profession-market-title" className="font-black text-[#134e4a]">{t('תמונת מצב במאגר', 'What is in the index')}</h2>
+        <p className="text-sm" data-phase3-freshness><time dateTime={israelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
+          <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Search}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
+          <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>
+        </div>
+        <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>
+        <details className="rounded-lg border border-teal-200 p-2 text-sm" data-phase3-breakdown>
+          <summary className="cursor-pointer p-1 font-bold">{t('מעסיקים, מיקומים ונתונים חסרים', 'Employers, locations and data gaps')}</summary>
+          {market.companies.length > 0 && <p className="mt-2"><strong>{t('מעסיקים עם משרות במאגר:', 'Employers with listings in this snapshot:')}</strong>{' '}{market.companies.slice(0, 4).map(([company, n], i) => <span key={company}>{i > 0 && ' · '}<bdi>{company}</bdi> ({n})</span>)}</p>}
+          {market.cities.length > 0 && <p className="mt-2"><strong>{t('מיקומים שזוהו:', 'Identified locations:')}</strong>{' '}{market.cities.slice(0, 4).map(([city, n], i) => <span key={city}>{i > 0 && ' · '}{he ? phase3CityLabels[city] : city} ({n})</span>)}{' · '}{t(`לא זוהתה עיר יחידה ל־${market.unknownCity} מודעות.`, `No single recognized city for ${market.unknownCity} listings.`)}</p>}
+          {market.knownLevels >= 10 && market.knownLevels * 2 >= market.total ? <p className="mt-2">{t('רמת ניסיון, רק לפי סימון מפורש בכותרת:', 'Seniority, only where explicit in the title:')}{' '}{market.levels.map(([k, n], i) => <span key={k}>{i > 0 && ' · '}{k === 'senior' ? t('בכיר / מוביל', 'Senior / lead') : t('ג׳וניור / התמחות', 'Junior / intern')} ({n})</span>)}{' · '}{t(`${market.total - market.knownLevels} לא סווגו.`, `${market.total - market.knownLevels} unclassified.`)}</p> : <p className="mt-2">{t('אין מספיק כותרות שמציינות רמת ניסיון במפורש כדי להציג התפלגות.', 'Too few titles name a seniority level to show a breakdown.')}</p>}
+          {market.knownModels >= 10 && market.knownModels * 2 >= market.total ? <p className="mt-2">{t('מודל עבודה מפורש בשדה המיקום:', 'Work model explicitly stated in the location:')}{' '}{market.models.map(([k, n], i) => <span key={k}>{i > 0 && ' · '}{k === 'hybrid' ? t('היברידי', 'Hybrid') : k === 'remote' ? t('מרחוק', 'Remote') : t('מהמשרד', 'On-site')} ({n})</span>)}{' · '}{t(`${market.total - market.knownModels} לא סווגו.`, `${market.total - market.knownModels} unclassified.`)}</p> : <p className="mt-2">{t('המידע על עבודה היברידית, מרחוק או מהמשרד אינו מלא, ולכן לא מוצגת התפלגות.', 'Work model coverage is too sparse for a hybrid, remote or on-site breakdown.')}</p>}
+          <p className="mt-2 text-xs text-[#526b63]">{t('המספרים מייצגים את סריקת CARVIO, לא את כל שוק העבודה. הזמינות במודעת המעסיק עשויה להשתנות.', 'Counts describe the CARVIO snapshot, not the whole job market. Availability can change at the employer.')}</p>
+        </details>
       </section>}
       {result.jobs.length === 0 ? <p role="status" className="rounded-2xl bg-white p-4 text-sm">{t('אין כרגע משרות פתוחות במאגר לתחום הזה. נסו חיפוש חופשי.', 'No open jobs in the database for this field right now. Try a free search.')} <Link className="font-bold text-[#0f766e]" href={hub}>{t('לחיפוש', 'Search')}</Link></p> : null}
       {copy && displayedJobs.length > 0 && <div id="profession-listings" className="scroll-mt-4"><h2 className="font-black">{t('משרות מהמאגר', 'Listings from the index')}</h2>{result.total > displayedJobs.length && <p className="text-sm text-[#526b63]">{t(`מוצגות ${displayedJobs.length} משרות מתוך ${result.total}.`, `Showing ${displayedJobs.length} of ${result.total} matching listings.`)}</p>}</div>}
