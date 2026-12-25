@@ -12,7 +12,7 @@ try{for(const width of [390,1366])for(const lang of ['he','en']){
  const scan=async (label,scope)=>{const builder=new AxeBuilder({page});if(scope)builder.include(scope);const result=await builder.withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();report.push({width,lang,label,violations:result.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))});await page.screenshot({path:`artifacts/acceptance-65/${lang}-${width}-${label}.png`,fullPage:true});await writeFile('artifacts/acceptance-65/accessibility.json',JSON.stringify(report,null,2));};
  const publicHome=`${base}/?lang=${lang}`;
  await page.goto(publicHome);
- await page.locator('.home-first-climb img').waitFor({state:'visible'});
+ await page.locator('.carvio-welcome .home-first-climb img').waitFor({state:'visible'});
  assert.equal(await page.locator('.home-climb-motion').count(),0,'reduced motion uses a still, with no pause control');
  await page.emulateMedia({reducedMotion:'no-preference'});
  const pause=page.getByRole('button',{name:lang==='he'?'השהיית האנימציה':'Pause animation',exact:true});
