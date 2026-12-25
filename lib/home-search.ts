@@ -6,8 +6,8 @@ export const HOME_COUNTRY_PREF = 'carvio.home-search-country.v1';
 export const HOME_FEATURED_FIELDS = ['data-analyst', 'product-manager', 'customer-success'] as const;
 
 export const homeSearchCopy = {
-  he: { heading: 'משרות ישירות מאתרי החברות', intro: 'חפשו משרות ונהלו את המועמדויות במקום אחד.', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חיפוש חינם · ללא הרשמה', account: 'הרשמה בחינם / כניסה' },
-  en: { heading: 'Jobs directly from employers', intro: 'Find roles and track your applications in one place.', role: 'What role interests you?', search: 'Search jobs', free: 'Free search · No signup required', account: 'Sign up free / Sign in' },
+  he: { heading: 'משרות ישירות מאתרי החברות', intro: 'חפשו משרות, עקבו אחר מועמדויות וקבלו כלים שיעזרו לכם להתקדם. בחינם.', role: 'איזה תפקיד מעניין אותך?', search: 'חיפוש משרות', free: 'חיפוש חינם · ללא הרשמה', account: 'הרשמה / כניסה' },
+  en: { heading: 'Jobs directly from employers', intro: 'Find jobs, track applications and access free tools for your next career move.', role: 'What role interests you?', search: 'Search jobs', free: 'Free search · No signup required', account: 'Sign up / Sign in' },
 } as const;
 
 export function homeCountryOption(value: string) {
@@ -31,6 +31,18 @@ export function homeInventory(raw: unknown, now = Date.now()) {
   const timestamp = Date.parse(generatedAt);
   if (!Number.isFinite(timestamp) || timestamp > now + 300_000 || now - timestamp > INVENTORY_MAX_AGE) return null;
   return { jobs, generatedAt: new Date(timestamp).toISOString() };
+}
+
+export function homeInventoryStatus(raw: unknown, sample = false, now = Date.now()) {
+  if (!raw || typeof raw !== 'object' || !('generatedAt' in raw) || typeof raw.generatedAt !== 'string') return null;
+  const timestamp = Date.parse(raw.generatedAt);
+  if (!Number.isFinite(timestamp) || timestamp > now + 300_000) return null;
+  const counts = homeInventory(raw, now);
+  const companies = 'companies' in raw && typeof raw.companies === 'number' && Number.isSafeInteger(raw.companies) && raw.companies > 0 && counts && raw.companies <= counts.jobs ? raw.companies : null;
+  return { generatedAt: new Date(timestamp).toISOString(), jobs: counts?.jobs ?? null, companies,
+    fresh: !sample && Boolean(counts) && 'unavailableBoards' in raw && raw.unavailableBoards === 0 && now - timestamp <= 86_400_000,
+    sample,
+  };
 }
 
 export function homeFeaturedFields(value: unknown) {

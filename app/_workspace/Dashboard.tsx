@@ -153,14 +153,14 @@ export function Landing({ workspace }: LandingProps) {
                 event.currentTarget.querySelector("summary")?.focus();
               }
             }} onToggle={(event) => { if (event.currentTarget.open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}>
-              <summary>{homeSearchCopy[language].account}</summary>
+              <summary><span>{homeSearchCopy[language].account.split(" / ")[0]}</span>{" / "}<span>{homeSearchCopy[language].account.split(" / ")[1]}</span></summary>
               <div className="home-first-account-panel"><WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact /></div>
             </details>
             <LanguageSwitcher workspace={workspace} publicLanding />
           </div>
         </header>
         <section className="home-first-hero" aria-labelledby="home-first-heading">
-          <div className="home-first-climb"><HeroClimb language={language} pausable /></div>
+          <div className="home-first-climb"><HeroClimb language={language} pausable summit /></div>
           <h1 id="home-first-heading">{homeSearchCopy[language].heading}</h1>
           <HomePublicSearch language={language} previousCountry={searchProfile.country} />
         </section>

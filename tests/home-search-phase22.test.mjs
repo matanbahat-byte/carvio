@@ -31,3 +31,16 @@ test('featured fields are allowlisted, ordered by editorial shortlist and never 
   ];
   assert.deepEqual(verifiedHomeIndex({ jobs, unavailableBoards: ['greenhouse:unavailable'] }).jobs, [jobs[0]]);
 });
+
+// The landing must never label the QA sample as current production inventory.
+test('home inventory presentation uses live counts only when supported by the snapshot', async () => {
+  const { homeInventoryStatus } = await import('../lib/home-search.ts');
+  const now = Date.parse('2026-12-25T11:00:00Z');
+  const raw = { jobs: 147, companies: 103, generatedAt: new Date(now - 3_600_000).toISOString(), unavailableBoards: 0 };
+  assert.deepEqual(homeInventoryStatus(raw, false, now), { jobs: 147, companies: 103, generatedAt: raw.generatedAt, fresh: true, sample: false });
+  assert.equal(homeInventoryStatus(raw, true, now).fresh, false);
+  assert.equal(homeInventoryStatus({ ...raw, unavailableBoards: 1 }, false, now).fresh, false);
+  assert.equal(homeInventoryStatus(raw, false, now + 86_400_000).fresh, false);
+  assert.equal(homeInventoryStatus(raw, false, now + 172_800_000).jobs, null);
+  assert.equal(homeInventoryStatus({ ...raw, companies: 148 }, false, now).companies, null);
+});

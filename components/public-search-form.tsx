@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { publicSearchHandoffProfile } from "@/lib/job-search";
 import { LOCAL_WORKSPACE_OWNER_KEY } from "@/lib/workspace-access";
 import { browserAllowsAdvancedSearch } from "@/lib/search-analytics-transport";
@@ -23,6 +23,14 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const started = useRef(false);
+  useEffect(() => {
+    if (surface !== "home") return;
+    function resetPending() {
+      formRef.current?.removeAttribute("aria-busy");
+    }
+    window.addEventListener("pageshow", resetPending);
+    return () => window.removeEventListener("pageshow", resetPending);
+  }, [surface]);
   const countrySelection = useRef<"explicit"|"restored"|null>(null);
   function recordSearchStart() {
     const advanced=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator);
@@ -57,7 +65,10 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     const country = String(fields.get("country") || "").trim();
     const city = String(fields.get("city") || "").trim();
     if (!role || !country) return;
-    if (surface === "home") recordSearchStart();
+    if (surface === "home") {
+      form.setAttribute("aria-busy", "true");
+      recordSearchStart();
+    }
     const restoredCountry = (form.elements.namedItem("country") as HTMLSelectElement | null)?.dataset.countrySelection === "restored";
     try {
       const attempt=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true" && process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true" &&

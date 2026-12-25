@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Search, ShieldCheck } from 'lucide-react';
 import { countryLabel, countryOptions } from '@/lib/country-options';
-import { chooseHomeCountry, HOME_COUNTRY_PREF, homeFeaturedFields, homeInventory, homeSearchCopy } from '@/lib/home-search';
+import { chooseHomeCountry, HOME_COUNTRY_PREF, homeFeaturedFields, homeInventoryStatus, homeSearchCopy } from '@/lib/home-search';
 import { PublicSearchForm } from '@/components/public-search-form';
 
 const roleSuggestions = [
@@ -17,7 +17,7 @@ const cities = { 'תל אביב': 'Tel Aviv', 'ירושלים': 'Jerusalem', 'ח
 export function HomePublicSearch({ language, previousCountry }: { language: 'he' | 'en'; previousCountry: string }) {
   const he = language === 'he';
   const copy = homeSearchCopy[language];
-  const [inventory, setInventory] = useState<ReturnType<typeof homeInventory>>(null);
+  const [inventory, setInventory] = useState<ReturnType<typeof homeInventoryStatus>>(null);
   const [featured, setFeatured] = useState<ReturnType<typeof homeFeaturedFields>>([]);
   const place = useRef<HTMLSelectElement>(null);
   const [destination, setDestination] = useState('');
@@ -44,9 +44,9 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
     fetch('/api/israel-jobs/inventory?home=1', { signal: controller.signal }).then(r => r.ok ? r.json() : null).then(data => {
       if (controller.signal.aborted) return;
       setInitialCountry(data?.countryHint === 'Israel');
-      const current = homeInventory(data?.inventory);
+      const current = homeInventoryStatus(data?.inventory, data?.sample === true);
       setInventory(current);
-      setFeatured(current ? homeFeaturedFields(data?.featuredFields) : []);
+      setFeatured(current?.jobs ? homeFeaturedFields(data?.featuredFields) : []);
     }).catch(() => { /* Search works without inventory or geolocation. */ });
     return () => controller.abort();
   }, [previousCountry]);
@@ -56,8 +56,15 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
   const date = inventory && new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' }).format(new Date(inventory.generatedAt));
   return <div className="home-search" data-home-public-search>
     <p className="home-search-intro">{copy.intro}</p>
-    <p className="home-search-inventory" data-home-inventory={showInventory ? 'verified' : undefined}>
-      {showInventory && inventory ? <><span><strong>{inventory.jobs.toLocaleString(locale)}</strong>{he ? ' משרות פעילות בישראל' : ' active jobs in Israel'}</span><span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span></> : <span>{he ? 'חפשו לפי תפקיד ומדינה' : 'Search by role and country'}</span>}
+    <p className="home-search-inventory" data-home-inventory={showInventory ? (inventory.jobs ? 'verified' : 'dated') : undefined}>
+      {showInventory && inventory ? <>
+        {inventory.jobs && <span className="home-search-counts">
+          {inventory.fresh && <i className="home-search-fresh-dot" aria-label={he ? 'נתונים עדכניים' : 'Fresh data'} role="img" />}
+          <strong>{inventory.jobs.toLocaleString(locale)}</strong>{inventory.sample ? (he ? ' משרות במדגם בישראל' : ' jobs in Israel sample') : (he ? ' משרות פעילות בישראל' : ' active jobs in Israel')}
+          {inventory.companies && <> · <b>{inventory.companies.toLocaleString(locale)}</b>{he ? ' חברות' : ' companies'}</>}
+        </span>}
+        <span className="home-search-checked">{he ? 'עודכן ב־' : 'Updated ' }<time dateTime={inventory.generatedAt}>{date}</time></span>
+      </> : <span>{he ? 'חפשו לפי תפקיד ומדינה' : 'Search by role and country'}</span>}
     </p>
     <PublicSearchForm surface="home" className="home-search-form" countries={{}} cities={cities} hasExplicitSearch={false} resumeLabel={he ? 'המשך החיפוש האחרון' : 'Continue your last search'} resumeBelow>
       <input type="hidden" name="lang" value={language} />
@@ -81,7 +88,7 @@ export function HomePublicSearch({ language, previousCountry }: { language: 'he'
           <input name="city" dir="auto" list={destination === 'Israel' ? citySuggestions : undefined} maxLength={80} autoComplete="off" placeholder={he ? 'כל הערים' : 'Any city'} />
         </label>
         <datalist id={citySuggestions}>{Object.entries(cities).map(([local, en]) => <option key={en} value={he ? local : en} />)}</datalist>
-        <button className="home-search-primary" type="submit" aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" />{copy.search}</button>
+        <button className="home-search-primary" type="submit" aria-describedby={freeNote} data-landing-action="search"><Search size={19} aria-hidden="true" /><span className="home-search-cta-label">{copy.search}</span><span className="home-search-cta-pending" aria-hidden="true">{he ? "מחפשים…" : "Searching…"}</span></button>
       </div>
       <p className="home-search-free" id={freeNote}><ShieldCheck size={16} aria-hidden="true" />{copy.free}</p>
       <div className="home-search-quick-slot">{featured.length > 0 && <div className="home-search-featured">

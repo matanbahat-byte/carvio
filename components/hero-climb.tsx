@@ -21,7 +21,7 @@ const FLAG_GAP_PX = 12;
 const HOLD_MS = 1300;
 const FADE_MS = 650;
 
-export function HeroClimb({ language, pausable = false }: { language: "he" | "en"; pausable?: boolean }) {
+export function HeroClimb({ language, pausable = false, summit = false }: { language: "he" | "en"; pausable?: boolean; summit?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [reduced, setReduced] = useState(false);
@@ -36,6 +36,7 @@ export function HeroClimb({ language, pausable = false }: { language: "he" | "en
   }, []);
 
   useEffect(() => {
+    if (summit) return;
     const box = boxRef.current;
     const copy = box?.closest(".welcome-copy") as HTMLElement | null;
     if (!box || !copy) return;
@@ -59,7 +60,7 @@ export function HeroClimb({ language, pausable = false }: { language: "he" | "en
       window.removeEventListener("resize", align);
       observer?.disconnect();
     };
-  }, [language, reduced]);
+  }, [language, reduced, summit]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -98,17 +99,21 @@ export function HeroClimb({ language, pausable = false }: { language: "he" | "en
     };
   }, [reduced, paused]);
 
+  const poster = summit ? "/carvio-summit.webp" : "/carvio-hero-climb-poster.jpg";
+  const asset = summit ? "/carvio-summit" : "/carvio-hero-climb";
+  const width = summit ? 1008 : 1600;
+  const height = summit ? 364 : 900;
   const label = language === "he" ? "אדם מטפס על פסגה ונועץ בה דגל CARVIO" : "A person climbs a peak and plants the CARVIO flag";
   const action = paused ? (language === "he" ? "הפעלת האנימציה" : "Play animation") : (language === "he" ? "השהיית האנימציה" : "Pause animation");
   return (<>
     <div ref={boxRef} className="hero-climb" role="img" aria-label={label}>
       {reduced ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/carvio-hero-climb-poster.jpg" alt="" width={1600} height={900} decoding="async" />
+        <img src={poster} alt="" width={width} height={height} decoding="async" />
       ) : (
-        <video ref={videoRef} muted playsInline preload="none" poster="/carvio-hero-climb-poster.jpg" width={1600} height={900} aria-hidden="true" tabIndex={-1}>
-          <source src="/carvio-hero-climb.webm" type="video/webm" />
-          <source src="/carvio-hero-climb.mp4" type="video/mp4" />
+        <video ref={videoRef} muted playsInline preload="none" poster={poster} width={width} height={height} aria-hidden="true" tabIndex={-1}>
+          <source src={`${asset}.webm`} type="video/webm" />
+          <source src={`${asset}.mp4`} type="video/mp4" />
         </video>
       )}
     </div>

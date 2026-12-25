@@ -349,8 +349,8 @@ export function renderMobileNavigation(workspace: RenderMobileNavigationProps["w
     <>
     <nav aria-label={language === "he" ? "ניווט במובייל" : "Mobile navigation"} className="calm-mobile-nav">
       {([
-        ["home", House, copy.overview],
-        ["search", Search, copy.search],
+        ["home", House, isLanding ? (language === "he" ? "בית" : "Home") : copy.overview],
+        ["search", Search, isLanding ? (language === "he" ? "חיפוש" : "Search") : copy.search],
         ["applications", BriefcaseBusiness, copy.applications],
         ["networking", Users2, copy.networking],
                 ] as [AppView, typeof House, string][]).map(([view, Icon, label]) => <button aria-current={(isLanding ? view === "home" : activeView === view) ? "page" : undefined} className={`${view === "applications" ? "calm-mobile-applications" : ""} ${(isLanding ? view === "home" : activeView === view) ? "calm-mobile-tab-active" : ""}`} key={view} onClick={() => openMobileView(view)} type="button"><Icon className="h-5 w-5" /><span>{label}</span></button>)}
@@ -368,12 +368,12 @@ export function LanguageSwitcher({ workspace, publicLanding = false }: Workspace
   const { language, setLanguage } = workspace;
   return (
     <button
-      aria-label={publicLanding ? undefined : language === "en" ? "Switch language to Hebrew" : "החלפת שפה לאנגלית"}
+      aria-label={publicLanding ? (language === "en" ? "עברית" : "English") : language === "en" ? "Switch language to Hebrew" : "החלפת שפה לאנגלית"}
       className="carvio-language-switch"
       onClick={() => setLanguage(language === "en" ? "he" : "en")}
       type="button"
     >
-      <Languages aria-hidden="true" className="h-4 w-4" />
+      <Languages aria-hidden="true" className={publicLanding ? "h-3.5 w-3.5" : "h-4 w-4"} />
       <span aria-hidden={publicLanding && language === "en" || undefined} data-current={language === "en"} lang="en">English</span>
       <span aria-hidden={publicLanding && language === "he" || undefined} data-current={language === "he"} lang="he">עברית</span>
     </button>
