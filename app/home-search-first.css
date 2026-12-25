@@ -158,7 +158,7 @@
 .home-first-climb {
   position: absolute;
   z-index: 0;
-  inset-block-start: -1.35rem;
+  inset-block-start: -1.62rem;
   inset-inline: 0;
   display: flex;
   justify-content: center;
@@ -166,13 +166,13 @@
 }
 .home-first-climb .hero-climb {
   position: static;
-  width: 11.5rem;
+  width: 14.25rem;
   transform: none;
-  opacity: .48;
+  opacity: .86;
 }
 @media (max-width: 767px) {
-  .home-first-climb { inset-block-start: -.72rem; }
-  .home-first-climb .hero-climb { width: 6.8rem; opacity: .45; }
+  .home-first-climb { inset-block-start: -1.27rem; }
+  .home-first-climb .hero-climb { width: 9.15rem; opacity: .89; }
 }
 .home-first-loading { box-sizing: border-box; padding: 1.25rem clamp(1rem, 4vw, 4.5rem) 2rem; background: #f7fbf9; }
 .home-first-loading { font-family: var(--font-inter), Arial, sans-serif; }
