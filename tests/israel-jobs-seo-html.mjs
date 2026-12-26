@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {ISRAEL_PROFESSIONS} from '../lib/israel-job-professions.ts';
 import {JOBS_HUB, PILOT_COPY, SEO_ORIGIN, jobsAlternates, jobsUrl} from '../lib/israel-jobs-seo.ts';
 
-import { isPhase3Slug, phase3Copy, phase3SearchHref } from '../lib/seo-phase3.ts';
+import { isPhase3Slug, isPhase3FollowupSlug, phase3FollowupTip, phase3Copy, phase3SearchHref } from '../lib/seo-phase3.ts';
 
 const base = process.env.CARVIO_SEO_BASE_URL;
 if (!base) throw Error('Set CARVIO_SEO_BASE_URL');
@@ -45,7 +45,8 @@ for (const lang of ['he','en']) {
     assert.ok(related.length >= 3 && related.length <= 5, p);
     for (const a of related) assert.ok(ISRAEL_PROFESSIONS.some(r => r.slug !== slug && attr(a, 'href') === jobsUrl(`${JOBS_HUB}/${r.slug}`, lang)), p);
     if (PILOT_COPY[slug] || isPhase3Slug(slug)) {
-      assert.ok(page.body.includes('BreadcrumbList') && page.body.includes('data-pilot-alert-entry') && page.body.includes('data-pilot-jobs-count'), p);
+      assert.ok(page.body.includes('BreadcrumbList') && page.body.includes('data-pilot-jobs-count'), p);
+      assert.ok(page.body.includes(isPhase3FollowupSlug(slug) ? 'data-phase3-followup-search' : 'data-pilot-alert-entry'), p);
       const copy = isPhase3Slug(slug) ? phase3Copy(slug, lang) : PILOT_COPY[slug][lang];
       assert.ok(page.body.includes(copy.heading), p);
       assert.ok(!page.body.includes('"@type":"JobPosting"'), p);
@@ -62,7 +63,18 @@ for (const lang of ['he','en']) {
         const ordinarySearch = await get(phase3SearchHref(slug, lang, false));
         assert.ok(!ordinarySearch.body.includes('id="job-radar-search"'), `${p} ${lang} ordinary search unchanged`);
       } else {
-        assert.ok(!links(page.body).some(h => h?.includes('radar=profession')), `${p} no Designer offer`);
+        assert.ok(!links(page.body).some(h => h?.includes('radar=profession')), `${p} no scoped Radar offer`);
+        if (isPhase3FollowupSlug(slug)) {
+          const search = metas(page.body, 'a').find(a => a.includes('data-phase3-followup-search'));
+          const href = new URL(attr(search, 'href').replaceAll('&amp;','&'), base);
+          assert.equal(href.pathname, '/find');
+          assert.equal(href.searchParams.get('lang'), lang);
+          assert.equal(href.searchParams.get('q'), slug === 'data-analyst' ? 'Data Analyst' : 'Customer Success');
+          assert.equal(href.searchParams.get('country'), 'Israel');
+          assert.equal(href.searchParams.has('radar'), false);
+          assert.equal(href.searchParams.has('city'), false);
+          assert.ok(page.body.includes(phase3FollowupTip(slug, lang)) && page.body.includes('data-phase3-freshness'), `${p} focused tip and snapshot`);
+        }
       }
     } else assert.ok(!page.body.includes('data-pilot-jobs-count'), p);
   }

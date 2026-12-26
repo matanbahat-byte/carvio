@@ -9,8 +9,21 @@ export const PHASE3_ROLES = {
   'product-manager': 'Product Manager',
 } as const;
 export type Phase3Slug = keyof typeof PHASE3_ROLES;
+export const PHASE3_FOLLOWUP_ROLES = { 'customer-success': 'Customer Success', 'data-analyst': 'Data Analyst' } as const;
+export type Phase3FollowupSlug = keyof typeof PHASE3_FOLLOWUP_ROLES;
+export type Phase3InventorySlug = Phase3Slug | Phase3FollowupSlug;
 export const isPhase3Slug = (slug: string): slug is Phase3Slug => Object.hasOwn(PHASE3_ROLES, slug);
+export const isPhase3FollowupSlug = (slug: string): slug is Phase3FollowupSlug => Object.hasOwn(PHASE3_FOLLOWUP_ROLES, slug);
 const roleSet = new Set<string>(Object.values(PHASE3_ROLES));
+
+export function phase3FollowupTip(slug: Phase3FollowupSlug, language: SeoLanguage) {
+  if (slug === 'customer-success') return language === 'he'
+    ? 'לתפקידי הטמעה, חפשו במודעה מי אחראי מהרגע שהלקוח חותם ועד לשימוש בפועל. לתיק לקוחות קיים, בדקו כמה חשבונות מנהלים ואילו החלטות נשארות אצל צוות המכירות.'
+    : 'For implementation roles, see who owns the handoff from signed contract to first use. For an existing book of business, check the number of accounts and which decisions stay with Sales.';
+  return language === 'he'
+    ? 'בחיפוש ראשון בתחום, אל תסתמכו רק על המילה ג׳וניור. בדקו את דרישת שנות הניסיון, מי בודק את השאילתות, והאם המשרה כוללת ליווי בתחילת הדרך.'
+    : 'For a first analytics role, do not rely on the word junior alone. Check the experience requirement, who reviews queries and whether the team offers support during onboarding.';
+}
 
 export function isPhase3RadarEntry(query: string, country: string, city: string, radar: unknown) {
   return radar === 'profession' && country === 'Israel' && !city && roleSet.has(query);
@@ -51,8 +64,8 @@ const cityEntries: { key: keyof typeof phase3CityLabels; pattern: RegExp }[] = [
 ];
 const buckets = <K extends string>(values: K[]) => [...values.reduce((map, value) => map.set(value, (map.get(value) || 0) + 1), new Map<K, number>())].sort(([a, av], [b, bv]) => bv - av || a.localeCompare(b));
 const cleanTitle = (title: string) => title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-export function phase3Inventory(index: IsraelJobsIndex, slug: Phase3Slug) {
-  const role = PHASE3_ROLES[slug];
+export function phase3Inventory(index: IsraelJobsIndex, slug: Phase3InventorySlug) {
+  const role = isPhase3Slug(slug) ? PHASE3_ROLES[slug] : PHASE3_FOLLOWUP_ROLES[slug];
   const starts = Date.parse(index.generatedAt), cutoff = starts - week;
   const unavailable = new Set('unavailableBoards' in index && Array.isArray(index.unavailableBoards) ? index.unavailableBoards as string[] : []);
   const seen = new Set<string>(), urls = new Set<string>();
