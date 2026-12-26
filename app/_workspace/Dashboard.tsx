@@ -14,6 +14,7 @@ import { countryOptions, countryLabel } from "@/lib/country-options";
 import { searchPreferencesNeedReview, localizedSearchFilter, jobSearchSources, savedJobListingUrl, uniqueSavedJobs } from "@/lib/job-search";
 import { greetingForHour } from "@/lib/ux-context";
 import { emitProductEvent } from "@/lib/product-analytics";
+import { trackSignupCta, watchHomeSignupCta } from "@/lib/signup-funnel-browser";
 import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleHelp, Clock3, ExternalLink, FileCheck2, HeartHandshake, Link as LinkIcon, ListChecks, MessagesSquare, Pencil, Palette, Plus, Search, ShieldCheck, Sparkles, Moon, Sun, Target, TrendingUp, Users2, X, Zap } from "lucide-react";
 import { CloudAccount, WelcomeAccountAccess } from "@/components/cloud-account";
 
@@ -146,8 +147,8 @@ export function Landing({ workspace }: LandingProps) {
           <LanguageSwitcher workspace={workspace} />
         </header>
           <div className="mx-auto w-full max-w-sm px-4 text-center">
-            <details ref={signupDisclosure} className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
-              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
+            <details ref={signupDisclosure} className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary ref={watchHomeSignupCta} className="welcome-signin-cta mx-auto" onClick={() => trackSignupCta("home")}>{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
+              <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact signupSurface="home" />
             </details>
           </div>
         <section className="welcome-hero">
