@@ -1,6 +1,11 @@
+import { jobsAlternates, seoLanguage } from "@/lib/israel-jobs-seo";
+export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
+  const params = await searchParams;
+  return { ...privacyMetadata, alternates: jobsAlternates("/privacy", seoLanguage(params.lang)) };
+}
 import Link from 'next/link';
 export const dynamic='force-dynamic';
-export const metadata={title:'Carvio — Privacy Policy · מדיניות פרטיות'};
+const privacyMetadata={title:'Carvio — Privacy Policy · מדיניות פרטיות'};
 const he={
  title:'מדיניות פרטיות · CARVIO',
  updated:'עדכון אחרון: 4 בדצמבר 2026',

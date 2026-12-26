@@ -1,18 +1,18 @@
 import type { MetadataRoute } from "next";
-import { SEO_ORIGIN, JOBS_HUB, jobsAlternates } from "@/lib/israel-jobs-seo";
+import { JOBS_HUB, jobsAlternates } from "@/lib/israel-jobs-seo";
 import { ISRAEL_PROFESSIONS } from "@/lib/israel-job-professions";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = SEO_ORIGIN;
-  const localized = (path: string, changeFrequency: 'weekly' | 'daily', priority: number): MetadataRoute.Sitemap => {
+
+  const localized = (path: string, changeFrequency: 'weekly' | 'daily' | 'monthly', priority: number): MetadataRoute.Sitemap => {
     const { languages } = jobsAlternates(path, 'he');
-    return Object.values(languages).map(url => ({ url, alternates: { languages }, changeFrequency, priority }));
+    return [languages.he, languages.en].map(url => ({ url, alternates: { languages }, changeFrequency, priority }));
   };
   return [
-    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
+    ...localized("/", "weekly", 1),
     ...localized("/find", "weekly", 0.8),
     ...localized(JOBS_HUB, "daily", 0.8),
     ...ISRAEL_PROFESSIONS.flatMap(p => localized(`${JOBS_HUB}/${p.slug}`, "daily", 0.7)),
-    { url: `${base}/privacy`, changeFrequency: "monthly", priority: 0.3 },
+    ...localized("/privacy", "monthly", 0.3),
   ];
 }

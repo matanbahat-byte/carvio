@@ -1,3 +1,4 @@
+import { GaEvents } from "@/components/ga-events";
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { GuestAnalytics } from "@/components/guest-analytics";
@@ -51,7 +52,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {children}
         <ProductAnalytics />
-        <GuestAnalytics />
+        <GaEvents /><GuestAnalytics />
         <DemoConversionObserver />
         <Analytics />
       </body>

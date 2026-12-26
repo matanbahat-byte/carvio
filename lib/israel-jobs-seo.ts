@@ -7,7 +7,7 @@ export const seoLanguage = (value: unknown): SeoLanguage => value === 'en' ? 'en
 export const jobsUrl = (path: string, lang: SeoLanguage) => `${path}${lang === 'en' ? '?lang=en' : ''}`;
 export const jobsAlternates = (path: string, lang: SeoLanguage) => ({
   canonical: SEO_ORIGIN + jobsUrl(path, lang),
-  languages: { he: SEO_ORIGIN + path, en: SEO_ORIGIN + jobsUrl(path, 'en') },
+  languages: { 'x-default': SEO_ORIGIN + path, he: SEO_ORIGIN + path, en: SEO_ORIGIN + jobsUrl(path, 'en') },
 });
 
 // Selected across technology, product, data, and customer-facing roles using the validated inventory.

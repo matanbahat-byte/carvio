@@ -1,3 +1,8 @@
+import { jobsAlternates, seoLanguage } from "@/lib/israel-jobs-seo";
+export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
+  const params = await searchParams;
+  return { alternates: jobsAlternates("/company-jobs", seoLanguage(params.lang)) };
+}
 import Link from 'next/link';
 import { searchCompanyJobs, COMPANY_BOARDS, companySearchPath } from '@/lib/company-job-search';
 export const dynamic='force-dynamic';
