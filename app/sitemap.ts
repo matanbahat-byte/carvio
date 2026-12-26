@@ -4,11 +4,15 @@ import { ISRAEL_PROFESSIONS } from "@/lib/israel-job-professions";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = SEO_ORIGIN;
+  const localized = (path: string, changeFrequency: 'weekly' | 'daily', priority: number): MetadataRoute.Sitemap => {
+    const { languages } = jobsAlternates(path, 'he');
+    return Object.values(languages).map(url => ({ url, alternates: { languages }, changeFrequency, priority }));
+  };
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/find`, alternates: { languages: jobsAlternates("/find", "he").languages }, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${base}${JOBS_HUB}`, alternates: { languages: jobsAlternates(JOBS_HUB, "he").languages }, changeFrequency: "daily", priority: 0.8 },
-    ...ISRAEL_PROFESSIONS.map(p => ({ url: `${base}/israel-jobs/${p.slug}`, changeFrequency: "daily" as const, priority: 0.7, alternates: { languages: jobsAlternates(`${JOBS_HUB}/${p.slug}`, "he").languages } })),
+    ...localized("/find", "weekly", 0.8),
+    ...localized(JOBS_HUB, "daily", 0.8),
+    ...ISRAEL_PROFESSIONS.flatMap(p => localized(`${JOBS_HUB}/${p.slug}`, "daily", 0.7)),
     { url: `${base}/privacy`, changeFrequency: "monthly", priority: 0.3 },
   ];
 }
