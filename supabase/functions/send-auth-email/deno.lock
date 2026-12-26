@@ -1,0 +1,20 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@electric-sql/pglite@0.6.4": "0.6.4",
+    "npm:standardwebhooks@1.4.2": "1.4.2"
+  },
+  "npm": {
+    "@electric-sql/pglite@0.6.4": {
+      "integrity": "sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ=="
+    },
+    "standardwebhooks@1.4.2": {
+      "integrity": "sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:standardwebhooks@1.4.2"
+    ]
+  }
+}
