@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+import { consumeSignupCallback } from "@/lib/signup-funnel-browser";
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
 export function WorkspaceAccessGate({ children, publicDiscovery }: { children: ReactNode; publicDiscovery?: ReactNode }) {
@@ -21,6 +22,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     let cleanup = () => {};
     const timer = window.setTimeout(() => { cleanup = initialize() || (() => {}); }, 0);
     function initialize() {
+    consumeSignupCallback();
     const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
     if (isDemo) { setAccess("ready"); return; }
     try { supabaseRef.current = createClient(); } catch { setAccess("unavailable"); return; }
