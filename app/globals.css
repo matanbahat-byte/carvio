@@ -9143,6 +9143,34 @@ html[data-carvio-theme="light"] {
   font-size: clamp(1.15rem, 2vw, 1.45rem);
 }
 
+.application-workspace-v2 .workspace-applied-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cv-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: normal;
+}
+
+.application-workspace-v2 .workspace-applied-shortcut svg {
+  flex: none;
+}
+
+.application-workspace-v2 .workspace-applied-shortcut:focus-visible,
+.application-workspace-v2 .workspace-applied-action:focus {
+  outline: 2px solid var(--cv-text);
+  outline-offset: 3px;
+}
+
 .application-workspace-v2 .workspace-next-action {
   align-items: stretch;
   padding: 1.15rem;
