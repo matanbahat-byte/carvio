@@ -6,11 +6,11 @@ import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professions';
 import { JOBS_HUB, SEO_ORIGIN, PILOT_COPY, jobsAlternates, jobsUrl, relatedProfessions, seoLanguage } from '@/lib/israel-jobs-seo';
 import { professionResult } from '@/lib/israel-profession-pilot';
-import { isPhase3Slug, phase3Copy, phase3Inventory, phase3SearchHref, phase3CityLabels, type Phase3Slug } from '@/lib/seo-phase3';
+import { isPhase3Slug, isPhase3FollowupSlug, phase3Copy, phase3Inventory, phase3SearchHref, phase3FollowupTip, phase3CityLabels, type Phase3InventorySlug } from '@/lib/seo-phase3';
 
-// The committed snapshot cannot change during this process. Max five entries.
-const phase3Cache = new Map<Phase3Slug, ReturnType<typeof phase3Inventory>>();
-function phase3Result(slug: Phase3Slug) {
+// The committed snapshot cannot change during this process. Only audited role slugs are cached.
+const phase3Cache = new Map<Phase3InventorySlug, ReturnType<typeof phase3Inventory>>();
+function phase3Result(slug: Phase3InventorySlug) {
   const cached = phase3Cache.get(slug);
   if (cached) return cached;
   const result = phase3Inventory(israelJobsIndex, slug);
@@ -42,7 +42,9 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const t = (a: string, b: string) => (he ? a : b);
   const copy = isPhase3Slug(p.slug) ? phase3Copy(p.slug, language) : PILOT_COPY[p.slug]?.[language];
   const phase3Slug = isPhase3Slug(p.slug) ? p.slug : null;
-  const market = phase3Slug ? phase3Result(phase3Slug) : null;
+  const followupSlug = isPhase3FollowupSlug(p.slug) ? p.slug : null;
+  const inventorySlug = phase3Slug ?? followupSlug;
+  const market = inventorySlug ? phase3Result(inventorySlug) : null;
   const result = market ? { ...market, companies: market.companies.length } : professionResult(p.role, !!copy);
   const displayedJobs = result.jobs.slice(0, 50);
   const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
@@ -62,6 +64,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const phase3Search = phase3Slug ? phase3SearchHref(phase3Slug, language, false) : null;
   const phase3Alert = phase3Slug ? phase3SearchHref(phase3Slug, language, true) : null;
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
+  const marketSearch = phase3Search ?? alertUrl;
   const updatedFull = new Intl.DateTimeFormat(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(israelJobsIndex.generatedAt));
   const companyExamples = [...new Set(displayedJobs.map(job => job.company))].slice(0, 4);
   const locationExamples = [...new Set(displayedJobs.map(job => job.location))].slice(0, 3);
@@ -86,14 +89,15 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
           </div>
         </> : <p className="mt-2 text-[#526b63]">{t(`${result.total} משרות פתוחות ב־${result.companies} חברות, ישירות מאתרי הקריירה שלהן. עודכן ${updated}.`, `${result.total} open jobs at ${result.companies} companies, straight from their career pages. Updated ${updated}.`)}</p>}
       </header>
-      {market && phase3Search && phase3Alert && <section aria-labelledby="profession-market-title" className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
+      {market && <section aria-labelledby="profession-market-title" className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
         <h2 id="profession-market-title" className="font-black text-[#134e4a]">{t('תמונת מצב במאגר', 'What is in the index')}</h2>
         <p className="text-sm" data-phase3-freshness><time dateTime={israelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
-          <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Search}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
-          <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>
+          <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={marketSearch} data-phase3-followup-search={followupSlug ? true : undefined}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
+          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>}
         </div>
-        <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>
+        {phase3Alert && <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>}
+        {followupSlug && <p className="text-sm" data-phase3-followup-tip>{phase3FollowupTip(followupSlug, language)}</p>}
         <details className="rounded-lg border border-teal-200 p-2 text-sm" data-phase3-breakdown>
           <summary className="cursor-pointer p-1 font-bold">{t('מעסיקים, מיקומים ונתונים חסרים', 'Employers, locations and data gaps')}</summary>
           {market.companies.length > 0 && <p className="mt-2"><strong>{t('מעסיקים עם משרות במאגר:', 'Employers with listings in this snapshot:')}</strong>{' '}{market.companies.slice(0, 4).map(([company, n], i) => <span key={company}>{i > 0 && ' · '}<bdi>{company}</bdi> ({n})</span>)}</p>}
