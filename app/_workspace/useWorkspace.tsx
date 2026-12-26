@@ -26,6 +26,7 @@ import { agendaEntries, scheduledTimestamp } from "@/lib/schedule";
 import { meaningfulMomentum } from "@/lib/ux-context";
 import { clearLocalWorkspaceData } from "@/lib/local-data";
 import { emitProductEvent, isReturningVisit, localDateKey } from "@/lib/product-analytics";
+import { screenSignupAccount, trackFirstSignupAction } from "@/lib/signup-funnel-browser";
 import { cleanJobDescription } from "@/lib/job-description";
 import { hasSavedJobText, withFetchedJobDescription } from "@/lib/saved-job-description";
 import { extractJobRequirements, splitRequirementText, uniqueRequirements, requirementCategory } from "@/lib/job-requirements";
@@ -128,6 +129,7 @@ export function useWorkspace() {
     remoteExists: null,
     autoSync: false,
   });
+  useEffect(() => screenSignupAccount(cloudAccountStatus.email ?? undefined), [cloudAccountStatus.email]);
   const [showApplicationFilters, setShowApplicationFilters] = useState(false);
   const [showContactFilters, setShowContactFilters] = useState(false);
   const [searchStep, setSearchStep] = useState<1 | 2 | 3>(1);
@@ -1461,6 +1463,7 @@ export function useWorkspace() {
     });
     setApplications((items) => [savedApplication, ...items]);
     recordActionEvent("application_created", savedApplication.id, { company: savedApplication.company, status: savedApplication.status });
+    if (!demoMode) trackFirstSignupAction(cloudAccountStatus.email ?? undefined);
     try {
       const started = Number(sessionStorage.getItem("carvio.journey-start"));
       if (started > 0 && !sessionStorage.getItem("carvio.journey-meaningful")) {
