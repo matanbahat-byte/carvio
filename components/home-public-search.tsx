@@ -56,7 +56,7 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
     {inventory && <p className="p0-index-note" data-home-inventory>
       {t(`${inventory.jobs.toLocaleString(locale)} משרות מ-${inventory.companies.toLocaleString(locale)} חברות במאגר הישראלי`, `${inventory.jobs.toLocaleString(locale)} jobs from ${inventory.companies.toLocaleString(locale)} companies in the Israel index`)}
       <time className="block font-bold text-teal-800" dateTime={inventory.generatedAt}>{t('עודכן ב־', 'Updated ')}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' }).format(new Date(inventory.generatedAt))}</time>
-      <span>{t(' · בדקו זמינות באתר המעסיק.', ' · Check availability with the employer.')}</span>
+      <span>{t('בדקו זמינות באתר המעסיק.', 'Check availability with the employer.')}</span>
     </p>}
   </div>;
 }

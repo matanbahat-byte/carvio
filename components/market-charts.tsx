@@ -49,8 +49,8 @@ export function MarketCharts({ language }: { language: Lang }) {
 
       {stats && (
         <article className="mkt-card" ref={r1} data-seen={in1} data-chart="sectors">
-          <h3>{he ? "באילו תחומים יש משרות פתוחות" : "Which fields have open jobs"}</h3>
-          <p className="mkt-note">{he ? `אחוז מהמשרות ש־CARVIO מאנדקס: ${stats.totalJobs.toLocaleString("he-IL")} משרות ב־${stats.companies} חברות, לפי כותרת התפקיד.` : `Share of the jobs CARVIO indexes: ${stats.totalJobs.toLocaleString("en-US")} jobs at ${stats.companies} companies, by job title.`}</p>
+          <h3>{he ? "התפלגות לפי כותרת המשרה" : "Distribution by job title"}</h3>
+          <p className="mkt-note">{he ? "התרשים כולל גם משרות ממקורות שלא התעדכנו בסריקה האחרונה." : "This chart includes listings from sources unavailable at the last refresh."}</p>
           <a className="my-3 inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-5 font-bold !text-white" href={he ? "/find" : "/find?lang=en"}>{he ? "לחיפוש משרות בתחום שלי" : "Find jobs in my field"}</a>
           <div className="mkt-donut-wrap">
             <div className="mkt-donut" role="img" aria-label={he ? "טבעת התפלגות התחומים" : "Field share ring"}>
