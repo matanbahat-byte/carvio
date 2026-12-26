@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PHASE3_ROLES, phase3Inventory, phase3Copy, phase3SearchHref, isPhase3RadarEntry } from '../lib/seo-phase3.ts';
+import { PHASE3_ROLES, PHASE3_FOLLOWUP_ROLES, phase3FollowupTip, phase3Inventory, phase3Copy, phase3SearchHref, isPhase3RadarEntry } from '../lib/seo-phase3.ts';
+import { ISRAEL_PROFESSIONS } from '../lib/israel-job-professions.ts';
 const index = JSON.parse(readFileSync(new URL('../data/israel-jobs-index.json', import.meta.url), 'utf8'));
 
 test('five exact phase 3 pages have distinct bilingual metadata and scoped, nonmutating navigation', () => {
@@ -36,6 +37,23 @@ test('cohorts have direct Israeli listings, honest denominators, and narrow HRBP
     assert.ok(m.knownLevels<=m.total&&m.knownModels<=m.total);
     if(slug==='hr-business-partner') assert.ok(m.jobs.every(j=>/\b(?:hrbp|hr business partner|people (?:business )?partner)\b|שותפ/i.test(j.title)));
   }
+});
+
+test('two existing roles gain snapshot evidence without adding routes or altering the Radar allowlist', () => {
+  assert.equal(ISRAEL_PROFESSIONS.length,17);
+  assert.deepEqual(Object.keys(PHASE3_FOLLOWUP_ROLES),['customer-success','data-analyst']);
+  const tips = [];
+  for(const [slug, role] of Object.entries(PHASE3_FOLLOWUP_ROLES)) {
+    assert.ok(ISRAEL_PROFESSIONS.some(p=>p.slug===slug&&p.role===role));
+    assert.equal(isPhase3RadarEntry(role,'Israel','','profession'),false);
+    for(const lang of ['he','en']) tips.push(phase3FollowupTip(slug,lang));
+    const metrics=phase3Inventory(index,slug);
+    assert.ok(metrics.companies.length>0);
+    assert.ok(metrics.jobs.every(j=>j.direct));
+    assert.equal(new Set(metrics.jobs.map(j=>j.url)).size,metrics.total);
+    assert.ok(metrics.postedWeek + metrics.discoveredWeek<=metrics.total);
+  }
+  assert.equal(new Set(tips).size,4);
 });
 
 test('unknown and future dates, duplicate IDs and URLs, held and stale boards, and ambiguous location cannot inflate counts', () => {
