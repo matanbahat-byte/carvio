@@ -156,6 +156,17 @@ export function Landing({ workspace }: LandingProps) {
             <h1>{language === "he" ? "בואו נמצא את העבודה הבאה שלכם" : "Let’s find your next job"}</h1>
             <p className="welcome-value-line">{language === "he" ? "חיפוש משרות, התאמת קורות חיים וניהול חיפוש העבודה במקום אחד. הכל בחינם." : "Search jobs, match your CV and track applications in one place. All free."}</p>
             <HomePublicSearch language={language} />
+            <div className="my-3 flex flex-wrap items-center justify-center gap-2">
+              <button type="button" className="min-h-11 rounded-xl bg-teal-800 px-5 font-bold text-white" onClick={() => {
+                const panel = signupDisclosure.current;
+                if (!panel) return;
+                panel.open = true;
+                panel.querySelector("summary")?.focus();
+                panel.scrollIntoView({block:"start"});
+              }}>{language === "he" ? "להרשמה בחינם" : "Sign up free"}</button>
+              <WhatsAppChannelLink language={language} />
+            </div>
+            <p className="text-center text-sm text-teal-900">{language === "he" ? "יותר מ־80 חשבונות מאומתים כבר התחברו ל־CARVIO" : "Over 80 verified accounts have signed in to CARVIO"}</p>
             <section className="p0-cv-entry" aria-labelledby="p0-cv-title">
               <div><h2 id="p0-cv-title">{language === "he" ? "לפני ששולחים קורות חיים, בודקים התאמה" : "Check your CV before you apply"}</h2><p>{language === "he" ? "גלו מה חסר ואיך לשפר את ההתאמה למשרה." : "See what’s missing and how to improve your match."}</p></div>
               <button className="p0-cv-button" type="button" data-home-career-tool="cv-entry" onClick={() => { enterWorkspace(); switchView("tools"); openCareerTool("cv"); }}><FileCheck2 size={17} aria-hidden="true" />{language === "he" ? "בדיקת התאמה בחינם" : "Check my CV for free"}</button>
