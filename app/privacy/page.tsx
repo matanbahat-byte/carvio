@@ -1,6 +1,7 @@
 import Link from 'next/link';
 export const dynamic='force-dynamic';
 export const metadata={title:'Carvio — Privacy Policy · מדיניות פרטיות'};
+const contact = "carvio.team@gmail.com";
 const he={
  title:'מדיניות פרטיות · CARVIO',
  updated:'עדכון אחרון: 4 בדצמבר 2026',
@@ -38,8 +39,12 @@ export default async function PrivacyPage({searchParams}:{searchParams:Promise<{
       <p className="mb-5 font-bold tracking-widest text-teal-700">CARVIO</p>
       <h1 className="text-3xl font-bold">{t.title}</h1>
       <p className="mt-2 text-sm text-[#375c57]">{t.updated}</p>
-      {t.sections.map(([h,body])=><section key={h} className="mt-6"><h2 className="text-lg font-bold">{h}</h2><p className="mt-1 leading-7 text-[#375c57]">{body}</p></section>)}
-      <p className="mt-8"><Link className="underline" href={`/?lang=${language}`}>{t.back}</Link></p>
+      {t.sections.map(([h,body], index) => {
+        const isContact = index === t.sections.length - 1;
+        const [before, after] = body.split(contact);
+        return <section id={isContact ? 'contact' : undefined} key={h} className="mt-6 scroll-mt-6"><h2 className="text-lg font-bold">{h}</h2><p className="mt-1 leading-7 text-[#375c57]">{after === undefined ? body : <>{before}<a className="inline-flex min-h-11 items-center break-all font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href={`mailto:${contact}`}><bdi dir="ltr">{contact}</bdi></a>{after}</>}</p></section>;
+      })}
+      <p className="mt-8"><Link className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href={`/?lang=${language}`}>{t.back}</Link></p>
     </div>
   </main>;
 }
