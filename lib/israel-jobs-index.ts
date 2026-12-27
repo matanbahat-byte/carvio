@@ -30,7 +30,7 @@ const CITY_GROUPS = [['tel aviv', 'tel aviv yafo', 'tel aviv yaffo', 'tlv', 'ת�
 const STOP = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'director', 'of', 'the', 'and', 'for', 'in', 'a', 'an', 'team', 'מנהל', 'מנהלת']);
 
 export type IndexSince = '24h' | '7d';
-export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean };
+export type IndexCriteria = { role: string; city?: string; limit?: number; since?: IndexSince; now?: number; exact?: boolean; commaSeparatedRoles?: boolean; offset?: number };
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
@@ -57,60 +57,72 @@ const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'מ�
 const LOGISTICS_ROLES = ['logistics manager', 'מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה'];
 const LOGISTICS_RELATED = ['head of supply chain', 'director of supply chain', 'supply chain manager', 'logistics specialist', 'logistics & shipping coordinator', 'logistics shipping coordinator'];
 const CYBER_ROLES = ['cyber security', 'cybersecurity', 'סייבר', 'אבטחת סייבר'];
-function roleTier(title: string, role: string): { tier: 1 | 2; direct: boolean } | null {
+type RoleMatch = { tier: 1 | 2; direct: boolean } | null;
+function buildRoleMatcher(role: string): (title: string) => RoleMatch {
   const normalizedRole = norm(role);
-  // Exact, bounded families for titles seen in the public index. Nearby work is
-  // explicitly related, and never overrides the requested city.
-  if (LOGISTICS_ROLES.includes(normalizedRole)) {
-    if (LOGISTICS_ROLES.some(term => has(title, term))) return { tier: 1, direct: true };
-    if (LOGISTICS_RELATED.some(term => has(title, term))) return { tier: 1, direct: false };
-    return null;
-  }
-  if (CYBER_ROLES.includes(normalizedRole)) {
-    if (CYBER_ROLES.some(term => has(title, term))) return { tier: 1, direct: true };
-    if (has(title, 'system administrator') && has(title, 'security') && (has(title, 'cloud') || has(title, 'it'))) return { tier: 1, direct: false };
-    return null;
-  }
-  // A broad Operations Manager query is not an exact match for People, Sales,
-  // Marketing or other specialized Operations Manager jobs. Keep them as related.
-  if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].includes(normalizedRole)) {
-    const normalizedTitle = norm(title);
-    if (/^(?:(?:senior|junior) )?operations manager(?: |$)/.test(normalizedTitle) || /^(?:מנהל|מנהלת) תפעול(?: |$)/.test(normalizedTitle)) return { tier: 1, direct: true };
-    if (has(title, 'operations manager') || has(title, 'מנהל תפעול') || has(title, 'מנהלת תפעול')) return { tier: 1, direct: false };
-    return null;
-  }
+  const logistics = LOGISTICS_ROLES.includes(normalizedRole);
+  const cyber = CYBER_ROLES.includes(normalizedRole);
+  const operations = ['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].includes(normalizedRole);
   const studentTerms = HEBREW_STUDENT_QUERIES.has(normalizedRole) ? ['Student'] : [];
-  // Direct: the searched role itself, its Hebrew/English translation, a legal-family equivalent or the student alias.
-  const directTerms = [...linkedInRoleTerms(role), role, ...studentTerms];
-  // Related: adjacent roles the search suggests as alternatives (e.g. Procurement for Supply Chain Manager).
-  const relatedTerms = suggestedRoleAlternatives(role);
-  const family = familyTerms(role);
-  if (family.some(t => has(title, t))) return { tier: 1, direct: true };
-  if (directTerms.some(t => has(title, t))) return { tier: 1, direct: true };
-  if (relatedTerms.some(t => has(title, t))) return { tier: 1, direct: false };
-  // Similar: every significant word of some term appears in the title, in any order.
-  const sets = [...directTerms, ...relatedTerms].map(t => norm(t).split(' ').filter(w => w.length > 2 && !STOP.has(w))).filter(w => w.length > 0);
-  return sets.some(words => words.every(w => has(title, w))) ? { tier: 2, direct: false } : null;
+  const direct = [...new Set([...linkedInRoleTerms(role), role, ...studentTerms].map(norm).filter(Boolean))];
+  const family = familyTerms(role).map(norm).filter(Boolean);
+  const related = suggestedRoleAlternatives(role).map(norm).filter(Boolean);
+  const sets = [...direct, ...related].map(term => term.split(' ').filter(word => word.length > 2 && !STOP.has(word))).filter(words => words.length > 0);
+  return title => {
+    const normalizedTitle = norm(title);
+    const padded = ` ${normalizedTitle} `;
+    const hasTitle = (term: string) => padded.includes(` ${term} `);
+    if (logistics) {
+      if (LOGISTICS_ROLES.some(hasTitle)) return { tier: 1, direct: true };
+      if (LOGISTICS_RELATED.some(hasTitle)) return { tier: 1, direct: false };
+      return null;
+    }
+    if (cyber) {
+      if (CYBER_ROLES.some(hasTitle)) return { tier: 1, direct: true };
+      if (hasTitle('system administrator') && hasTitle('security') && (hasTitle('cloud') || hasTitle('it'))) return { tier: 1, direct: false };
+      return null;
+    }
+    // Specialized roles (e.g. Sales Operations Manager) are related, not exact.
+    if (operations) {
+      if (/^(?:(?:senior|junior) )?operations manager(?: |$)/.test(normalizedTitle) || /^(?:מנהל|מנהלת) תפעול(?: |$)/.test(normalizedTitle)) return { tier: 1, direct: true };
+      if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].some(hasTitle)) return { tier: 1, direct: false };
+      return null;
+    }
+    if (family.some(hasTitle) || direct.some(hasTitle)) return { tier: 1, direct: true };
+    if (related.some(hasTitle)) return { tier: 1, direct: false };
+    return sets.some(words => words.every(hasTitle)) ? { tier: 2, direct: false } : null;
+  };
 }
-function cityOk(location: string, city: string) {
-  if (!city.trim()) return true;
-  const group = CITY_GROUPS.find(g => g.some(c => norm(c) === norm(city))) || [city];
-  return group.some(c => has(location, c));
-}
-
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
-  if (!role && !criteria.since) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
+  const roles = criteria.commaSeparatedRoles ? [...new Set(role.split(/[,，]/u).map(part => part.trim()).filter(part => norm(part)))] : role ? [role] : [];
+  if (!roles.length && (role || !criteria.since)) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
+  const matchRoles = roles.map(buildRoleMatcher);
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
+  const city = criteria.city?.trim() || '';
+  const cityTerms = city ? (CITY_GROUPS.find(group => group.some(alias => norm(alias) === norm(city))) || [city]).map(norm).filter(Boolean) : [];
   const found: IndexMatch[] = [];
   for (const job of index.jobs) {
-    if (!cityOk(job.location, criteria.city || '')) continue;
+    if (city && !cityTerms.some(term => ` ${norm(job.location)} `.includes(` ${term} `))) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    const match = role ? roleTier(job.title, role) : { tier: 1 as const, direct: true };
+    let match: RoleMatch = matchRoles.length ? null : { tier: 1, direct: true };
+    for (const matchRole of matchRoles) {
+      const candidate = matchRole(job.title);
+      if (candidate && (!match || candidate.tier < match.tier || (candidate.tier === match.tier && candidate.direct))) match = candidate;
+      if (match?.tier === 1 && match.direct) break;
+    }
     if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct });
   }
   found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
-  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: found.slice(0, Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12))) };
+  const limit = Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12));
+  const lastPageOffset = Math.floor(Math.max(0, found.length - 1) / limit) * limit;
+  const offset = Math.min(lastPageOffset, Math.max(0, criteria.offset ?? 0));
+  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: found.slice(offset, offset + limit) };
+}
+
+// The public preview and directory use the same ranking, filters and full totals.
+export function searchPublicIsraelJobs(index: IsraelJobsIndex, criteria: Omit<IndexCriteria, 'exact' | 'commaSeparatedRoles'>) {
+  return searchIsraelJobs(index, { ...criteria, commaSeparatedRoles: true });
 }
 
 // Jobs at followed companies. `lastVisit` marks jobs that appeared after the user last looked (posting date, else first-seen).
