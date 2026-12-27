@@ -66,3 +66,11 @@ Fixture independence: higher-order dispatch semantics (claim dedupe, unknown-nev
 
 ## Rollback
 `select cron.unschedule('<job>');` per job. Deleting the function's secrets or the pin also fails every mode closed. Manual workflow_dispatch remains available. Unique dispatch rows make switching executors mid-day safe.
+
+## Owner-only live scope and the watchdog alert (Dec 27)
+
+Two additions, both fail-closed, both unit-tested in Node:
+
+- `RADAR_LIVE_ONLY_USER_IDS` (`lib/job-radar-live-scope.ts`): a comma-separated user-id list that narrows a **live** run to those users at the enumeration query. Unset means normal behaviour (every enabled, due subscriber). Set but malformed - any entry that is not a user id, or an empty list - refuses the run with `live_scope_invalid` (403 from the handler, and the run composition throws the same code). A typo can therefore never widen a scoped run. `health` reports the scope size as `liveScope` without values. This is what makes a single-inbox proof possible inside the real send window without touching subscribers.
+- Watchdog email alert (`lib/job-radar-alert.ts`, migration `20261227120000_job_radar_alerts.sql`): when the watchdog verdict is not `ok` - `missed_trigger`, `delivery_incomplete` - the function emails `RADAR_ALERT_EMAIL` from the same Gmail sender, with aggregate counts only (verdict, subscribers due, live dispatch rows, due without a resolved row) and no recipient, job or message content. The `radar_alerts(day, kind)` primary key is the lock: one alert per day however many watchdog ticks fire, and a failed send is not retried the same day. Without `RADAR_ALERT_EMAIL` or without Gmail credentials the alert is skipped and nothing is claimed. Alert failures never change the run's own result.
+- `scripts/radar-live-schedule.sql`: the permanent schedule - `radar-live-ticks` at `0,30 6,7,8 * * *` UTC (a 09:00 Jerusalem tick every day of the year, plus in-window retries) and `radar-live-watchdog` at `40 8 * * *` UTC (always after the 10:29 close in both seasons). The bearer is read from Vault inside the cron command, so it never appears in `cron.job`. Re-running the file replaces both jobs; rollback is `cron.unschedule` per job.
