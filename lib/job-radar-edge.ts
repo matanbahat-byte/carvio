@@ -4,6 +4,7 @@
 // error mapping so they stay unit-testable in Node.
 import {timingSafeEqual} from 'node:crypto';
 import {Buffer} from 'node:buffer';
+import {radarLiveOnlyUsers} from './job-radar-live-scope.ts';
 
 export type EdgeRunMode = 'dry-run' | 'live' | 'watchdog';
 export type EdgeRunSummary = Record<string, unknown>;
@@ -95,6 +96,7 @@ export async function radarEdgeHandle(request: Request, env: (key: string) => st
           database: !!(env('RADAR_SUPABASE_URL') && env('RADAR_SUPABASE_SERVICE_ROLE_KEY')),
           projectPinned: !!radarEdgePinnedProject(env),
           probeUsers: radarEdgeProbeUsers(env).length,
+          liveScope: radarLiveOnlyUsers(env).users.length,
           gmail: !!(env('RADAR_GMAIL_CLIENT_ID') && env('RADAR_GMAIL_CLIENT_SECRET') && env('RADAR_GMAIL_REFRESH_TOKEN')),
           liveSwitch: env('RADAR_LIVE_ENABLED') === 'yes-send-real-email',
         },
@@ -108,6 +110,10 @@ export async function radarEdgeHandle(request: Request, env: (key: string) => st
   // Live sending stays OFF unless the owner sets this exact switch in the function's secrets.
   if (mode === 'live' && env('RADAR_LIVE_ENABLED') !== 'yes-send-real-email') {
     return Response.json({error: 'live_switches_off', sent: 0}, {status: 403, headers});
+  }
+  // A malformed owner-only live scope refuses the run outright: a typo must never widen it to everyone.
+  if (mode === 'live' && radarLiveOnlyUsers(env).invalid) {
+    return Response.json({error: 'live_scope_invalid', sent: 0}, {status: 403, headers});
   }
   // Every data mode fails closed unless the deployed credentials are pinned to the project
   // the owner named. This is what stops a dev deployment from ever reaching production data.
