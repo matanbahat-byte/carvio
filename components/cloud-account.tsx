@@ -10,6 +10,8 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { authCallbackUrl, isEmbeddedAuthBrowser, markBrowserAuthFlow, publicAuthStartUrl, type AuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
 import { emitProductEvent } from "@/lib/product-analytics";
+import { beginSignup, screenSignupAccount, signupFailure, signupRequest, signupStorageFailure, signupWaiting, trackSignupCta, watchSignupCta } from "@/lib/signup-funnel-browser";
+import type { SignupSurface } from "@/lib/signup-funnel";
 import { NextStepOptIn } from "@/components/next-step-optin";
 import { flushPendingNextStepOptin } from "@/lib/next-step-optin";
 import { createCloudSynchronizer, SyncConflictError, type SyncCheckpoint } from "@/lib/cloud-sync";
@@ -52,7 +54,7 @@ const subscribeToBrowser = () => () => {};
 const browserSnapshot = () => isEmbeddedAuthBrowser(navigator.userAgent);
 const serverBrowserSnapshot = () => false;
 
-export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, authFlow }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; authFlow?: AuthFlow }) {
+export function WelcomeAccountAccess({ language, onContinueLocal, compact=false, showEmailInitially=false, onBeforeSignIn, authFlow, signupSurface }: { language: "en" | "he"; onContinueLocal: () => void; compact?:boolean; showEmailInitially?:boolean; onBeforeSignIn?:()=>boolean; authFlow?: AuthFlow; signupSurface?: SignupSurface }) {
   const configured = isSupabaseConfigured();
   const inAppBrowser = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverBrowserSnapshot);
   const supabaseRef = useRef(createClient());
@@ -61,6 +63,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const [,setShowSignIn]=useState(true);
   const [showEmail, setShowEmail] = useState(showEmailInitially);
   const emailFormId = useId();
+  const authOffer = useRef<HTMLDivElement>(null);
   const inlineEmailIntentTracked = useRef(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -91,22 +94,30 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     };
   }, []);
 
+  useEffect(() => {
+    if (signupSurface) screenSignupAccount(session?.user.email);
+    if (signupSurface === "post_save" && configured && !session) return watchSignupCta(authOffer.current, signupSurface);
+  }, [signupSurface, session, configured]);
+
   async function signInWithGoogle() {
     const supabase = supabaseRef.current;
     if (!supabase || busy || inAppBrowser) return;
-    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const attempt = beginSignup(signupSurface, "google");
+    if(onBeforeSignIn&&!onBeforeSignIn()){signupStorageFailure(attempt);setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
     try {
     markBrowserAuthFlow(language, authFlow);
+    signupRequest(attempt, "google");
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: authCallbackUrl(window.location.origin), skipBrowserRedirect: true },
     });
     if (error) throw error;
-    if (data.url) window.location.assign(data.url);
+    if (data.url) { window.location.assign(data.url); signupWaiting(attempt); }
     else throw new Error("Missing sign-in URL");
     } catch (error) {
+      signupFailure(attempt, error);
       setMessage(authErrorMessage(error, language));
     } finally {
       setBusy(false);
@@ -117,21 +128,25 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     event.preventDefault();
     const supabase = supabaseRef.current;
     if (!supabase || !email.trim() || busy || retryAfter > 0) return;
-    if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
+    const attempt = beginSignup(signupSurface, "email_link", email);
+    if(onBeforeSignIn&&!onBeforeSignIn()){signupStorageFailure(attempt);setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
     setSentTo("");
     try {
     markBrowserAuthFlow(language, authFlow);
+    signupRequest(attempt, "email_link");
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: { emailRedirectTo: authCallbackUrl(window.location.origin) },
     });
     if (error) throw error;
+    signupWaiting(attempt);
     setSentTo(email.trim());
     setRetryAfter(60);
     setMessage(language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed.");
     } catch (error) {
+      signupFailure(attempt, error);
       setMessage(authErrorMessage(error, language));
     } finally {
       setBusy(false);
@@ -147,7 +162,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
 
   const he = language === "he";
-  return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
+  return <div ref={authOffer} className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
     {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
     {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
@@ -164,6 +179,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
       {!showEmailInitially && <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls={emailFormId} onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
+        if (signupSurface) trackSignupCta(signupSurface);
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
         emailInputRef.current?.focus();
