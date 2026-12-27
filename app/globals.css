@@ -1022,9 +1022,14 @@
 .welcome-account-access button:not(:disabled):hover { transform: translateY(-1px); }
 .welcome-google-button { background: #fff; border: 1px solid #cbdcd6; box-shadow: 0 8px 20px rgba(25, 72, 60, .08); color: #163a32; }
 .welcome-google-button svg { height: 1.25rem; width: 1.25rem; }
-.welcome-email-toggle { background: transparent; border: 0; color: #547068; min-height: 34px !important; padding: .25rem !important; }
+.welcome-account-access > .welcome-google-button { background: #087e73; color: #fff; min-height: 52px; }
+.welcome-account-access > .welcome-google-button svg { background: #fff; border-radius: 50%; padding: 2px; box-sizing: content-box; }
+.welcome-email-toggle { background: transparent; border: 0; color: #547068; min-height: 44px; padding: .4rem .7rem; }
 .welcome-email-toggle svg { height: 1rem; width: 1rem; }
-.welcome-email-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.welcome-email-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; width: 100%; }
+.welcome-email-form input[dir="ltr"] { text-align: left; min-width: 0; box-sizing: border-box; font-size: 1rem; scroll-margin-block-end: 7rem; }
+.welcome-account-access > .welcome-email-choice { width: 100%; min-height: 46px; background: transparent; border: 1px solid #0f766e; border-radius: 1rem; color: #0f665b; font-weight: 650; }
+.welcome-account-access > .welcome-email-choice:focus-visible { outline: 2px solid #0f766e; outline-offset: 3px; }
 .welcome-email-form input { background: #fff; border: 1px solid #cbdcd6; border-radius: 13px; color: #163a32; min-height: 46px; outline: none; padding: .7rem .85rem; width: 100%; }
 .welcome-email-form input:focus { border-color: #27cbbb; box-shadow: 0 0 0 3px rgba(39, 203, 187, .15); }
 .welcome-email-form button { background: #2ccfbd; color: #092f29; min-height: 46px; width: auto; }
