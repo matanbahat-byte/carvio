@@ -140,7 +140,7 @@ export function Landing({ workspace }: LandingProps) {
   const landingMine = demoMode || !hydrated ? [] : applications.map((application) => { const st = String(application.status); const tone = /interview/i.test(st) ? "interview" : /offer/i.test(st) ? "offer" : /reject|withdraw|accept|closed/i.test(st) ? "closed" : /save|wish/i.test(st) ? "saved" : /appl/i.test(st) ? "applied" : "waiting"; const next = application.nextStep ? `${application.nextStepDue ? `${formatDate(language, application.nextStepDue, true)} · ` : ""}${application.nextStep}` : undefined; return { id: application.id, role: application.role, company: application.company, statusText: statusLabel(application.status), tone, next } as const; });
 
   return (
-    <main className={`carvio-welcome welcome-theme-${theme}`} dir={language === "he" ? "rtl" : "ltr"}>
+    <main className={`carvio-welcome welcome-theme-${theme}`} lang={language} dir={language === "he" ? "rtl" : "ltr"}>
         <header className="welcome-nav carvio-language-bar" dir="ltr">
           <strong>CARVIO</strong>
           <LanguageSwitcher workspace={workspace} />
@@ -181,7 +181,7 @@ export function Landing({ workspace }: LandingProps) {
             { Icon: HeartHandshake, title: language === "he" ? "להחזיר את התנופה" : "Recover momentum", text: language === "he" ? "התקדמו לפי הפעולות שבשליטתכם, גם כשהתהליך אינו צפוי." : "Keep moving through the actions you control, even when the search is unpredictable." },
           ].map(({ Icon, title, text }) => <article key={title}><Icon className="h-5 w-5" /><h2>{title}</h2><p>{text}</p></article>)}
         </section>
-        <footer className="welcome-footer"><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span></footer>
+        <footer className="welcome-footer"><a href={`/?workspace=1&demo=1&lang=${language}`}>{language === "he" ? "סיור עם נתוני דוגמה נפרדים" : "Explore with separate demo data"}</a><span>{language === "he" ? "Carvio · סביבת עבודה אישית לחיפוש עבודה" : "Carvio · Your personal job-search workspace"}</span><nav aria-label={language === "he" ? "מדיניות פרטיות ויצירת קשר" : "Privacy and contact"} className="flex flex-wrap items-center gap-x-4"><a href={`/privacy?lang=${language}`} className="min-h-11 py-3 underline-offset-4">{language === "he" ? "מדיניות פרטיות" : "Privacy policy"}</a><a href={`/privacy?lang=${language}#contact`} className="min-h-11 py-3 underline-offset-4">{language === "he" ? "יצירת קשר" : "Contact"}</a></nav></footer>
         {renderMobileNavigation(workspace, true)}
       </main>
   );
