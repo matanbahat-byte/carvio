@@ -8,7 +8,7 @@ import { ArrowUpRight, CheckCircle2, Cloud, CloudOff, Download, LoaderCircle, Lo
 import type { Session } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { authCallbackUrl, isEmbeddedAuthBrowser, markBrowserAuthFlow, publicAuthStartUrl, type AuthFlow } from "@/lib/supabase/auth-continuation";
-import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+import { authErrorMessage, emailAuthMessage } from "@/lib/supabase/auth-feedback";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { NextStepOptIn } from "@/components/next-step-optin";
 import { flushPendingNextStepOptin } from "@/lib/next-step-optin";
@@ -65,11 +65,14 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(() => {
-    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("auth")) return "";
-    return language === "he" ? "לא ניתן להשלים את הכניסה. בקשו קישור חדש ופתחו אותו באותו דפדפן, או המשיכו ללא חשבון." : "Sign-in couldn’t be completed. Request a new link and open it in the same browser, or continue without an account.";
+    if (typeof window === "undefined") return "";
+    const auth = new URLSearchParams(window.location.search).get("auth");
+    if (auth === "failed") return emailAuthMessage("link", language);
+    if (auth === "unavailable") return emailAuthMessage("network", language);
+    return "";
   });
   const [copyState, setCopyState] = useState<"copied" | "manual" | null>(null);
-  const [sentTo, setSentTo] = useState("");
+
   const [retryAfter, setRetryAfter] = useState(0);
 
   useEffect(() => {
@@ -120,7 +123,6 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
     if(onBeforeSignIn&&!onBeforeSignIn()){setMessage(language==="he"?"לא ניתן לשמור את נקודת החזרה במכשיר. נסו לאפשר אחסון בדפדפן.":"Unable to preserve your place on this device. Please enable browser storage.");return;}
     setBusy(true);
     setMessage("");
-    setSentTo("");
     try {
     markBrowserAuthFlow(language, authFlow);
     const { error } = await supabase.auth.signInWithOtp({
@@ -128,11 +130,12 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
       options: { emailRedirectTo: authCallbackUrl(window.location.origin) },
     });
     if (error) throw error;
-    setSentTo(email.trim());
     setRetryAfter(60);
-    setMessage(language === "he" ? "בדקו את תיבת הדואר וגם את תיקיית הספאם. פתחו את הקישור באותו דפדפן כדי להשלים את הכניסה. אין צורך בסיסמה." : "Check your inbox and spam folder. Open the link in this same browser to finish signing in. No password needed.");
+    setMessage(emailAuthMessage("sent", language));
     } catch (error) {
-      setMessage(authErrorMessage(error, language));
+      const feedback = authErrorMessage(error, language, "email");
+    if (feedback === emailAuthMessage("sent", language) || feedback === emailAuthMessage("resend", language)) setRetryAfter(60);
+    setMessage(feedback);
     } finally {
       setBusy(false);
     }
@@ -162,21 +165,21 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
         <button className="welcome-email-toggle" type="button" onClick={async () => { try { await navigator.clipboard.writeText(publicAuthStartUrl(location.href)); setCopyState("copied"); } catch { setCopyState("manual"); } }}>{he ? "העתיקו קישור לפתיחה בדפדפן רגיל" : "Copy link to open in your regular browser"}</button>
         {copyState && <p role="status">{copyState === "copied" ? (he ? "הקישור הועתק. הדביקו אותו בדפדפן הרגיל." : "Link copied. Paste it into your regular browser.") : (he ? "בתפריט של האפליקציה בחרו ״פתיחה בדפדפן״ או ״העתקת קישור״." : "Use Open in browser or Copy link in the app’s menu.")}</p>}
       </div> : <button className="welcome-google-button" disabled={busy} onClick={() => { emitProductEvent("landing_cta_clicked", { method: "google" }); void signInWithGoogle(); }} type="button"><GoogleMark />{he ? "המשך באמצעות Google" : "Continue with Google"}</button>}
-      {!showEmailInitially && <button className="welcome-email-toggle" aria-expanded={showEmail} aria-controls={emailFormId} onClick={() => {
+      {!showEmailInitially && <button className="welcome-email-toggle welcome-email-choice" aria-expanded={showEmail} aria-controls={showEmail ? emailFormId : undefined} onClick={() => {
         emitProductEvent("landing_cta_clicked", { method: "email_link" });
         // Mount and focus during the tap, including mobile browsers that require a user gesture.
         flushSync(() => setShowEmail(true));
         emailInputRef.current?.focus();
         emailInputRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-      }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "או קישור כניסה במייל" : "Or use a secure email link")}</button>}
-      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p><input ref={emailInputRef} inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
+      }} type="button"><Mail />{inAppBrowser ? (he ? "כניסה בקישור במייל" : "Sign in with an email link") : (he ? "כניסה בקישור במייל" : "Sign in with an email link")}</button>}
+      {showEmail && <form id={emailFormId} aria-busy={busy} className="welcome-email-form" onSubmit={sendMagicLink}><p style={{gridColumn:"1 / -1"}}>{language === "he" ? "הזינו כתובת מייל ונשלח אליה קישור כניסה. אין צורך בסיסמה." : (showEmailInitially ? "Get a secure sign-in link. No password needed." : "Enter your email and we’ll send you a sign-in link. No password needed.")}</p><input ref={emailInputRef} dir="ltr" inputMode="email" onInvalid={() => { setMessage(emailAuthMessage("invalid", language)); }} autoCapitalize="none" autoCorrect="off" aria-label={language === "he" ? "כתובת מייל" : "Email address"} autoComplete="email" disabled={busy} onChange={(event) => {
         setEmail(event.target.value);
         if (showEmailInitially && !inlineEmailIntentTracked.current && event.target.value.trim()) {
           inlineEmailIntentTracked.current = true;
           emitProductEvent("landing_cta_clicked", { method: "email_link" });
         }
       }} placeholder="you@example.com" required type="email" value={email}/><button disabled={busy || retryAfter > 0} type="submit">{busy ? (language === "he" ? "מתחברים…" : "Connecting…") : retryAfter > 0 ? (language === "he" ? `שליחה חוזרת בעוד ${retryAfter} שניות` : `Resend in ${retryAfter}s`) : (language === "he" ? "שליחת קישור" : "Send link")}</button></form>}
-      {message && <div className="welcome-auth-message" role="status">{sentTo && <strong>{language === "he" ? "בדקו את האימייל: " : "Check your email: "}{sentTo}</strong>}<p>{message}</p></div>}
+      {message && <div className="welcome-auth-message" role="status"><p>{message}</p></div>}
       {/* Next-day reminder opt-in hidden: no production sender exists yet (audit 2026-12-07). */}
       <div className="welcome-access-divider"><span>{language === "he" ? "או" : "or"}</span></div>
     </>}
