@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Briefcase, Building2, MapPin } from 'lucide-react';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { publicIsraelJobsIndex } from '@/lib/public-israel-jobs-data';
 import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professions';
 import { JOBS_HUB, SEO_ORIGIN, PILOT_COPY, jobsAlternates, jobsUrl, relatedProfessions, seoLanguage } from '@/lib/israel-jobs-seo';
 import { professionResult } from '@/lib/israel-profession-pilot';
@@ -13,7 +13,7 @@ const phase3Cache = new Map<Phase3InventorySlug, ReturnType<typeof phase3Invento
 function phase3Result(slug: Phase3InventorySlug) {
   const cached = phase3Cache.get(slug);
   if (cached) return cached;
-  const result = phase3Inventory(israelJobsIndex, slug);
+  const result = phase3Inventory(publicIsraelJobsIndex, slug);
   phase3Cache.set(slug, result);
   return result;
 }
@@ -47,7 +47,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const market = inventorySlug ? phase3Result(inventorySlug) : null;
   const result = market ? { ...market, companies: market.companies.length } : professionResult(p.role, !!copy);
   const displayedJobs = result.jobs.slice(0, 50);
-  const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
+  const updated = new Date(publicIsraelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
   const date = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
   const formatNumber = (n: number) => n.toLocaleString(he ? 'he-IL' : 'en-GB');
   const hub = jobsUrl(JOBS_HUB, language);
@@ -65,7 +65,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const phase3Alert = phase3Slug ? phase3SearchHref(phase3Slug, language, true) : null;
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
   const marketSearch = phase3Search ?? alertUrl;
-  const updatedFull = new Intl.DateTimeFormat(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(israelJobsIndex.generatedAt));
+  const updatedFull = new Intl.DateTimeFormat(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(publicIsraelJobsIndex.generatedAt));
   const companyExamples = [...new Set(displayedJobs.map(job => job.company))].slice(0, 4);
   const locationExamples = [...new Set(displayedJobs.map(job => job.location))].slice(0, 3);
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8" data-profession={slug}>
@@ -91,7 +91,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       </header>
       {market && <section aria-labelledby="profession-market-title" className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4 sm:p-5">
         <h2 id="profession-market-title" className="font-black text-[#134e4a]">{t('תמונת מצב במאגר', 'What is in the index')}</h2>
-        <p className="text-sm" data-phase3-freshness><time dateTime={israelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
+        <p className="text-sm" data-phase3-freshness><time dateTime={publicIsraelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
           <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={marketSearch} data-phase3-followup-search={followupSlug ? true : undefined}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
           {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>}
@@ -112,7 +112,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       <ul className="grid gap-3">{displayedJobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
         <JobHeading className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link></JobHeading>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} /><bdi>{job.company}</bdi></span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
-        <p className="mt-1 text-xs text-[#526b63]">{job.postedAt ? t(`פורסמה ${date(job.postedAt)}`, `Posted ${date(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${date(job.firstSeenAt)}`, `First seen ${date(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {copy ? t(`סריקת המאגר: ${updated}`, `Index snapshot: ${updated}`) : t(`אומתה ${updated}`, `Verified ${updated}`)}</p>
+        <p className="mt-1 text-xs text-[#526b63]">{job.postedAt ? t(`פורסמה ${date(job.postedAt)}`, `Posted ${date(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${date(job.firstSeenAt)}`, `First seen ${date(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`סריקת המאגר: ${updated}`, `Index snapshot: ${updated}`)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={p.role} /><input type="hidden" name="city" value="" /><input type="hidden" name="lang" value={language} /><button type="submit" className="min-h-11 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white">{t('פתיחה באתר החברה', 'Open at the employer')}</button></form>
           <SaveIndexedJob url={job.url} language={language} />

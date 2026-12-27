@@ -1,3 +1,4 @@
+import { employerKey } from './public-job-inventory.ts';
 import type { IsraelJobsIndex } from './israel-jobs-index.ts';
 export type JobInventorySummary = { jobs: number; companies: number; new24h: number | null; firstSeenComplete: boolean; generatedAt: string; unavailableBoards: number };
 
@@ -11,7 +12,7 @@ export function summarizeJobInventory(index:IsraelJobsIndex & { unavailableBoard
   let new24h=0,knownFirstSeen=0;
   for(const job of index.jobs){
     if(!job.id||!job.company.trim()||ids.has(job.id)||unavailable.has(job.id.split(':',2).join(':')))continue;
-    ids.add(job.id);companies.add(job.company.normalize('NFKC').trim().toLowerCase());
+    ids.add(job.id);companies.add(employerKey(job.company));
     const first=Date.parse(job.firstSeenAt||'');
     if(Number.isFinite(first)&&first<=updated){knownFirstSeen++;if(first>updated-86_400_000)new24h++;}
   }

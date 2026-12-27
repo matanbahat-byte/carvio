@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { ProfessionDirectory } from '@/components/profession-directory';
 import { JOBS_HUB, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
 import { Briefcase, MapPin, ArrowLeft, Building2 } from 'lucide-react';
-import { israelJobsIndex } from '@/lib/israel-jobs-data';
+import { publicIsraelJobsIndex, publicJobInventoryCoverage } from '@/lib/public-israel-jobs-data';
 import { searchIsraelJobs, type IndexSince } from '@/lib/israel-jobs-index';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { FollowCompany } from '@/components/follow-company';
@@ -32,10 +32,10 @@ export default async function IsraelJobs({ searchParams }: { searchParams: HubSe
   const since: IndexSince | undefined = value('since') === '24h' ? '24h' : value('since') === '7d' ? '7d' : undefined;
   const switchLanguage = he ? 'en' : 'he';
   const switchParams = new URLSearchParams({ ...(switchLanguage === 'en' ? { lang: 'en' } : {}), ...(q ? { q } : {}), ...(city ? { city } : {}), ...(since ? { since } : {}) }).toString();
-  const result = searchIsraelJobs(israelJobsIndex, { role: q, city, limit: 30, since });
+  const result = searchIsraelJobs(publicIsraelJobsIndex, { role: q, city, limit: 30, since });
   const chip = (s: IndexSince | '', label: string) => <Link key={s} href={`/israel-jobs?${new URLSearchParams({ lang: language, ...(q ? { q } : {}), ...(city ? { city } : {}), ...(s ? { since: s } : {}) })}`} aria-current={(since || '') === s ? 'true' : undefined} className={`rounded-full border px-3 py-2 text-sm font-bold ${(since || '') === s ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-[#99f6e4] bg-white text-[#0f766e]'}`}>{label}</Link>;
   const dateLabel = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'short' }) : '';
-  const updated = new Date(israelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
+  const updated = new Date(publicIsraelJobsIndex.generatedAt).toLocaleDateString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
   return <main lang={language} dir={he ? 'rtl' : 'ltr'} className="min-h-screen bg-[#f0faf7] px-4 py-6 text-[#18223c] sm:px-8">
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap justify-between gap-x-3">
@@ -44,7 +44,8 @@ export default async function IsraelJobs({ searchParams }: { searchParams: HubSe
       </div>
       <header>
         <h1 className="text-3xl font-black">{t('משרות פתוחות בחברות בישראל', 'Open jobs at companies in Israel')}</h1>
-        <p className="mt-2 text-[#526b63]">{t(`${israelJobsIndex.jobs.length.toLocaleString('he-IL')} משרות מ־${israelJobsIndex.companyCount} חברות, ישירות מאתרי הקריירה שלהן. עודכן ${updated}.`, `${israelJobsIndex.jobs.length.toLocaleString('en-GB')} jobs from ${israelJobsIndex.companyCount} companies, straight from their career sites. Updated ${updated}.`)}</p>
+        <p className="mt-2 text-[#526b63]" data-public-inventory>{t(`${publicIsraelJobsIndex.jobs.length.toLocaleString('he-IL')} משרות מ־${publicIsraelJobsIndex.companyCount} חברות בסריקה האחרונה. עודכן `, `${publicIsraelJobsIndex.jobs.length.toLocaleString('en-GB')} jobs from ${publicIsraelJobsIndex.companyCount} companies in the latest refresh. Updated `)}<time dateTime={publicIsraelJobsIndex.generatedAt}>{updated}</time>.</p>
+        {publicJobInventoryCoverage.carryForward > 0 && <p className="mt-1 text-sm text-[#526b63]">{t(`${publicJobInventoryCoverage.carryForward.toLocaleString('he-IL')} משרות מסריקות קודמות לא נכללות כי הלוחות שלהן לא נענו בסריקה האחרונה.`, `${publicJobInventoryCoverage.carryForward.toLocaleString('en-GB')} older listings are excluded because their boards did not respond in the latest refresh.`)}</p>}
       </header>
       <form action="/israel-jobs" method="GET" className="grid gap-3 rounded-2xl border border-white/90 bg-white p-4 sm:grid-cols-[1.5fr_1fr_auto]">
         <input type="hidden" name="lang" value={language} />
@@ -58,7 +59,7 @@ export default async function IsraelJobs({ searchParams }: { searchParams: HubSe
       <ul className="grid gap-3">{result.jobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
         <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?lang=${language}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>{!job.direct && <span data-related-badge className="mt-1 shrink-0 rounded-full bg-[#fff9e8] px-2 py-0.5 text-xs font-bold text-[#6b5310]">{t('תפקיד קרוב', 'Related role')}</span>}</h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
-        <p className="mt-1 text-xs text-[#526b63]" data-job-dates>{job.postedAt ? t(`פורסמה ${dateLabel(job.postedAt)}`, `Posted ${dateLabel(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${dateLabel(job.firstSeenAt)}`, `First seen ${dateLabel(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`אומתה ${dateLabel(israelJobsIndex.generatedAt)}`, `Verified ${dateLabel(israelJobsIndex.generatedAt)}`)}</p>
+        <p className="mt-1 text-xs text-[#526b63]" data-job-dates>{job.postedAt ? t(`פורסמה ${dateLabel(job.postedAt)}`, `Posted ${dateLabel(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${dateLabel(job.firstSeenAt)}`, `First seen ${dateLabel(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`סריקת המאגר: ${dateLabel(publicIsraelJobsIndex.generatedAt)}`, `Index snapshot: ${dateLabel(publicIsraelJobsIndex.generatedAt)}`)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={q} /><input type="hidden" name="city" value={city} /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-bold text-white">{t('פתיחת המשרה באתר החברה', 'Open at the employer')}</button></form>
           <SaveIndexedJob url={job.url} language={language} />

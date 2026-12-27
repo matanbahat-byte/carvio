@@ -1,3 +1,4 @@
+import { employerKey } from './public-job-inventory.ts';
 import { searchIsraelJobs, isIsraelLocation, isHeldIsraelJob, type IsraelJobsIndex } from './israel-jobs-index.ts';
 import { PILOT_COPY, snapshotBoardKey, type PilotCopy, type SeoLanguage } from './israel-jobs-seo.ts';
 
@@ -87,5 +88,8 @@ export function phase3Inventory(index: IsraelJobsIndex, slug: Phase3InventorySlu
     const hybrid = /\bhybrid\b|היברידי/.test(t), remote = /\bremote\b|מרחוק/.test(t), onsite = /\bon[ -]?site\b|במשרד/.test(t);
     return Number(hybrid) + Number(remote) + Number(onsite) === 1 ? [hybrid ? 'hybrid' : remote ? 'remote' : 'onsite'] : [];
   });
-  return { jobs, total: jobs.length, companies: buckets(jobs.map(j => j.company)), postedWeek: jobs.filter(j => within(j.postedAt)).length, discoveredWeek: jobs.filter(j => !j.postedAt && within(j.firstSeenAt)).length, cities: buckets(cityKeys), unknownCity: jobs.length - cityKeys.length, levels: buckets(levels), knownLevels: levels.length, models: buckets(models), knownModels: models.length };
+  const employerNames = new Map<string, string>();
+  const employers = jobs.map(job => { const key = employerKey(job.company); if (!employerNames.has(key)) employerNames.set(key, job.company); return key; });
+  const companies = buckets(employers).map(([key, count]) => [employerNames.get(key)!, count] as [string, number]);
+  return { jobs, total: jobs.length, companies, postedWeek: jobs.filter(j => within(j.postedAt)).length, discoveredWeek: jobs.filter(j => !j.postedAt && within(j.firstSeenAt)).length, cities: buckets(cityKeys), unknownCity: jobs.length - cityKeys.length, levels: buckets(levels), knownLevels: levels.length, models: buckets(models), knownModels: models.length };
 }
