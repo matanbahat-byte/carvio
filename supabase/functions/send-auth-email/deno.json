@@ -1,0 +1,7 @@
+{
+  "imports": { "standardwebhooks": "npm:standardwebhooks@1.4.2" },
+  "tasks": {
+    "check": "deno check index.ts hook_test.ts state_test.ts health_test.ts",
+    "test": "deno test --allow-read hook_test.ts state_test.ts health_test.ts"
+  }
+}
