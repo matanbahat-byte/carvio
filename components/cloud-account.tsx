@@ -151,7 +151,7 @@ export function WelcomeAccountAccess({ language, onContinueLocal, compact=false,
 
   const he = language === "he";
   return <div className={`welcome-account-access${compact ? " welcome-account-compact" : ""}`}>
-    {compact && <div className="welcome-save-offer"><strong>{he ? "משרות חדשות ישר למייל. שמור חיפוש אחד." : "New jobs straight to your email. Save one search."}</strong></div>}
+    {compact && <div className="welcome-save-offer"><strong>{he ? "שמרו משרות וחזרו אליהן מכל מכשיר אחרי הסנכרון." : "Save jobs and return to them from any device after syncing."}</strong></div>}
     {configured && !onBeforeSignIn && <ul className="welcome-benefits-list" aria-label={he ? "למה כדאי חשבון חינם" : "Why a free account"}>
       <li><CheckCircle2 aria-hidden="true" />{he ? "ההגשות שלכם לא נעלמות אם מנקים דפדפן או מחליפים מכשיר" : "Your applications stay safe if you clear the browser or switch device"}</li>
       <li><CheckCircle2 aria-hidden="true" />{he ? "אותו מעקב בטלפון ובמחשב" : "The same tracker on phone and computer"}</li>

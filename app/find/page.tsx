@@ -20,6 +20,7 @@ import { PublicJobTrack } from "@/components/public-job-track";
 import Link from "next/link";
 import { ShareSearchButton } from "@/components/share-search-button";
 import { PublicSearchForm } from "@/components/public-search-form";
+import { PublicSearchSignup } from "@/components/public-search-signup";
 import { BriefcaseBusiness, MapPin, Search, Sparkles, ExternalLink, CheckCircle2, ArrowLeft } from "lucide-react";
 import { publicSearchSharePath, emptySearchProfile, jobSearchSources, providerCountry, suggestedRoleAlternatives, verifiedCompanySearchUrl as officialSearchUrl } from "@/lib/job-search";
 export const dynamic = "force-dynamic";
@@ -106,6 +107,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        <p className="mt-1 text-xs text-[#526b63]">{t("תפקידים סמוכים שאינם התאמה מדויקת לחיפוש.", "Adjacent roles that are not an exact match for this search.")}</p>
        <ul className="mt-2 grid gap-2">{relatedJobs.map(job => indexedJobCard(job, true))}</ul>
      </section>}
+     {p.demo === undefined && <PublicSearchSignup context={{ role: q, country: profile.country, city: cityFilter, since, language }} />}
    </section>}
    {q && !!matches?.total && radarOffer}
    {q && !!matches?.total && whatsappChannel}

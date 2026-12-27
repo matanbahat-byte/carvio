@@ -1,0 +1,41 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { WelcomeAccountAccess } from "@/components/cloud-account";
+import { createClient } from "@/lib/supabase/client";
+import { PUBLIC_SEARCH_AUTH_RETURN_KEY, searchSignupReturnPath, type PublicSearchSignupContext } from "@/lib/public-search-auth-return";
+
+/** Render only after useful results are present; no modal, accounts, or Radar consent. */
+export function PublicSearchSignup({ context }: { context: PublicSearchSignupContext }) {
+  const [guest, setGuest] = useState(false);
+  const [open, setOpen] = useState(false);
+  const he = context.language === "he";
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+    let active = true, changed = false;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) { changed = true; setGuest(session === null); }
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (active && !changed) setGuest(!error && !data.session);
+    }).catch(() => {});
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+  if (!guest || !context.role.trim() || !context.country.trim()) return null;
+  return <details data-public-search-signup open={open} onToggle={e => setOpen(e.currentTarget.open)} className="mt-4 rounded-xl border border-teal-200 bg-white px-4 text-teal-950">
+    <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
+      {he ? "התחברות בחינם בלי לאבד את החיפוש" : "Sign in free without losing this search"}
+    </summary>
+    {open && <div className="pb-4"><p className="mb-3 text-sm leading-6">{he ? "פתחו את קישור האימות באותו דפדפן כדי לחזור לחיפוש הזה. אפשר להמשיך לחפש גם בלי חשבון." : "Open the verification link in this same browser to return to this search. You can keep searching without an account."}</p>
+      <WelcomeAccountAccess language={context.language} onBeforeSignIn={() => {
+        try {
+          const pending = JSON.stringify({ ...context, startedAt: Date.now() });
+          if (!searchSignupReturnPath(pending)) return false;
+          localStorage.setItem(PUBLIC_SEARCH_AUTH_RETURN_KEY, pending);
+          return localStorage.getItem(PUBLIC_SEARCH_AUTH_RETURN_KEY) === pending;
+        } catch { return false; }
+      }} onContinueLocal={() => { try { localStorage.removeItem(PUBLIC_SEARCH_AUTH_RETURN_KEY); } catch {} setOpen(false); }} />
+    </div>}
+  </details>;
+}
