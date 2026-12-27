@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import Link from "next/link";
+import { isEmbeddedAuthBrowser } from "@/lib/supabase/auth-continuation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -12,6 +13,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   const [identity, setIdentity] = useState<string | null>(null);
   const [language, setLanguage] = useState<"en" | "he">("en");
   const [email, setEmail] = useState("");
+  const [embedded, setEmbedded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
@@ -23,8 +25,16 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     function initialize() {
     const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
     if (isDemo) { setAccess("ready"); return; }
+    const requestedLang = new URLSearchParams(window.location.search).get("lang");
+    setEmbedded(isEmbeddedAuthBrowser(window.navigator.userAgent));
+    if (requestedLang === "he" || requestedLang === "en") setLanguage(requestedLang);
+    else {
+      try {
+        const saved = window.localStorage.getItem("carvio.language.v1");
+        setLanguage(saved === '"he"' || (saved === null && document.documentElement.lang === "he") ? "he" : "en");
+      } catch { /* Ownership still fails closed below. */ }
+    }
     try { supabaseRef.current = createClient(); } catch { setAccess("unavailable"); return; }
-    try { setLanguage(window.localStorage.getItem("carvio.language.v1") === '"he"' ? "he" : "en"); } catch { /* ownership check fails closed below */ }
     let alive = true;
     let authChanged = false;
     let currentId: string | null = null;
@@ -61,20 +71,20 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   async function signIn(event: FormEvent) {
     event.preventDefault();
     const supabase = supabaseRef.current;
-    if (!supabase || busy) return;
+    if (!supabase || busy || !email.trim()) return;
     setBusy(true);
     setMessage("");
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
       if (error) throw error;
-      setMessage(language === "he" ? "בדקו את האימייל ופתחו את הקישור באותו דפדפן." : "Check your email and open the sign-in link in this browser.");
+      setMessage(language === "he" ? "בדקו את תיבת הדואר ופתחו את קישור הכניסה בדפדפן שבו ביקשתם אותו." : "Check your inbox and open the sign-in link in the same browser where you requested it.");
     } catch (error) { setMessage(authErrorMessage(error, language)); }
     finally { setBusy(false); }
   }
 
   async function googleSignIn() {
     const supabase = supabaseRef.current;
-    if (!supabase || busy) return;
+    if (!supabase || busy || embedded) return;
     setBusy(true);
     try {
       const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true } });
@@ -103,22 +113,23 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
       <Link className="access-shell-action" href="/?add=1"><span className="shell-en" lang="en">Track applications</span><span className="shell-he" lang="he">מעקב הגשות</span></Link>
     </div>
   </main>{publicDiscovery && <div className="access-shell-discovery px-5">{publicDiscovery}</div>}</>;
-  return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
-    <section className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
-      <p className="mb-4 font-bold text-violet-700">CARVIO</p>
+  return <main lang={language} dir={language === "he" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-[#f0faf7] px-5 py-12 text-[#183a35]">
+    <section className="w-full max-w-lg rounded-3xl border border-[#c7e4dd] bg-white p-7 shadow-sm" aria-labelledby="workspace-locked-title">
+      <p className="mb-4 font-bold text-[#0f665b]">CARVIO</p>
+      <p className="text-sm font-semibold">{language === "he" ? "ברוכים השבים ל־CARVIO" : "Welcome back to CARVIO"}</p>
       <h1 id="workspace-locked-title" className="text-2xl font-bold">{language === "he" ? "סביבת העבודה המקומית נעולה" : "This local workspace is locked"}</h1>
       <p className="my-5 leading-7">{access === "unavailable"
         ? language === "he" ? "לא ניתן לאמת את הגישה כרגע. הנתונים נשמרו ולא הוחלפו. נסו שוב לאחר בדיקת החיבור והגדרות האחסון בדפדפן." : "Access could not be verified. Your data is preserved. Check your connection and browser storage settings, then retry."
-        : identity ? (language === "he" ? "המידע במכשיר הזה שייך לחשבון אחר. התחברו לחשבון המקורי. הנתונים נשמרו." : "This device contains another account’s data. Sign in to the original account. Your data is preserved.") : (language === "he" ? "כדי להמשיך מהמקום שבו עצרתם, התחברו שוב לחשבון שלכם. המידע השמור מוגן." : "Sign in again to pick up where you left off. Your saved data is protected.")}</p>
-      {identity ? <button className="secondary-button" type="button" onClick={() => void supabaseRef.current?.auth.signOut().catch(() => setMessage(language === "he" ? "היציאה נכשלה. נסו שוב." : "Sign-out failed. Please retry."))}>{language === "he" ? "יציאה והתחברות לחשבון המקורי" : "Sign out to use the original account"}</button> : configured && <>
-        <button className="primary-button mb-4 w-full" disabled={busy} type="button" onClick={() => void googleSignIn()}>{language === "he" ? "כניסה באמצעות Google" : "Sign in with Google"}</button>
+        : identity ? (language === "he" ? "המידע במכשיר הזה שייך לחשבון אחר. התחברו לחשבון המקורי. הנתונים נשמרו." : "This device contains another account’s data. Sign in to the original account. Your data is preserved.") : (language === "he" ? "התחברו כדי להמשיך מהמקום שבו עצרתם. המידע ששמרתם במכשיר הזה מוגן." : "Sign in to pick up where you left off. Your data on this device is protected.")}</p>
+      {identity ? <button className="inline-flex min-h-11 items-center rounded-xl border border-[#0f766e] px-4 py-2 font-semibold text-[#0f665b] focus-visible:outline-2 focus-visible:outline-offset-2" type="button" onClick={async () => { try { const result = await supabaseRef.current?.auth.signOut(); if (!result || result.error) throw new Error("Sign-out failed"); } catch { setMessage(language === "he" ? "היציאה נכשלה. נסו שוב." : "Sign-out failed. Please retry."); } }}>{language === "he" ? "יציאה והתחברות לחשבון המקורי" : "Sign out to use the original account"}</button> : configured && <>
+        {embedded ? <p data-embedded-browser-help className="mb-4 text-sm leading-6">{language === "he" ? "לכניסה עם Google, בחרו בתפריט האפליקציה ׳פתיחה בדפדפן׳. קישור במייל צריך להיפתח בדפדפן שבו ביקשתם אותו." : "To use Google, choose Open in browser in the app’s menu. Open an email link in the browser where you requested it."}</p> : <button className="mb-4 min-h-11 w-full rounded-xl bg-[#087e73] px-4 py-2 font-semibold text-white hover:bg-[#066b62] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f665b] disabled:opacity-60" disabled={busy} type="button" onClick={() => void googleSignIn()}>{language === "he" ? "המשך עם Google" : "Continue with Google"}</button>}
         <form className="grid gap-3" onSubmit={signIn}>
-          <label>{language === "he" ? "מייל החשבון המקורי" : "Original account email"}<input className="mt-2 w-full rounded-xl border p-3" autoComplete="email" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
-          <button className="secondary-button" disabled={busy} type="submit">{language === "he" ? "שליחת קישור כניסה" : "Email a sign-in link"}</button>
+          <label>{language === "he" ? "מייל החשבון המקורי" : "Original account email"}<input className="mt-2 min-h-11 w-full rounded-xl border border-[#64857d] p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f665b]" dir="ltr" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" onInvalid={() => setMessage(language === "he" ? "בדקו שלא חסר חלק בכתובת המייל ונסו שוב." : "Check that the email address is complete and try again.")} type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <button className="min-h-11 rounded-xl border border-[#0f766e] bg-white px-4 py-2 font-semibold text-[#0f665b] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60" disabled={busy} type="submit">{language === "he" ? "שליחת קישור כניסה" : "Email a sign-in link"}</button>
         </form>
       </>}
       <p className="mt-4" role="status">{message}</p>
-      <div className="mt-6 flex flex-wrap gap-4"><a className="font-bold text-violet-700 underline" href={`/find?lang=${language}`}>{language === "he" ? "חיפוש משרות ללא פתיחת הנתונים" : "Search jobs without unlocking data"}</a><button className="underline" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
+      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={`/find?lang=${language}`}>{language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest"}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
     </section>
   </main>;
 }
