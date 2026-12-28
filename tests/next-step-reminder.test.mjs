@@ -65,7 +65,7 @@ test('email renders in both languages with a one-click unsubscribe and no postal
   assert.match(m.html,new RegExp(`dir="${language==='he'?'rtl':'ltr'}"`));
   assert.ok(m.html.includes(`/radar/unsubscribe?t=${TOKEN}&amp;lang=${language}`)||m.html.includes(`/radar/unsubscribe?t=${TOKEN}&lang=${language}`));
   assert.ok(!m.html.includes('<b>')&&m.html.includes('&lt;b&gt;'));
-  assert.equal(m.unsubscribeUrl,`https://carvio-pi.vercel.app/api/radar/unsubscribe?t=${TOKEN}`);
+  assert.equal(m.unsubscribeUrl,`https://carviojobs.com/api/radar/unsubscribe?t=${TOKEN}`);
   assert.ok(m.text.includes('/radar/unsubscribe?t='));
   assert.ok(m.subject.includes('CARVIO'));
  }

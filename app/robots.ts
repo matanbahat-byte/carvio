@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin", "/api", "/auth"],
     },
-    sitemap: "https://carvio-pi.vercel.app/sitemap.xml",
+    sitemap: "https://carviojobs.com/sitemap.xml",
   };
 }

@@ -1,6 +1,6 @@
 import { ISRAEL_PROFESSIONS, professionBySlug } from './israel-job-professions.ts';
 
-export const SEO_ORIGIN = 'https://carvio-pi.vercel.app';
+export const SEO_ORIGIN = 'https://carviojobs.com';
 export const JOBS_HUB = '/israel-jobs';
 export type SeoLanguage = 'he' | 'en';
 export const seoLanguage = (value: unknown): SeoLanguage => value === 'en' ? 'en' : 'he';

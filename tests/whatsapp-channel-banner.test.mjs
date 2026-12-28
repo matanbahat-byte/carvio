@@ -52,7 +52,7 @@ test("only the four event names and the exact approved share destination", () =>
   const urls = message.match(/https:\/\/\S+/g);
   assert.equal(urls[0], WHATSAPP_CHANNEL_LINK);
   const carvio = new URL(urls[1]);
-  assert.equal(carvio.origin, "https://carvio-pi.vercel.app");
+  assert.equal(carvio.origin, "https://carviojobs.com");
   assert.deepEqual(Object.fromEntries(carvio.searchParams), { workspace: "1", utm_source: "whatsapp_share", utm_medium: "organic", utm_campaign: "inapp_banner_dec2026" });
   assert.equal(WHATSAPP_BANNER_COPY.he.join, "להצטרפות לערוץ");
   assert.equal(WHATSAPP_BANNER_COPY.en.join, "Join the channel");

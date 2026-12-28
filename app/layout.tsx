@@ -14,7 +14,7 @@ const description =
   "מרכזים את המשרות, המועמדויות ואנשי הקשר במקום אחד: קורות חיים מותאמים לכל משרה, הכנה לראיונות עבודה והצעד הבא שלך. בחינם. Track applications, tailor your CV to every job and know your next step. Free.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://carvio-pi.vercel.app"),
+  metadataBase: new URL("https://carviojobs.com"),
   title,
   description,
   openGraph: {
