@@ -6,7 +6,7 @@ import { normalizePublicBoardJobs, type PublicJob } from './free-job-sources.ts'
 type Language = 'he' | 'en';
 export type RadarListing = { id: string; source_id: string; title: string; company: string; location: string; source_url: string; provider: PublicJob['provider']; posted_at: string | null; expires_at: string; is_active: boolean };
 export type RadarEmailInput = { jobs: readonly PublicJob[]; closeJobIds?: readonly string[]; language: Language; displayName?: string; origin?: string; dispatchId?: string; trackingTokens?: Record<string,string>; unsubscribeToken?: string; postalAddress?: string };
-export const RADAR_PUBLIC_ORIGIN = 'https://carvio-pi.vercel.app';
+export const RADAR_PUBLIC_ORIGIN = 'https://carviojobs.com';
 export const validRadarListingId = (id: string) => /^[a-f0-9]{64}$/.test(id);
 export function radarJobPath(id: string, language: Language, token?: string) {
   if (!validRadarListingId(id)) throw new Error('Invalid listing ID');
