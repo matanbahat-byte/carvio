@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { authContinuation, authFlowMarker, readAuthFlowMarker, safeAuthReturnPath } from '../lib/supabase/auth-continuation.ts';
+
+test('a return path keeps only whitelisted public pages and query keys', () => {
+  assert.equal(safeAuthReturnPath('/find?q=Product+Manager&country=Israel&lang=he&evil=1'), '/find?lang=he&q=Product+Manager&country=Israel');
+  assert.equal(safeAuthReturnPath('/israel-jobs/job/workable%3Aautofleet%3ACE3444E1E7?lang=he&fromSearch=Data+Analyst'), '/israel-jobs/job/workable%3Aautofleet%3ACE3444E1E7?lang=he&fromSearch=Data+Analyst');
+  assert.equal(safeAuthReturnPath('https://evil.example/find?q=x'), null);
+  assert.equal(safeAuthReturnPath('//evil.example/find'), null);
+  assert.equal(safeAuthReturnPath('/admin'), null);
+  assert.equal(safeAuthReturnPath('/privacy?lang=he'), null);
+  assert.equal(safeAuthReturnPath(null), null);
+  assert.equal(safeAuthReturnPath(''), null);
+});
+
+test('the search-return flow round-trips through the cookie and returns to the same search', () => {
+  const target = safeAuthReturnPath('/find?q=Product+Manager&country=Israel&lang=he');
+  const marker = authFlowMarker('he', 'search-return', target);
+  assert.ok(marker.startsWith('search-return.he.'));
+  const parsed = readAuthFlowMarker(`carvio_auth_flow=${marker}`);
+  assert.equal(parsed.flow, 'search-return');
+  assert.equal(parsed.lang, 'he');
+  assert.equal(parsed.returnPath, target);
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'connected', parsed.returnPath), '/find?lang=he&q=Product+Manager&country=Israel&auth=connected');
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'failed', parsed.returnPath), '/find?lang=he&q=Product+Manager&country=Israel&auth=failed');
+});
+
+test('a job page returns to the same job, and no target falls back to the old behaviour', () => {
+  const job = '/israel-jobs/job/comeet%3Azeronetworks%3A49.F42?lang=he&fromSearch=Data+Analyst';
+  const marker = authFlowMarker('en', 'search-return', job);
+  const parsed = readAuthFlowMarker(`carvio_auth_flow=${marker}`);
+  assert.equal(parsed.returnPath, job);
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'connected', parsed.returnPath), `${job}&auth=connected`);
+  assert.equal(authFlowMarker('he', 'search-return', '/admin'), '');
+  assert.equal(authContinuation(null, 'he', 'connected'), '/?workspace=1&cloud=connected');
+  assert.equal(authContinuation(null, 'he', 'failed'), '/?auth=failed');
+  assert.equal(authContinuation('search-return', 'he', 'connected', 'https://evil.example/find'), '/?workspace=1&cloud=connected');
+});
+
+test('alert-review keeps its own continuation and ignores any return path', () => {
+  const parsed = readAuthFlowMarker('carvio_auth_flow=alert-review.en');
+  assert.deepEqual(parsed, { flow: 'alert-review', lang: 'en', returnPath: null });
+  assert.equal(authContinuation('alert-review', 'en', 'connected', '/find?q=x'), '/radar/preferences?action=review&lang=en&auth=connected');
+});

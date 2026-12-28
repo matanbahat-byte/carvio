@@ -1,29 +1,62 @@
-export type AuthFlow = 'alert-review';
+export type AuthFlow = 'alert-review' | 'search-return';
 
 // Keep Auth's existing callback and PKCE exchange. Only fixed workflow/language values
-// may influence continuation; never put draft contents, identity or session data here.
+// and a whitelisted public return path may influence continuation; never put draft
+// contents, identity or session data here.
 export const AUTH_FLOW_COOKIE = 'carvio_auth_flow';
 export function authCallbackUrl(origin: string) {
   return new URL('/auth/callback', origin).toString();
 }
 
-export function authFlowMarker(language: 'he' | 'en', flow?: AuthFlow) {
-  return flow === 'alert-review' ? `alert-review.${language}` : '';
+/** A public page a signed-out visitor may be sent back to. Never an arbitrary URL. */
+export function safeAuthReturnPath(value: string | null | undefined): string | null {
+  if (!value || value.length > 400) return null;
+  let url: URL;
+  try { url = new URL(value, 'https://carvio.invalid'); } catch { return null; }
+  if (url.origin !== 'https://carvio.invalid') return null;
+  const isJob = /^\/israel-jobs\/job\/[\w.:%-]{1,220}$/.test(url.pathname);
+  if (!isJob && url.pathname !== '/find' && url.pathname !== '/israel-jobs') return null;
+  const safe = new URL(url.pathname, 'https://carvio.invalid');
+  for (const key of ['lang', 'q', 'country', 'city', 'since', 'page', 'from', 'fromSearch', 'fromCity', 'fromCountry', 'fromSince', 'fromPage']) {
+    const item = url.searchParams.get(key);
+    if (item && item.length <= 160) safe.searchParams.set(key, item);
+  }
+  return safe.pathname + safe.search;
 }
 
-export function readAuthFlowMarker(cookie: string | null): { flow: AuthFlow | null; lang: 'he' | 'en' | null } {
+export function authFlowMarker(language: 'he' | 'en', flow?: AuthFlow, returnPath?: string | null) {
+  if (flow === 'alert-review') return `alert-review.${language}`;
+  const target = flow === 'search-return' ? safeAuthReturnPath(returnPath) : null;
+  return target ? `search-return.${language}.${encodeURIComponent(target)}` : '';
+}
+
+export function readAuthFlowMarker(cookie: string | null): { flow: AuthFlow | null; lang: 'he' | 'en' | null; returnPath: string | null } {
   const marker = cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${AUTH_FLOW_COOKIE}=`))?.slice(AUTH_FLOW_COOKIE.length + 1);
-  if (marker === 'alert-review.en' || marker === 'alert-review.he') return { flow: 'alert-review', lang: marker.endsWith('.en') ? 'en' : 'he' };
-  return { flow: null, lang: null };
+  if (marker === 'alert-review.en' || marker === 'alert-review.he') return { flow: 'alert-review', lang: marker.endsWith('.en') ? 'en' : 'he', returnPath: null };
+  if (marker && marker.startsWith('search-return.')) {
+    const parts = marker.split('.');
+    const lang = parts[1] === 'en' ? 'en' : 'he';
+    let decoded = '';
+    try { decoded = decodeURIComponent(parts.slice(2).join('.')); } catch { decoded = ''; }
+    const target = safeAuthReturnPath(decoded);
+    if (target) return { flow: 'search-return', lang, returnPath: target };
+  }
+  return { flow: null, lang: null, returnPath: null };
 }
 
-export function markBrowserAuthFlow(language: 'he' | 'en', flow?: AuthFlow) {
-  const marker = authFlowMarker(language, flow);
+export function markBrowserAuthFlow(language: 'he' | 'en', flow?: AuthFlow, returnPath?: string | null) {
+  const marker = authFlowMarker(language, flow, returnPath);
   document.cookie = `${AUTH_FLOW_COOKIE}=${marker}; Path=/auth/callback; SameSite=Lax; Max-Age=${marker ? 2700 : 0}${location.protocol === 'https:' ? '; Secure' : ''}`;
 }
 
-export function authContinuation(flow: string | null, lang: string | null, result: 'connected' | 'failed' | 'unavailable') {
+export function authContinuation(flow: string | null, lang: string | null, result: 'connected' | 'failed' | 'unavailable', returnPath?: string | null) {
   if (flow === 'alert-review') return `/radar/preferences?${new URLSearchParams({ action: 'review', lang: lang === 'en' ? 'en' : 'he', auth: result })}`;
+  const target = flow === 'search-return' ? safeAuthReturnPath(returnPath) : null;
+  if (target) {
+    const url = new URL(target, 'https://carvio.invalid');
+    url.searchParams.set('auth', result === 'connected' ? 'connected' : result);
+    return url.pathname + url.search;
+  }
   return result === 'connected' ? '/?workspace=1&cloud=connected' : `/?auth=${result}`;
 }
 

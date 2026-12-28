@@ -13,8 +13,8 @@ test('fixed alert-review continuation never reflects an arbitrary redirect or pr
   const origin = 'https://carvio.test';
   assert.equal(authCallbackUrl(origin), origin+'/auth/callback');
   assert.equal(authFlowMarker('he', 'alert-review'), 'alert-review.he');
-  assert.deepEqual(readAuthFlowMarker('foo=bar; carvio_auth_flow=alert-review.en'), {flow:'alert-review',lang:'en'});
-  assert.deepEqual(readAuthFlowMarker('carvio_auth_flow=https://outside.test'), {flow:null,lang:null});
+  assert.deepEqual(readAuthFlowMarker('foo=bar; carvio_auth_flow=alert-review.en'), {flow:'alert-review',lang:'en',returnPath:null});
+  assert.deepEqual(readAuthFlowMarker('carvio_auth_flow=https://outside.test'), {flow:null,lang:null,returnPath:null});
   assert.equal(authContinuation('alert-review', 'en', 'connected'), '/radar/preferences?action=review&lang=en&auth=connected');
   assert.equal(authContinuation('//example.test', 'en', 'connected'), '/?workspace=1&cloud=connected');
   assert.equal(authContinuation('alert-review', 'en&session=private', 'failed'), '/radar/preferences?action=review&lang=he&auth=failed');

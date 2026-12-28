@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import Link from "next/link";
-import { isEmbeddedAuthBrowser } from "@/lib/supabase/auth-continuation";
+import { isEmbeddedAuthBrowser, markBrowserAuthFlow, safeAuthReturnPath } from "@/lib/supabase/auth-continuation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -16,6 +16,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   const [embedded, setEmbedded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [returnTarget, setReturnTarget] = useState<string | null>(null);
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
   const configured = isSupabaseConfigured();
 
@@ -23,7 +24,9 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     let cleanup = () => {};
     const timer = window.setTimeout(() => { cleanup = initialize() || (() => {}); }, 0);
     function initialize() {
-    const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+    const params = new URLSearchParams(window.location.search);
+    setReturnTarget(safeAuthReturnPath(params.get("return")));
+    const isDemo = params.get("demo") === "1";
     if (isDemo) { setAccess("ready"); return; }
     const requestedLang = new URLSearchParams(window.location.search).get("lang");
     setEmbedded(isEmbeddedAuthBrowser(window.navigator.userAgent));
@@ -70,6 +73,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
+    if (returnTarget) markBrowserAuthFlow(language, "search-return", returnTarget);
     const supabase = supabaseRef.current;
     if (!supabase || busy || !email.trim()) return;
     setBusy(true);
@@ -129,7 +133,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
         </form>
       </>}
       <p className="mt-4" role="status">{message}</p>
-      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={`/find?lang=${language}`}>{language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest"}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
+      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={returnTarget || `/find?lang=${language}`}>{language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest"}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
     </section>
   </main>;
 }
