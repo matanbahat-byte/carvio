@@ -44,6 +44,16 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const selection=(snapshots:RadarSnapshot[],sent:SentRadarJob[]|null)=>selectRadarJobs({subscription:{enabled:s.enabled,consentVersion:s.consentVersion,preferences:s.preferences},snapshots,sent,now:now(),approvedBoards:deps.approvedBoards,forReleaseVerification:mode==='live'});
     const collected=await deps.collectFresh();
     let picked=selection(collected.snapshots,initial.sent);
+    // One immediate retry when the first pass could not get a fresh snapshot for a needed board:
+    // a single slow ATS response used to zero the whole send for that subscriber.
+    let snapshotsForRetry=collected.snapshots;
+    if(!picked.jobs.length&&collected.blockers.some(blocker=>blocker.startsWith('fresh_snapshot_required')||blocker.startsWith('source_unavailable')||blocker.startsWith('source_backoff'))) {
+      const retry=await deps.collectFresh();
+      if(retry.snapshots.length>snapshotsForRetry.length) {
+        snapshotsForRetry=retry.snapshots;
+        picked=selection(snapshotsForRetry,initial.sent);
+      }
+    }
     if(!picked.jobs.length){const code=picked.blockers[0]||collected.blockers[0]||'no_new_jobs';await deps.store.finish(dispatchId,'skipped',code);return {status:'skipped',code};}
     // Fresh API-only snapshot revalidation. Do not call the existing HTML fallback.
     const fresh=await deps.collectFresh(picked.jobs.map(job=>job.id));
@@ -55,25 +65,31 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
       const verified:PublicJob[]=[];
       const seenUrls=new Set((initial.sent||[]).map(job=>radarJobUrlKey(job.url)));
       const verify=deps.verifyApplication;
-      if(verify)for(let i=0;i<picked.jobs.length&&verified.length<3;i+=3) {
+      // Owner rule is 1-3 verified jobs per send, so one verified application is enough to send.
+      // Keep trying for a second (target) and stop early when the ranked pool cannot produce one.
+      const VERIFY_TARGET=2;
+      const VERIFY_MAX_ATTEMPTS=8;
+      let attempts=0;
+      if(verify)for(let i=0;i<picked.jobs.length&&verified.length<VERIFY_TARGET&&attempts<VERIFY_MAX_ATTEMPTS;i+=3) {
         const group=picked.jobs.slice(i,i+3);
+        attempts+=group.length;
         const urls=await Promise.all(group.map(verify));
         for(const [index,url] of urls.entries()) {
-          if(!url||verified.length===3)continue;
+          if(!url||verified.length===VERIFY_TARGET)continue;
           const key=radarJobUrlKey(url);
           if(seenUrls.has(key))continue;
           seenUrls.add(key);
           verified.push({...group[index],url});
         }
       }
-      if(verified.length<2) {
+      if(verified.length<1) {
         await deps.store.finish(dispatchId,'skipped','no_active_relevant_jobs');
         return {status:'skipped',code:'no_active_relevant_jobs'};
       }
       picked.jobs=verified;
     }
     if(!await deps.store.reserve(dispatchId,picked.jobs))return {status:'skipped',code:'duplicate_or_revoked'};
-    const input={jobs:picked.jobs,language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
+    const input={jobs:picked.jobs,closeJobIds:picked.jobs.filter(job=>job.matchQuality==='close').map(job=>job.id),language:s.language,dispatchId,unsubscribeToken:s.unsubscribeToken,postalAddress:deps.postalAddress};
     // Dry run never writes public catalog rows or invokes Gmail (including OAuth).
     const message=mode==='dry-run'?renderRadarEmail(input):await deps.publish(input);
     if(!message)throw new Error('empty_message');

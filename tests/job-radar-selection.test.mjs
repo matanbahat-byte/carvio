@@ -13,7 +13,10 @@ test('a combined data and BI search treats each title as an alternative',()=>{
 });
 test('explicit hybrid and senior preferences require matching employer evidence',()=>{
  const hybrid={...base.subscription,preferences:{...base.subscription.preferences,role:'HRBP',workModel:'היברידי'}};
- assert.deepEqual(run([job(1,{title:'HR Business Partner',workplaceType:'Hybrid'}),job(2,{title:'HR Business Partner',workplaceType:'OnSite'}),job(3,{title:'HR Business Partner'})],{subscription:hybrid}).jobs.map(x=>x.id),['greenhouse:fixture:1']);
+ // An unstated work model is not evidence against the preference (Greenhouse carries no workplaceType);
+ // an explicit OnSite or a remote-only description is.
+ assert.deepEqual(run([job(1,{title:'HR Business Partner',workplaceType:'Hybrid'}),job(2,{title:'HR Business Partner',workplaceType:'OnSite'}),job(3,{title:'HR Business Partner'})],{subscription:hybrid}).jobs.map(x=>x.id),['greenhouse:fixture:1','greenhouse:fixture:3']);
+ assert.equal(run([job(4,{title:'HR Business Partner',content:'This role is fully remote.'})],{subscription:hybrid}).jobs.length,0);
  const senior={...base.subscription,preferences:{...base.subscription.preferences,role:'User Acquisition',seniority:'Senior'}};
  assert.deepEqual(run([job(1,{title:'User Acquisition Manager',content:'5+ years of experience in user acquisition'}),job(2,{title:'User Acquisition Director'}),job(3,{title:'User Acquisition Manager',content:'2–4 years of experience'})],{subscription:senior}).jobs.map(x=>x.id),['greenhouse:fixture:1']);
 });
@@ -113,4 +116,55 @@ test('project manager seekers match project and program titles across languages,
   const pm={subscription:{...base.subscription,preferences:{role:'מנהל פרויקט',country:'ישראל',city:'',seniority:''}}};
   const result=run([job(1,{title:'Technical Project Manager'}),job(2,{title:'Program Manager, Engineering Operations'}),job(3,{title:'Product Manager'}),job(4,{title:'מנהל פרויקטים'})],pm);
   assert.deepEqual(result.jobs.map(j=>j.id).sort(),['greenhouse:fixture:1','greenhouse:fixture:2','greenhouse:fixture:4']);
+});
+
+test('Hebrew role terms reach the English titles employer boards publish',()=>{
+ const legal={...base.subscription,preferences:{...base.subscription.preferences,role:'יועץ משפטי',city:''}};
+ assert.deepEqual(run([job(1,{title:'Legal Counsel'}),job(2,{title:'Product Manager'})],{subscription:legal}).jobs.map(x=>x.id),['greenhouse:fixture:1']);
+ const procurement={...base.subscription,preferences:{...base.subscription.preferences,role:'מנהל רכש',city:''}};
+ assert.equal(run([job(1,{title:'Procurement Manager'})],{subscription:procurement}).jobs.length,1);
+});
+
+test('a Hebrew city outside the old list matches the same city written in English',()=>{
+ const beer={...base.subscription,preferences:{...base.subscription.preferences,role:'Project Coordinator',city:'באר שבע'}};
+ assert.equal(run([job(1,{title:'Project Coordinator',location:{name:'Beer Sheva, Israel'}})],{subscription:beer}).jobs.length,1);
+ // A different city no longer silently disappears: it comes back only as a labelled close match.
+ const far=run([job(2,{title:'Project Coordinator',location:{name:'Tel Aviv, Israel'}})],{subscription:beer}).jobs;
+ assert.ok(far.every(x=>x.matchQuality==='close'));
+});
+
+test('same-family terms only fill the lowest tier, so a direct match outranks them',()=>{
+ const p={...base.subscription,preferences:{...base.subscription.preferences,role:'Backend Engineer',city:'',seniority:''}};
+ const jobs=[job(1,{title:'Software Engineer',first_published:'2026-11-27T00:00:00Z'}),job(2,{title:'Backend Engineer',first_published:'2026-11-20T00:00:00Z'})];
+ assert.deepEqual(run(jobs,{subscription:p}).jobs.map(x=>x.id),['greenhouse:fixture:2','greenhouse:fixture:1']);
+});
+
+test('a seniority word the matcher does not recognise does not exclude every posting',()=>{
+ const management={...base.subscription,preferences:{...base.subscription.preferences,role:'מנהל רכש',city:'',seniority:'ניהול'}};
+ assert.equal(run([job(1,{title:'Procurement Manager'})],{subscription:management}).jobs.length,1);
+ // A recognised level still constrains: Junior keeps only entry titles.
+ const junior={...base.subscription,preferences:{...base.subscription.preferences,role:'Project Coordinator',city:'',seniority:'Junior'}};
+ assert.equal(run([job(2,{title:'Project Coordinator'}),job(3,{title:'Junior Project Coordinator'})],{subscription:junior}).jobs.map(x=>x.id).includes('greenhouse:fixture:2'),false);
+});
+
+test('with no direct or same-family match, adjacent roles come back marked as close matches',()=>{
+ const ua={...base.subscription,preferences:{...base.subscription.preferences,role:'user acquisition',city:'',seniority:'Senior'}};
+ const result=run([job(1,{title:'Growth Marketing Manager'}),job(2,{title:'Head of Digital Marketing'}),job(3,{title:'Backend Engineer'})],{subscription:ua});
+ assert.equal(result.jobs.length,2);
+ assert.ok(result.jobs.every(j=>j.matchQuality==='close'));
+ assert.ok(result.jobs.every(j=>j.title!=='Backend Engineer'));
+});
+
+test('the city radius widens only when nothing matches nearby, and the result stays marked close',()=>{
+ const beer={...base.subscription,preferences:{...base.subscription.preferences,role:'Project Coordinator',city:'באר שבע',seniority:''}};
+ const result=run([job(1,{title:'Project Coordinator',location:{name:'Herzliya, Israel'}}),job(2,{title:'Project Coordinator',location:{name:'Berlin, Germany'}})],{subscription:beer});
+ assert.deepEqual(result.jobs.map(x=>x.id),['greenhouse:fixture:1']);
+ assert.equal(result.jobs[0].matchQuality,'close');
+});
+
+test('a direct match is never downgraded and the close pass never runs when something matched',()=>{
+ const beer={...base.subscription,preferences:{...base.subscription.preferences,role:'Project Coordinator',city:'באר שבע',seniority:''}};
+ const result=run([job(1,{title:'Project Coordinator',location:{name:'Beer Sheva, Israel'}}),job(2,{title:'Project Coordinator',location:{name:'Herzliya, Israel'}})],{subscription:beer});
+ assert.deepEqual(result.jobs.map(x=>x.id),['greenhouse:fixture:1']);
+ assert.equal(result.jobs[0].matchQuality,undefined);
 });

@@ -14,10 +14,10 @@ test('reuses cache and coalesces concurrent collections without exposing user pr
  assert.equal(results[0].snapshots.length,1);assert.equal(results[1].snapshots.length,1);
  await collect(); assert.equal(calls,1);
 });
-test('HTTP errors, malformed JSON payloads and oversized bodies fail closed and back off',async()=>{
+test('HTTP errors, malformed JSON payloads and oversized bodies fail closed, retry once, then back off',async()=>{
  for(const make of [()=>new Response('',{status:429}),()=>response({error:'bad'}),()=>new Response('x'.repeat(2_000_001),{headers:{'content-type':'application/json'}})]) {
   let calls=0;const collect=createRadarSourceCollector(async()=>{calls++;return make();},[source]);
-  assert.equal((await collect()).snapshots.length,0);assert.equal((await collect()).snapshots.length,0);assert.equal(calls,1);
+  assert.equal((await collect()).snapshots.length,0);assert.equal((await collect()).snapshots.length,0);assert.equal(calls,2);
  }
 });
 test('missing permissions are skipped and per-run request budget is bounded',async()=>{
@@ -44,15 +44,31 @@ test('refreshes only the selected boards and excludes jobs that disappeared',asy
 });
 
 
-test('link verification pins provider and identity, fails closed on redirected or broken ATS responses',async()=>{
+test('link verification pins provider and identity, follows the ATS redirect to the employer posting and rejects dead landings',async()=>{
   const job={id:'greenhouse:fixture:123',provider:'greenhouse',url:'https://employer.example/careers?gh_jid=123'};
   const official='https://job-boards.greenhouse.io/fixture/jobs/123';
+  const employer='https://employer.example/jobs/position/123?gh_jid=123';
   assert.equal(await verifyRadarApplication(job,async(url,options)=>{
     assert.equal(url,official);
     assert.equal(options.redirect,'manual');
     return new Response('<!doctype html><p>Apply</p>',{headers:{'content-type':'text/html; charset=utf-8'}});
   }),official);
-  for (const response of [new Response(null,{status:404}),new Response(null,{status:410}),Response.redirect('https://employer.example/jobs'),Response.json({}),new Response('Not HTML')]) {
+  // Greenhouse answers 302 to the company careers domain; the final posting URL is the one we hand out.
+  let hops=0;
+  assert.equal(await verifyRadarApplication(job,async(url)=>{
+    hops++;
+    if(url===official)return new Response(null,{status:302,headers:{location:employer}});
+    assert.equal(url,employer);
+    return new Response('<!doctype html><p>Apply</p>',{headers:{'content-type':'text/html; charset=utf-8'}});
+  }),employer);
+  assert.equal(hops,2);
+  // A redirect that lands on a generic careers page without the job id is a dead posting.
+  assert.equal(await verifyRadarApplication(job,async(url)=>url===official
+    ?new Response(null,{status:302,headers:{location:'https://employer.example/careers'}})
+    :new Response('<!doctype html><p>All jobs</p>',{headers:{'content-type':'text/html; charset=utf-8'}})),null);
+  // More than three redirects fails closed.
+  assert.equal(await verifyRadarApplication(job,async url=>new Response(null,{status:302,headers:{location:`${url}?hop=1`}})),null);
+  for (const response of [new Response(null,{status:404}),new Response(null,{status:410}),Response.json({}),new Response('Not HTML')]) {
     assert.equal(await verifyRadarApplication(job,async()=>response),null);
   }
   for (const candidate of [{...job,id:'greenhouse:fixture:123:extra'},{...job,id:'lever:fixture:123',provider:'lever'},{...job,provider:'lever'}]) {
