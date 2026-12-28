@@ -19,7 +19,8 @@ test('every account we created for testing is excluded from metrics', () => {
 test('a new alias on our own mailbox is excluded without editing the list', () => {
   assert.equal(isInternalAccount('carvio.team+qa-anything-new@gmail.com'), true);
   assert.equal(isInternalAccount('carvio.team@gmail.com'), true);
-  assert.equal(isInternalAccount('carvioqa+1@gmail.com'), false, 'only the plain carvioqa address is known');
+  assert.equal(isInternalAccount('carvioqa1@guerrillamailblock.com'), true, 'numbered QA aliases are caught too');
+  assert.equal(isInternalAccount('carvioqa28a@yopmail.com'), true);
 });
 
 test('real people are kept', () => {

@@ -38,10 +38,14 @@ export const INTERNAL_ACCOUNTS: InternalAccount[] = [
   { email: 'carvio.team+qa26dec-p0@gmail.com', reason: 'qa', since: '2026-12-26' },
   { email: 'carvio.team+test20261227@gmail.com', reason: 'qa', since: '2026-12-27' },
   { email: 'carvioqa@gmail.com', reason: 'qa', since: '2026-12-26', note: 'Google-provider QA account.' },
+  { email: 'carvioqa28a@yopmail.com', reason: 'qa', since: '2026-12-28', deletedOn: '2026-12-28', note: 'Audit 19:38-19:44, deleted.' },
+  { email: 'carvioqa28b@mailinator.com', reason: 'qa', since: '2026-12-28', deletedOn: '2026-12-28', note: 'Audit 19:38-19:44, deleted.' },
+  { email: 'yigora5013@beykoo.com', reason: 'qa', since: '2026-12-28', deletedOn: '2026-12-28', note: 'Audit 19:38-19:44, deleted.' },
+  { email: 'carvioqa1@guerrillamailblock.com', reason: 'qa', since: '2026-12-28', note: 'Audit 19:38-19:44. Still in production, unconfirmed, awaiting the owner\'s word to delete.' },
 ];
 
 /** Patterns that cover any future alias on our own mailbox, so a new QA account cannot leak into a metric. */
-export const INTERNAL_ACCOUNT_PATTERNS: RegExp[] = [/^carvio\.team\+/i, /^carvioqa@/i, /^carvio\.team@/i];
+export const INTERNAL_ACCOUNT_PATTERNS: RegExp[] = [/^carvio\.team\+/i, /^carvioqa/i, /^carvio\.team@/i];
 
 const normalise = (email: string | null | undefined) => (email || '').trim().toLowerCase();
 
@@ -67,7 +71,7 @@ const sqlLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
 export const INTERNAL_ACCOUNT_SQL = [
   `lower(coalesce(email, '')) not in (${INTERNAL_ACCOUNTS.map(account => sqlLiteral(account.email.toLowerCase())).join(', ')})`,
   "lower(coalesce(email, '')) not like 'carvio.team+%'",
-  "lower(coalesce(email, '')) not like 'carvioqa@%'",
+  "lower(coalesce(email, '')) not like 'carvioqa%'",
   "lower(coalesce(email, '')) not like 'carvio.team@%'",
   "coalesce(email, '') <> ''",
 ].join(' and ');
