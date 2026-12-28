@@ -8,6 +8,9 @@ export type RadarSubscription = { enabled: boolean; consentVersion: string; pref
 export type ApprovedRadarBoard = { board: PublicBoard; permissionReference: string };
 export type RadarSnapshot = { board: PublicBoard; fetchedAt: string; payload: unknown };
 export type SentRadarJob = { id: string; url: string };
+// Owner steering 2026-12-28: when nothing direct matches, send similar roles or nearby areas and mark
+// them as close matches, the way the 2026-12-23 Be'er Sheva send did. Never pad to reach a count.
+export type SelectedRadarJob = PublicJob & { matchQuality?: 'close' };
 // Owner-approved 2026-12-04 (Matan): five public Lever boards, employer-linked postings only. No other sources.
 export const APPROVED_RADAR_BOARDS: readonly ApprovedRadarBoard[] = [
   { board: { provider: 'lever', token: 'walkme', company: 'WalkMe' }, permissionReference: 'Owner-approved 2026-12-04: employer-published public Lever board https://jobs.lever.co/walkme; links point to the employer posting' },
@@ -180,6 +183,33 @@ const RELATED_ROLE_FAMILIES: Record<string, string[]> = {
   'רכזת פרויקטים': ['project manager', 'program manager'],
   'יועץ משפטי': ['legal operations', 'compliance counsel'],
 };
+// Second fallback, used only when the role family itself yields nothing: adjacent roles that a
+// reasonable person would still call relevant. Anything further is never sent.
+const CLOSE_ROLE_FAMILIES: Record<string, string[]> = {
+  'user acquisition': ['growth', 'marketing', 'digital marketing', 'performance marketing', 'acquisition'],
+  'supply chain manager': ['procurement', 'logistics', 'operations', 'buyer', 'planner'],
+  'מנהל רכש': ['procurement', 'purchasing', 'sourcing', 'supply chain', 'logistics'],
+  'מנהלת רכש': ['procurement', 'purchasing', 'sourcing', 'supply chain', 'logistics'],
+  'מנהל תפעול': ['operations', 'logistics', 'supply chain', 'fulfillment'],
+  'רכז פרויקטים': ['project', 'pmo', 'coordinator', 'administrative'],
+  'רכזת פרויקטים': ['project', 'pmo', 'coordinator', 'administrative'],
+  'מנהל פרויקט': ['project', 'program', 'pmo'],
+  'מנהלת פרויקט': ['project', 'program', 'pmo'],
+  'hrbp': ['recruiter', 'talent', 'people', 'hr'],
+  'יועץ משפטי': ['legal', 'compliance', 'contracts'],
+  'backend engineer': ['software', 'full stack', 'platform', 'devops'],
+  'data science': ['data', 'analytics', 'machine learning'],
+  'data engineer': ['data', 'analytics', 'etl'],
+  'bi developer': ['data', 'analytics', 'business intelligence'],
+  'project coordinator': ['project', 'pmo', 'coordinator', 'administrative'],
+  'project manager': ['project', 'program', 'pmo'],
+  'procurement manager': ['procurement', 'purchasing', 'sourcing', 'supply chain', 'logistics'],
+  'purchasing manager': ['procurement', 'purchasing', 'sourcing', 'supply chain'],
+  'operations manager': ['operations', 'logistics', 'supply chain', 'fulfillment'],
+  'legal counsel': ['legal', 'compliance', 'contracts'],
+  'product manager': ['product', 'product owner'],
+  'software engineer': ['software', 'backend', 'full stack', 'platform'],
+};
 function matchesRequirements(record: Record<string, unknown>, p: RadarPreferences) {
   const categories = record.categories as Record<string, unknown> | undefined;
   const employment = normalized(String(record.employmentType ?? categories?.commitment ?? ''));
@@ -253,7 +283,7 @@ export function selectRadarJobs(input: {
   now: Date;
   approvedBoards?: readonly ApprovedRadarBoard[];
   forReleaseVerification?: boolean;
-}): { jobs: PublicJob[]; blockers: string[] } {
+}): { jobs: SelectedRadarJob[]; blockers: string[] } {
   const { subscription, now } = input;
   const blockers: string[] = [];
   if (!subscription.enabled || !['job-radar-v1','job-radar-v2'].includes(subscription.consentVersion)) return { jobs: [], blockers: ['consent_required'] };
@@ -299,6 +329,47 @@ export function selectRadarJobs(input: {
     // Keep the default preview cap. Live verification receives a bounded ranked backup pool.
     if (jobs.length >= (input.forReleaseVerification ? RADAR_RELEASE_CANDIDATE_LIMIT : tier === 1 ? RADAR_MAX_JOBS : RADAR_FILL_TARGET)) continue;
     ids.add(job.id); urls.add(key); jobs.push(job);
+  }
+  if (!jobs.length) {
+    // Nothing direct or same-family. Fall back to adjacent roles, ignoring the city radius but never
+    // the country, and label every result as a close match so the email cannot pass it off as exact.
+    const closeRoles = p.role.split(/[,;]/).map(part => part.trim()).filter(Boolean);
+    const closeTerms = closeRoles.flatMap(role => CLOSE_ROLE_FAMILIES[normalized(role)] || []);
+    if (closeTerms.length) {
+      const closeCandidates: SelectedRadarJob[] = [];
+      for (const source of approved) {
+        const snapshot = input.snapshots.filter(s => boardKey(s.board) === boardKey(source.board))
+          .sort((a,b) => Date.parse(b.fetchedAt) - Date.parse(a.fetchedAt))[0];
+        const age = snapshot ? now.getTime() - Date.parse(snapshot.fetchedAt) : NaN;
+        if (!snapshot || !Number.isFinite(age) || age < 0 || age > 15 * 60_000) continue;
+        const raw = source.board.provider === 'greenhouse' ? (snapshot.payload as {jobs?: unknown})?.jobs : snapshot.payload;
+        if (!Array.isArray(raw)) continue;
+        const byId = new Map(raw.filter(row => row && typeof row === 'object').map(row => [String(row.id), row] as const));
+        for (const job of normalizePublicBoardJobs(source.board, snapshot.payload)) {
+          const record = byId.get(job.id.split(':').at(-1)!);
+          if (!record || record.internal_job_id === null || record.closed === true || record.is_active === false) continue;
+          if (record.application_deadline != null && !(Date.parse(record.application_deadline) > now.getTime())) continue;
+          // Every hard guardrail still applies: work model, freshness window, closed and expired postings.
+          // Only the role family and the city radius are relaxed, and seniority is not enforced here.
+          if (!matchesRequirements(record, p)) continue;
+          const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
+          const days = (now.getTime() - posted) / 86_400_000;
+          if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
+          if (ids.has(job.id) || urls.has(radarJobUrlKey(job.url))) continue;
+          // Country still gates the close pass; the city radius does not.
+          if (!locationMatches(job, { ...p, city: '' })) continue;
+          if (!closeTerms.some(term => contains(job.title, term) || contains(String(record.department ?? ''), term))) continue;
+          closeCandidates.push({ ...job, matchQuality: 'close' });
+        }
+      }
+      closeCandidates.sort((a,b) => Date.parse(b.postedAt!) - Date.parse(a.postedAt!) || a.id.localeCompare(b.id));
+      for (const job of closeCandidates) {
+        const key = radarJobUrlKey(job.url);
+        if (ids.has(job.id) || urls.has(key)) continue;
+        if (jobs.length >= RADAR_FILL_TARGET) break;
+        ids.add(job.id); urls.add(key); jobs.push(job);
+      }
+    }
   }
   return { jobs, blockers: [...new Set(blockers)] };
 }
