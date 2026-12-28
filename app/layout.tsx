@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { DomainMove } from "@/components/domain-move";
 import { GuestAnalytics } from "@/components/guest-analytics";
 import { DemoConversionObserver } from "@/components/home-product-demo";
 import { ProductAnalytics } from "@/components/product-analytics";
@@ -52,6 +53,7 @@ export default function RootLayout({
         {children}
         <ProductAnalytics />
         <GuestAnalytics />
+        <DomainMove />
         <DemoConversionObserver />
         <Analytics />
       </body>
