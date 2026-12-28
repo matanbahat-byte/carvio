@@ -342,8 +342,9 @@ test('a disappearing feed candidate and a broken ATS link cannot reach the one Q
   const call = () => radarEdgeHandle(new Request('https://fn.test/radar-live?mode=live', {headers: auth}), env, run);
   assert.equal((await (await call()).json()).sent, 1);
   assert.equal(feeds, 2);
-  assert.deepEqual(verified.sort(), [2,3,4,5]);
-  assert.deepEqual(state.reservations.map(x => x.job_id).sort(), ['greenhouse:fixture:3','greenhouse:fixture:4','greenhouse:fixture:5']);
+  // Verification stops once two live postings are confirmed: one to three jobs is the send rule.
+  assert.deepEqual(verified.sort(), [2,3,4]);
+  assert.deepEqual(state.reservations.map(x => x.job_id).sort(), ['greenhouse:fixture:3','greenhouse:fixture:4']);
   assert.equal(state.dispatches[0].provider_id, 'isolated-receipt-1');
   assert.equal((await (await call()).json()).sent, 0);
   assert.equal(sends, 1);
