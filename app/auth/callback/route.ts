@@ -5,9 +5,9 @@ import { createServerSupabaseClient, isServerSupabaseConfigured } from "@/lib/su
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const { flow, lang } = readAuthFlowMarker(request.headers.get("cookie"));
+  const { flow, lang, returnPath } = readAuthFlowMarker(request.headers.get("cookie"));
   const redirect = (result: "connected" | "failed" | "unavailable") => {
-    const path = authContinuation(flow, lang, result);
+    const path = authContinuation(flow, lang, result, returnPath);
     const response = NextResponse.redirect(new URL(path, url.origin));
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");

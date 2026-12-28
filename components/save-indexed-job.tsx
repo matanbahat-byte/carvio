@@ -1,5 +1,6 @@
 "use client";
 import { emitProductEvent } from "@/lib/product-analytics";
+import { withAuthReturn } from "@/lib/supabase/auth-continuation";
 
 /** Hands an employer job link to the workspace, which reads title, company and description from it and saves it to tracking. */
 export function SaveIndexedJob({ url, language, firstUse, reviewJob, source = "israel_jobs_index" }: { url: string; language: "he" | "en"; source?: "israel_jobs_index" | "job_radar"; reviewJob?: { role: string; company: string; location: string }; firstUse?: { role: string; company: string; location: string; workspaceUrl: string } }) {
@@ -8,7 +9,8 @@ export function SaveIndexedJob({ url, language, firstUse, reviewJob, source = "i
     try {
       sessionStorage.setItem("carvio.capture-handoff.v1", JSON.stringify(firstUse ? { url, language, quick: true, commit: true, indexed: true, firstUse: true, role: firstUse.role, company: firstUse.company, location: firstUse.location } : reviewJob ? { url, language, quick: true, indexed: true, role: reviewJob.role, company: reviewJob.company, location: reviewJob.location } : { url, language }));
       emitProductEvent("job_link_review_started", { method: source });
-      window.location.assign(firstUse ? firstUse.workspaceUrl + "&captureReview=1" : "/?" + new URLSearchParams({ workspace: "1", captureReview: "1" }));
+      const back = window.location.pathname + window.location.search;
+      window.location.assign(withAuthReturn(firstUse ? firstUse.workspaceUrl + "&captureReview=1" : "/?" + new URLSearchParams({ workspace: "1", captureReview: "1" }), back));
     } catch { window.alert(he ? "לא ניתן לשמור במכשיר הזה. אפשרו אחסון בדפדפן ונסו שוב." : "Could not save on this device. Allow browser storage and try again."); }
   }}>{he ? "שמירה למעקב" : "Save to tracking"}</button>;
 }

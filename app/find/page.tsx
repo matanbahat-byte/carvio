@@ -60,7 +60,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
    {radar}
    <div className="mx-auto max-w-5xl px-4 pb-2 text-sm"><Link className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={`/radar/preferences?lang=${language}`}>{t("כבר יש לכם התראות? ניהול ההעדפות", "Already getting alerts? Manage preferences")}</Link></div>
  </div> : radar;
- const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
+ const workspaceUrl = "/?" + new URLSearchParams({ workspace: "1", lang: language, ...(q ? { findRole: q, findCountry: providerCountry(country), findCity: cities[city] || city, findLang: language, ...(searchedAt ? { findSearchedAt: searchedAt } : {}) } : {}) });
  const useIsraelIndex = Boolean(q) && providerCountry(country) === "Israel";
  const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
  const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);

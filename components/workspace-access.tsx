@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import Link from "next/link";
-import { isEmbeddedAuthBrowser } from "@/lib/supabase/auth-continuation";
+import { isEmbeddedAuthBrowser, markBrowserAuthFlow, safeAuthReturnPath } from "@/lib/supabase/auth-continuation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -16,6 +16,9 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   const [embedded, setEmbedded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [returnTarget, setReturnTarget] = useState<string | null>(null);
+  const [capturePending, setCapturePending] = useState(false);
+  const [pendingJob, setPendingJob] = useState<{ company: string; role: string } | null>(null);
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
   const configured = isSupabaseConfigured();
 
@@ -23,7 +26,19 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     let cleanup = () => {};
     const timer = window.setTimeout(() => { cleanup = initialize() || (() => {}); }, 0);
     function initialize() {
-    const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+    const params = new URLSearchParams(window.location.search);
+    setReturnTarget(safeAuthReturnPath(params.get("return")));
+    try {
+      const handoff = params.get("captureReview") === "1" ? window.sessionStorage.getItem("carvio.capture-handoff.v1") : null;
+      setCapturePending(Boolean(handoff));
+      if (handoff) {
+        const parsed = JSON.parse(handoff) as { company?: unknown; role?: unknown };
+        const company = typeof parsed.company === "string" ? parsed.company.trim().slice(0, 80) : "";
+        const role = typeof parsed.role === "string" ? parsed.role.trim().slice(0, 80) : "";
+        setPendingJob(company || role ? { company, role } : null);
+      }
+    } catch { setCapturePending(false); setPendingJob(null); }
+    const isDemo = params.get("demo") === "1";
     if (isDemo) { setAccess("ready"); return; }
     const requestedLang = new URLSearchParams(window.location.search).get("lang");
     setEmbedded(isEmbeddedAuthBrowser(window.navigator.userAgent));
@@ -70,6 +85,8 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
+    if (capturePending) markBrowserAuthFlow(language, "capture-return", returnTarget);
+    else if (returnTarget) markBrowserAuthFlow(language, "search-return", returnTarget);
     const supabase = supabaseRef.current;
     if (!supabase || busy || !email.trim()) return;
     setBusy(true);
@@ -83,6 +100,8 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   }
 
   async function googleSignIn() {
+    if (capturePending) markBrowserAuthFlow(language, "capture-return", returnTarget);
+    else if (returnTarget) markBrowserAuthFlow(language, "search-return", returnTarget);
     const supabase = supabaseRef.current;
     if (!supabase || busy || embedded) return;
     setBusy(true);
@@ -118,6 +137,10 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
       <p className="mb-4 font-bold text-[#0f665b]">CARVIO</p>
       <p className="text-sm font-semibold">{language === "he" ? "ברוכים השבים ל־CARVIO" : "Welcome back to CARVIO"}</p>
       <h1 id="workspace-locked-title" className="text-2xl font-bold">{language === "he" ? "סביבת העבודה המקומית נעולה" : "This local workspace is locked"}</h1>
+      {capturePending && <div data-pending-capture className="mt-3 rounded-xl border border-[#99f6e4] bg-[#f0fdfa] p-3">
+        <p className="text-base font-bold text-[#134e4a]">{pendingJob?.company ? (language === "he" ? <>המשרה ב־<bdi>{pendingJob.company}</bdi> מעניינת אותך?</> : <>Interested in the job at <bdi>{pendingJob.company}</bdi>?</>) : (language === "he" ? "המשרה ששמרת מחכה כאן" : "The job you saved is waiting here")}</p>
+        <p className="mt-1 text-sm font-semibold text-[#0f665b]">{language === "he" ? "שמרו אותה בחינם, עקבו אחרי ההגשה ודעו מה הצעד הבא. השמירה תושלם ברגע שתתחברו לחשבון המקורי." : "Save it free, track the application and see the next step. The save finishes as soon as you sign in to the original account."}</p>
+      </div>}
       <p className="my-5 leading-7">{access === "unavailable"
         ? language === "he" ? "לא ניתן לאמת את הגישה כרגע. הנתונים נשמרו ולא הוחלפו. נסו שוב לאחר בדיקת החיבור והגדרות האחסון בדפדפן." : "Access could not be verified. Your data is preserved. Check your connection and browser storage settings, then retry."
         : identity ? (language === "he" ? "המידע במכשיר הזה שייך לחשבון אחר. התחברו לחשבון המקורי. הנתונים נשמרו." : "This device contains another account’s data. Sign in to the original account. Your data is preserved.") : (language === "he" ? "התחברו כדי להמשיך מהמקום שבו עצרתם. המידע ששמרתם במכשיר הזה מוגן." : "Sign in to pick up where you left off. Your data on this device is protected.")}</p>
@@ -129,7 +152,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
         </form>
       </>}
       <p className="mt-4" role="status">{message}</p>
-      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={`/find?lang=${language}`}>{language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest"}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
+      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={returnTarget || `/find?lang=${language}`}>{capturePending ? (language === "he" ? "המשך לחיפוש בלי להשלים את השמירה" : "Continue to job search without finishing the save") : (language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest")}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
     </section>
   </main>;
 }
