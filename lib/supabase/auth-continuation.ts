@@ -1,4 +1,4 @@
-export type AuthFlow = 'alert-review' | 'search-return';
+export type AuthFlow = 'alert-review' | 'search-return' | 'capture-return';
 
 // Keep Auth's existing callback and PKCE exchange. Only fixed workflow/language values
 // and a whitelisted public return path may influence continuation; never put draft
@@ -34,20 +34,24 @@ export function withAuthReturn(target: string, back: string) {
 
 export function authFlowMarker(language: 'he' | 'en', flow?: AuthFlow, returnPath?: string | null) {
   if (flow === 'alert-review') return `alert-review.${language}`;
-  const target = flow === 'search-return' ? safeAuthReturnPath(returnPath) : null;
-  return target ? `search-return.${language}.${encodeURIComponent(target)}` : '';
+  const target = safeAuthReturnPath(returnPath);
+  // capture-return always lands on the workspace: a save was requested before sign-in and has to finish there.
+  if (flow === 'capture-return') return `capture-return.${language}${target ? `.${encodeURIComponent(target)}` : ''}`;
+  return flow === 'search-return' && target ? `search-return.${language}.${encodeURIComponent(target)}` : '';
 }
 
 export function readAuthFlowMarker(cookie: string | null): { flow: AuthFlow | null; lang: 'he' | 'en' | null; returnPath: string | null } {
   const marker = cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${AUTH_FLOW_COOKIE}=`))?.slice(AUTH_FLOW_COOKIE.length + 1);
   if (marker === 'alert-review.en' || marker === 'alert-review.he') return { flow: 'alert-review', lang: marker.endsWith('.en') ? 'en' : 'he', returnPath: null };
-  if (marker && marker.startsWith('search-return.')) {
+  if (marker && (marker.startsWith('search-return.') || marker.startsWith('capture-return.'))) {
     const parts = marker.split('.');
+    const flow: AuthFlow = parts[0] === 'capture-return' ? 'capture-return' : 'search-return';
     const lang = parts[1] === 'en' ? 'en' : 'he';
     let decoded = '';
     try { decoded = decodeURIComponent(parts.slice(2).join('.')); } catch { decoded = ''; }
     const target = safeAuthReturnPath(decoded);
-    if (target) return { flow: 'search-return', lang, returnPath: target };
+    if (flow === 'capture-return') return { flow, lang, returnPath: target };
+    if (target) return { flow, lang, returnPath: target };
   }
   return { flow: null, lang: null, returnPath: null };
 }
@@ -59,6 +63,13 @@ export function markBrowserAuthFlow(language: 'he' | 'en', flow?: AuthFlow, retu
 
 export function authContinuation(flow: string | null, lang: string | null, result: 'connected' | 'failed' | 'unavailable', returnPath?: string | null) {
   if (flow === 'alert-review') return `/radar/preferences?${new URLSearchParams({ action: 'review', lang: lang === 'en' ? 'en' : 'he', auth: result })}`;
+  // The pending save is committed by the workspace, so a signed-in visitor lands there and not on the search page.
+  if (flow === 'capture-return') {
+    const params = new URLSearchParams({ workspace: '1', captureReview: '1', lang: lang === 'en' ? 'en' : 'he', auth: result === 'connected' ? 'connected' : result });
+    const back = safeAuthReturnPath(returnPath);
+    if (back) params.set('return', back);
+    return `/?${params}`;
+  }
   const target = flow === 'search-return' ? safeAuthReturnPath(returnPath) : null;
   if (target) {
     const url = new URL(target, 'https://carvio.invalid');

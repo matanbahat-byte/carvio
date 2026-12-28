@@ -50,3 +50,22 @@ test('workspace entry points carry the public page the visitor came from', () =>
   assert.equal(withAuthReturn('/?workspace=1', '/admin'), '/?workspace=1');
   assert.equal(withAuthReturn('/?workspace=1', 'https://evil.example/find'), '/?workspace=1');
 });
+
+test('a save requested before sign-in lands back on the workspace so it can finish there', () => {
+  const back = safeAuthReturnPath('/find?q=Product+Manager&country=Israel&lang=he');
+  const marker = authFlowMarker('he', 'capture-return', back);
+  assert.equal(marker, `capture-return.he.${encodeURIComponent(back)}`);
+  const parsed = readAuthFlowMarker(`carvio_auth_flow=${marker}`);
+  assert.deepEqual(parsed, { flow: 'capture-return', lang: 'he', returnPath: back });
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'connected', parsed.returnPath), `/?workspace=1&captureReview=1&lang=he&auth=connected&return=${encodeURIComponent(back)}`);
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'failed', parsed.returnPath), `/?workspace=1&captureReview=1&lang=he&auth=failed&return=${encodeURIComponent(back)}`);
+});
+
+test('a capture return never becomes an arbitrary redirect or drops the capture flag', () => {
+  const marker = authFlowMarker('en', 'capture-return', 'https://evil.example/steal');
+  assert.equal(marker, 'capture-return.en');
+  const parsed = readAuthFlowMarker(`carvio_auth_flow=${marker}`);
+  assert.deepEqual(parsed, { flow: 'capture-return', lang: 'en', returnPath: null });
+  assert.equal(authContinuation(parsed.flow, parsed.lang, 'connected', parsed.returnPath), '/?workspace=1&captureReview=1&lang=en&auth=connected');
+  assert.equal(authFlowMarker('he', 'search-return', null), '');
+});
