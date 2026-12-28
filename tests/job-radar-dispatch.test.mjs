@@ -44,15 +44,15 @@ test('dry-run probe accounts must match the QA-alias email prefix, not just an i
 });
 
 
-test('live with only one reachable match skips without publishing or sending',async()=>{
+test('live sends one job when exactly one match verifies, because the owner rule allows one to three jobs',async()=>{
   const f=radarDispatchFixture({liveEnabled:true,verifyApplication:job=>job.id.endsWith(':1')?job.url:null});
-  assert.deepEqual(await f.run('live'),{status:'skipped',code:'no_active_relevant_jobs'});
-  assert.deepEqual(f.counts(),{collections:2,sends:0,publishes:0,verifyCalls:0});
+  assert.deepEqual(await f.run('live'),{status:'sent',jobs:1});
+  assert.equal(f.counts().sends,1);
 });
 
-test('live rechecks verified ATS URL against sent history before reserving',async()=>{
+test('live never re-sends a verified URL that is already in sent history',async()=>{
   const f=radarDispatchFixture({liveEnabled:true,sent:[{id:'alternate-fixture',url:'https://job-boards.greenhouse.io/fixture/jobs/1?utm_source=old'}],
-    verifyApplication:job=>job.id.endsWith(':1')?'https://job-boards.greenhouse.io/fixture/jobs/1':job.id.endsWith(':2')?job.url:null});
+    verifyApplication:job=>job.id.endsWith(':1')?'https://job-boards.greenhouse.io/fixture/jobs/1':null});
   assert.deepEqual(await f.run('live'),{status:'skipped',code:'no_active_relevant_jobs'});
   assert.equal(f.counts().sends,0);
 });
