@@ -13,23 +13,23 @@ export const jobsAlternates = (path: string, lang: SeoLanguage) => ({
 // Selected across technology, product, data, and customer-facing roles using the validated inventory.
 export const HOME_PROFESSIONS = ['software-engineer', 'product-manager', 'customer-success', 'data-analyst', 'devops-engineer', 'product-designer', 'sales', 'marketing-manager'] as const;
 const related: Record<string, readonly string[]> = {
-  'software-engineer': ['backend-developer', 'frontend-developer', 'full-stack-developer', 'qa-engineer'],
-  'backend-developer': ['software-engineer', 'full-stack-developer', 'devops-engineer'],
+  'software-engineer': ['backend-developer', 'frontend-developer', 'full-stack-developer', 'qa-engineer', 'security-researcher'],
+  'backend-developer': ['software-engineer', 'full-stack-developer', 'devops-engineer', 'qa-engineer'],
   'frontend-developer': ['software-engineer', 'full-stack-developer', 'product-designer'],
-  'full-stack-developer': ['software-engineer', 'frontend-developer', 'backend-developer'],
+  'full-stack-developer': ['software-engineer', 'frontend-developer', 'backend-developer', 'qa-engineer', 'devops-engineer'],
   'devops-engineer': ['backend-developer', 'software-engineer', 'security-researcher'],
   'qa-engineer': ['software-engineer', 'frontend-developer', 'backend-developer'],
   'data-scientist': ['data-analyst', 'software-engineer', 'backend-developer'],
   'data-analyst': ['data-scientist', 'product-manager', 'finance'],
-  'product-manager': ['product-designer', 'data-analyst', 'marketing-manager', 'customer-success'],
+  'product-manager': ['product-designer', 'data-analyst', 'marketing-manager', 'customer-success', 'data-scientist'],
   'product-designer': ['product-manager', 'frontend-developer', 'data-analyst'],
   'security-researcher': ['devops-engineer', 'software-engineer', 'backend-developer'],
   'legal-counsel': ['finance', 'hr-business-partner', 'security-researcher'],
   'hr-business-partner': ['legal-counsel', 'finance', 'data-analyst'],
-  'marketing-manager': ['sales', 'product-manager', 'data-analyst'],
-  'customer-success': ['sales', 'product-manager', 'marketing-manager'],
-  sales: ['customer-success', 'marketing-manager', 'finance'],
-  finance: ['data-analyst', 'legal-counsel', 'sales'],
+  'marketing-manager': ['sales', 'product-manager', 'data-analyst', 'data-scientist', 'product-designer'],
+  'customer-success': ['sales', 'product-manager', 'marketing-manager', 'hr-business-partner', 'legal-counsel'],
+  sales: ['customer-success', 'marketing-manager', 'finance', 'legal-counsel'],
+  finance: ['data-analyst', 'legal-counsel', 'sales', 'hr-business-partner'],
 };
 export const relatedProfessions = (slug: string) => (related[slug] ?? []).flatMap(key => professionBySlug(key) ?? []);
 export const directoryProfessions = (featured: boolean) => featured ? HOME_PROFESSIONS.flatMap(slug => professionBySlug(slug) ?? []) : ISRAEL_PROFESSIONS;
