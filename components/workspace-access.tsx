@@ -18,6 +18,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
   const [message, setMessage] = useState("");
   const [returnTarget, setReturnTarget] = useState<string | null>(null);
   const [capturePending, setCapturePending] = useState(false);
+  const [pendingJob, setPendingJob] = useState<{ company: string; role: string } | null>(null);
   const supabaseRef = useRef<ReturnType<typeof createClient>>(null);
   const configured = isSupabaseConfigured();
 
@@ -27,7 +28,16 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     function initialize() {
     const params = new URLSearchParams(window.location.search);
     setReturnTarget(safeAuthReturnPath(params.get("return")));
-    try { setCapturePending(params.get("captureReview") === "1" && Boolean(window.sessionStorage.getItem("carvio.capture-handoff.v1"))); } catch { setCapturePending(false); }
+    try {
+      const handoff = params.get("captureReview") === "1" ? window.sessionStorage.getItem("carvio.capture-handoff.v1") : null;
+      setCapturePending(Boolean(handoff));
+      if (handoff) {
+        const parsed = JSON.parse(handoff) as { company?: unknown; role?: unknown };
+        const company = typeof parsed.company === "string" ? parsed.company.trim().slice(0, 80) : "";
+        const role = typeof parsed.role === "string" ? parsed.role.trim().slice(0, 80) : "";
+        setPendingJob(company || role ? { company, role } : null);
+      }
+    } catch { setCapturePending(false); setPendingJob(null); }
     const isDemo = params.get("demo") === "1";
     if (isDemo) { setAccess("ready"); return; }
     const requestedLang = new URLSearchParams(window.location.search).get("lang");
@@ -127,7 +137,10 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
       <p className="mb-4 font-bold text-[#0f665b]">CARVIO</p>
       <p className="text-sm font-semibold">{language === "he" ? "ברוכים השבים ל־CARVIO" : "Welcome back to CARVIO"}</p>
       <h1 id="workspace-locked-title" className="text-2xl font-bold">{language === "he" ? "סביבת העבודה המקומית נעולה" : "This local workspace is locked"}</h1>
-      {capturePending && <p data-pending-capture className="mt-3 rounded-xl border border-[#99f6e4] bg-[#f0fdfa] p-3 text-sm font-semibold text-[#0f665b]">{language === "he" ? "השמירה שביקשתם מחכה כאן. השלימו אותה בהתחברות לחשבון המקורי." : "The save you asked for is waiting here. Sign in to the original account to finish it."}</p>}
+      {capturePending && <div data-pending-capture className="mt-3 rounded-xl border border-[#99f6e4] bg-[#f0fdfa] p-3">
+        <p className="text-base font-bold text-[#134e4a]">{pendingJob?.company ? (language === "he" ? <>המשרה ב־<bdi>{pendingJob.company}</bdi> מעניינת אותך?</> : <>Interested in the job at <bdi>{pendingJob.company}</bdi>?</>) : (language === "he" ? "המשרה ששמרת מחכה כאן" : "The job you saved is waiting here")}</p>
+        <p className="mt-1 text-sm font-semibold text-[#0f665b]">{language === "he" ? "שמרו אותה בחינם, עקבו אחרי ההגשה ודעו מה הצעד הבא. השמירה תושלם ברגע שתתחברו לחשבון המקורי." : "Save it free, track the application and see the next step. The save finishes as soon as you sign in to the original account."}</p>
+      </div>}
       <p className="my-5 leading-7">{access === "unavailable"
         ? language === "he" ? "לא ניתן לאמת את הגישה כרגע. הנתונים נשמרו ולא הוחלפו. נסו שוב לאחר בדיקת החיבור והגדרות האחסון בדפדפן." : "Access could not be verified. Your data is preserved. Check your connection and browser storage settings, then retry."
         : identity ? (language === "he" ? "המידע במכשיר הזה שייך לחשבון אחר. התחברו לחשבון המקורי. הנתונים נשמרו." : "This device contains another account’s data. Sign in to the original account. Your data is preserved.") : (language === "he" ? "התחברו כדי להמשיך מהמקום שבו עצרתם. המידע ששמרתם במכשיר הזה מוגן." : "Sign in to pick up where you left off. Your data on this device is protected.")}</p>
