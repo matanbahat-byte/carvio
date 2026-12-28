@@ -23,6 +23,17 @@ test('SEO discovery stays on the 17 established professions with eight unique ho
   }
 });
 
+test('every profession page receives contextual internal links from other profession pages', () => {
+  const slugs = directoryProfessions(false).map(p => p.slug);
+  const inbound = Object.fromEntries(slugs.map(slug => [slug, new Set()]));
+  for (const slug of slugs) for (const related of relatedProfessions(slug)) inbound[related.slug].add(slug);
+  for (const slug of slugs) assert.ok(inbound[slug].size >= 2, `${slug} has ${inbound[slug].size} inbound profession links`);
+  // These pages previously had only the hub and one sibling pointing at them.
+  for (const slug of ['qa-engineer', 'data-scientist', 'hr-business-partner', 'security-researcher', 'legal-counsel']) {
+    assert.ok(inbound[slug].size >= 3, `${slug} has ${inbound[slug].size} inbound profession links`);
+  }
+});
+
 test('language versions use stable self canonicals and the same reciprocal alternates', () => {
   for (const path of ['/find', '/israel-jobs', ...ISRAEL_PROFESSIONS.map(p => `/israel-jobs/${p.slug}`)]) {
     const he = jobsAlternates(path, 'he');
