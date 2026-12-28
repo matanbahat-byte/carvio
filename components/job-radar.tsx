@@ -177,10 +177,10 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
   }, [contextVisible]);
   if (contextOffer && !contextVisible && !(contextChoice === "open" && message)) return null;
   if (contextOffer && contextChoice !== "open") return <section ref={contextCard} data-post-search-alert className="mx-auto my-4 grid max-w-5xl gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]" aria-label={t("התראות אחרי חיפוש", "Alerts after search")}>
-    <h2 className="break-words font-extrabold">{profile.role.trim() ? <>{t("העדפות להתראות על", "Job alert preferences for")} <bdi>{profile.role}</bdi></> : t("העדפות להתראות משרות", "Job alert preferences")}</h2>
-    <p>{t("אפשר לעיין בהעדפות לפי החיפוש הזה. מיילים על התאמות חדשות יישלחו רק אם השליחה זמינה לחשבון ותאשרו אותה.", "Review preferences for this search. We only email you about new matches if sending is available for your account and you opt in.")}</p>
+    <h2 className="break-words font-extrabold">{profile.role.trim() ? <>{t("רוצה לדעת כשנפתחת משרת", "Want to know when a new")} <bdi>{profile.role}</bdi> {t("חדשה בישראל?", "job opens in Israel?")}</> : t("רוצה לדעת כשנפתחות משרות חדשות?", "Want to know when new jobs open?")}</h2>
+    <p>{t("CARVIO ימשיך לחפש עבורך גם כשאתם לא באתר. המייל נשלח רק אחרי שתאשרו אותו, ואפשר להפסיק בכל רגע.", "CARVIO keeps looking for you while you are away. We only email you after you confirm, and you can stop any time.")}</p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="min-h-11 rounded-xl bg-teal-700 px-3 font-bold text-white" onClick={() => { emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" }); setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false); }}>{t("בדיקת העדפות התראה", "Review alert preferences")}</button>
+      <button type="button" className="min-h-11 rounded-xl bg-teal-700 px-3 font-bold text-white" onClick={() => { emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" }); setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false); }}>{t("עדכנו אותי במשרות חדשות", "Send me new jobs")}</button>
       <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { dismissOffer(); setContextChoice("closed"); }}>{t("סגירה", "Dismiss")}</button>
     </div>
   </section>;

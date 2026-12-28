@@ -94,7 +94,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
         <p className="text-sm" data-phase3-freshness><time dateTime={publicIsraelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
           <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={marketSearch} data-phase3-followup-search={followupSlug ? true : undefined}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
-          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>}
+          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('עדכון על משרות חדשות', 'Get new job updates')}</a>}
         </div>
         {phase3Alert && <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>}
         {followupSlug && <p className="text-sm" data-phase3-followup-tip>{phase3FollowupTip(followupSlug, language)}</p>}
