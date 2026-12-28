@@ -6,7 +6,6 @@ import {MOVE_STATE_KEY,buildMoveUrl,collectMove,isLegacyHost,mergeMove,moveTarge
 // one-time carry-over; on the new host it imports what the fragment carries and cleans the URL.
 export function DomainMove(){
  const [offer,setOffer]=useState<{count:number,skipped:number}|null>(null);
- const [lang,setLang]=useState<"he"|"en">("he");
  useEffect(()=>{
   let storage:Storage;
   try{storage=window.localStorage;storage.getItem(MOVE_STATE_KEY);}catch{return;}
@@ -18,7 +17,6 @@ export function DomainMove(){
    return;
   }
   if(!isLegacyHost(location.hostname))return;
-  setLang(document.documentElement.getAttribute("data-lang")==="en"?"en":"he");
   let moved:null|string=null;
   try{moved=storage.getItem(MOVE_STATE_KEY);}catch{}
   // Only a guest who chose to stay is left alone; anyone else back on the old host is offered the move again.
@@ -26,9 +24,11 @@ export function DomainMove(){
   const collected=collectMove(storage);
   const count=Object.keys(collected.payload).length;
   if(count===0&&collected.skipped.length===0){location.replace(moveTarget()+location.pathname+location.search);return;}
-  setOffer({count,skipped:collected.skipped.length});
+  // Deferred so the panel is painted from an event-like tick rather than synchronously inside the effect.
+  queueMicrotask(()=>setOffer({count,skipped:collected.skipped.length}));
  },[]);
- const he=lang==="he";
+ // Read the page language at render time: the panel only renders on the client, after the effect above.
+ const he=typeof document==="undefined"?true:document.documentElement.getAttribute("data-lang")!=="en";
  const move=()=>{
   try{
    const storage=window.localStorage;
