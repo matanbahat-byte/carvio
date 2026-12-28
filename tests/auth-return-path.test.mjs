@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { authContinuation, authFlowMarker, readAuthFlowMarker, safeAuthReturnPath } from '../lib/supabase/auth-continuation.ts';
+import { authContinuation, authFlowMarker, readAuthFlowMarker, safeAuthReturnPath, withAuthReturn } from '../lib/supabase/auth-continuation.ts';
 
 test('a return path keeps only whitelisted public pages and query keys', () => {
   assert.equal(safeAuthReturnPath('/find?q=Product+Manager&country=Israel&lang=he&evil=1'), '/find?lang=he&q=Product+Manager&country=Israel');
@@ -41,4 +41,12 @@ test('alert-review keeps its own continuation and ignores any return path', () =
   const parsed = readAuthFlowMarker('carvio_auth_flow=alert-review.en');
   assert.deepEqual(parsed, { flow: 'alert-review', lang: 'en', returnPath: null });
   assert.equal(authContinuation('alert-review', 'en', 'connected', '/find?q=x'), '/radar/preferences?action=review&lang=en&auth=connected');
+});
+
+test('workspace entry points carry the public page the visitor came from', () => {
+  const back = '/find?q=Product+Manager&country=Israel&lang=he';
+  assert.equal(withAuthReturn('/?workspace=1&findRole=Product+Manager&captureReview=1', back), '/?workspace=1&findRole=Product+Manager&captureReview=1&return=%2Ffind%3Flang%3Dhe%26q%3DProduct%2BManager%26country%3DIsrael');
+  assert.equal(withAuthReturn('/?workspace=1&cvMatch=1&lang=he', '/israel-jobs/job/comeet%3Amize%3A61.772?lang=he&fromSearch=Product+Manager'), '/?workspace=1&cvMatch=1&lang=he&return=%2Fisrael-jobs%2Fjob%2Fcomeet%253Amize%253A61.772%3Flang%3Dhe%26fromSearch%3DProduct%2BManager');
+  assert.equal(withAuthReturn('/?workspace=1', '/admin'), '/?workspace=1');
+  assert.equal(withAuthReturn('/?workspace=1', 'https://evil.example/find'), '/?workspace=1');
 });

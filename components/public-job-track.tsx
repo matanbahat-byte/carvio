@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { JobTrackFields, type TrackValue } from "@/components/job-track-fields";
+import { withAuthReturn } from "@/lib/supabase/auth-continuation";
 
 /** Open "found a job? add it to tracking" area on the public search page. Saving hands the entered details to the workspace, which owns the ownership/sign-in checks and the board. */
 export function PublicJobTrack({ language, workspaceUrl }: { language: "he" | "en"; workspaceUrl: string }) {
@@ -15,7 +16,7 @@ export function PublicJobTrack({ language, workspaceUrl }: { language: "he" | "e
     try {
       sessionStorage.setItem("carvio.capture-handoff.v1", JSON.stringify({ quick: true, commit: true, firstUse: true, role: value.role.trim(), company: value.company.trim(), status: value.status, language }));
       emitProductEvent("job_link_review_started", { method: "public_search" });
-      window.location.assign(workspaceUrl + "&captureReview=1");
+      window.location.assign(withAuthReturn(workspaceUrl + "&captureReview=1", window.location.pathname + window.location.search));
     } catch { setError(he ? "לא ניתן לשמור במכשיר הזה. אפשרו אחסון בדפדפן ונסו שוב." : "Could not save on this device. Allow browser storage and try again."); }
   }}>
     <JobTrackFields language={language} idPrefix="public-track" value={value} error={error}

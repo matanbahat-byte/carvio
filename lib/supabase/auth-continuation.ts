@@ -24,6 +24,14 @@ export function safeAuthReturnPath(value: string | null | undefined): string | n
   return safe.pathname + safe.search;
 }
 
+/** Carry the public page a visitor came from into the workspace entry that may lock it. */
+export function withAuthReturn(target: string, back: string) {
+  const url = new URL(target, 'https://carvio.invalid');
+  const safe = safeAuthReturnPath(back);
+  if (safe) url.searchParams.set('return', safe);
+  return url.pathname + url.search;
+}
+
 export function authFlowMarker(language: 'he' | 'en', flow?: AuthFlow, returnPath?: string | null) {
   if (flow === 'alert-review') return `alert-review.${language}`;
   const target = flow === 'search-return' ? safeAuthReturnPath(returnPath) : null;

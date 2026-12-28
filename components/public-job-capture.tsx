@@ -2,6 +2,7 @@
 import { emitProductEvent } from "@/lib/product-analytics";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { captureJobLink } from "@/lib/job-search";
+import { withAuthReturn } from "@/lib/supabase/auth-continuation";
 
 export function PublicJobCapture({language,workspaceUrl,firstUse=false}:{language:"he"|"en";workspaceUrl:string;firstUse?:boolean}) {
  const ready=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
@@ -10,7 +11,7 @@ export function PublicJobCapture({language,workspaceUrl,firstUse=false}:{languag
  const [url,setUrl]=useState(""); const [error,setError]=useState("");
  return <form className={firstUse ? "grid gap-3" : "mt-6 grid gap-3 border-t border-teal-100 pt-5"} onSubmit={event=>{
   event.preventDefault();
-  try { captureJobLink(url); emitProductEvent("job_link_review_started",{method:"public_search"}); sessionStorage.setItem("carvio.capture-handoff.v1",JSON.stringify({url,language,firstUse})); window.location.assign(workspaceUrl+"&captureReview=1"); }
+  try { captureJobLink(url); emitProductEvent("job_link_review_started",{method:"public_search"}); sessionStorage.setItem("carvio.capture-handoff.v1",JSON.stringify({url,language,firstUse})); window.location.assign(withAuthReturn(workspaceUrl+"&captureReview=1",window.location.pathname+window.location.search)); }
   catch {setError(he?"הדביקו קישור למודעת משרה מסוימת, ולא לעמוד חיפוש.":"Paste an individual job listing URL, not a search page.");}
  }}>
  <h2 className="text-lg font-bold">{firstUse ? (he ? "הדביקו קישור למשרה" : "Paste a job link") : (he ? "מצאתם משרה? חזרו לכאן והדביקו את הקישור שלה" : "Found a job? Return here and paste its link")}</h2>
