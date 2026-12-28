@@ -10,7 +10,7 @@ test('both languages render five real job cards, internal links, text alternativ
   assert.match(email.html,new RegExp(`lang="${language}" dir="${language==='he'?'rtl':'ltr'}"`));
   assert.ok(email.text.includes('Recruitment Manager\nExample company\nTel Aviv, Israel'));
   for(const url of links(email.html)) {
-   assert.equal(url.origin,'https://carvio-pi.vercel.app');assert.equal(url.searchParams.get('lang'),language);
+   assert.equal(url.origin,'https://carviojobs.com');assert.equal(url.searchParams.get('lang'),language);
    assert.ok([...url.searchParams.keys()].every(key=>['lang','action'].includes(key)));
    assert.ok(/^\/radar\/(jobs\/[a-f0-9]{64}|preferences)$/.test(url.pathname));
   }
