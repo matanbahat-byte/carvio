@@ -42,7 +42,7 @@ test('health needs no pin or probe config, never runs, and reports presence bool
   assert.equal(r.status, 200);
   const body = await r.json();
   assert.equal(body.mode, 'health');
-  assert.deepEqual(body.env, {cronSecret: true, database: false, projectPinned: false, probeUsers: 0, gmail: false, liveSwitch: false});
+  assert.deepEqual(body.env, {cronSecret: true, database: false, projectPinned: false, probeUsers: 0, liveScope: 0, gmail: false, liveSwitch: false});
   assert.equal(called, 0);
   const full = await radarEdgeHandle(get(auth, '?mode=health'), env(pinnedEnv), okRun);
   const fullBody = await full.json();

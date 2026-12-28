@@ -7,6 +7,8 @@ import {createRadarWorker} from './job-radar-worker.ts';
 import {runRadarBatch} from './job-radar-runner.ts';
 import {radarDueToday, radarWindowState, radarJerusalemDate} from './job-radar-schedule.ts';
 import {classifyRadarRun} from './job-radar-run-outcome.ts';
+import {radarLiveOnlyUsers} from './job-radar-live-scope.ts';
+import {sendRadarWatchdogAlert} from './job-radar-alert.ts';
 
 export function createEdgeRun(
   makeClient: (url: string, key: string) => SupabaseClient,
@@ -25,6 +27,10 @@ export function createEdgeRun(
     const remaining = () => Math.max(startedAt + budgetMs - nowFn().getTime(), 1000);
     // Isolation: dry-run reads only the allowlisted probe accounts, server-side.
     const probe = mode === 'dry-run' ? radarEdgeProbeUsers(env) : null;
+    // Owner-only live scope: unset means every enabled subscriber; set-but-malformed refuses the run.
+    const liveScope = mode === 'live' ? radarLiveOnlyUsers(env) : {users: [] as string[], invalid: false};
+    if (liveScope.invalid) throw new Error('live_scope_invalid');
+    const scope = liveScope.users.length ? liveScope.users : null;
     const now = nowFn();
     const prefs = [];
     for (let offset = 0; offset < 2000; offset += 100) {
@@ -36,6 +42,7 @@ export function createEdgeRun(
         .range(offset, offset + 99)
         .abortSignal(AbortSignal.timeout(remaining()));
       if (probe) query = query.in('user_id', probe);
+      else if (scope) query = query.in('user_id', scope);
       const r = await query;
       if (r.error) throw new Error('subscription_enumeration_unavailable');
       prefs.push(...r.data);
@@ -75,7 +82,21 @@ export function createEdgeRun(
       } else {
         outcome = 'trigger_ran'; ok = true; // every due user reached a resolved state today
       }
-      return {mode: 'watchdog', day: today, eligible: ids.length, dueToday, windowState, liveDispatchRows: rows.length, unresolvedDue: unresolved.length, states, outcome, ok};
+      const verdict = {mode: 'watchdog' as const, day: today, eligible: ids.length, dueToday, windowState, liveDispatchRows: rows.length, unresolvedDue: unresolved.length, states, outcome, ok};
+      if (ok) return verdict;
+      // Missed or incomplete day: email the owner once (guarded by radar_alerts). Aggregate counts only.
+      const alertTo = (env('RADAR_ALERT_EMAIL') || '').trim();
+      const alertCredentials = env('RADAR_GMAIL_CLIENT_ID') && env('RADAR_GMAIL_CLIENT_SECRET') && env('RADAR_GMAIL_REFRESH_TOKEN')
+        ? {clientId: env('RADAR_GMAIL_CLIENT_ID')!, clientSecret: env('RADAR_GMAIL_CLIENT_SECRET')!, refreshToken: env('RADAR_GMAIL_REFRESH_TOKEN')!}
+        : null;
+      const alert = await sendRadarWatchdogAlert(
+        client,
+        alertCredentials,
+        alertTo,
+        {day: today, outcome, dueToday, liveDispatchRows: rows.length, unresolvedDue: unresolved.length},
+        opts.request ?? fetch,
+      );
+      return {...verdict, alert};
     }
     const dryRun = mode === 'dry-run';
     const worker = dryRun
