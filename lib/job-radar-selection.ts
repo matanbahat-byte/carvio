@@ -209,6 +209,17 @@ const CLOSE_ROLE_FAMILIES: Record<string, string[]> = {
   'legal counsel': ['legal', 'compliance', 'contracts'],
   'product manager': ['product', 'product owner'],
   'software engineer': ['software', 'backend', 'full stack', 'platform'],
+  // Phrases that reached production preferences but had no family at all, so a subscriber whose
+  // direct matches were empty fell straight to silence even with dozens of same-family postings.
+  'junior software engineer': ['software engineer', 'developer', 'junior', 'student', 'graduate'],
+  'junior developer': ['software engineer', 'developer', 'junior', 'student', 'graduate'],
+  'qa manager': ['qa', 'quality assurance', 'quality', 'test'],
+  'מנהל qa': ['qa', 'quality assurance', 'quality', 'test'],
+  'בודק תוכנה': ['qa', 'quality assurance', 'quality', 'test'],
+  'מנהל מעבדה': ['lab', 'laboratory', 'quality', 'operations', 'technician'],
+  'lab manager': ['lab', 'laboratory', 'quality', 'operations'],
+  'אינסטלטור': ['maintenance', 'technician', 'plumbing', 'facilities'],
+  'plumber': ['maintenance', 'technician', 'plumbing', 'facilities'],
 };
 function matchesRequirements(record: Record<string, unknown>, p: RadarPreferences) {
   const categories = record.categories as Record<string, unknown> | undefined;
