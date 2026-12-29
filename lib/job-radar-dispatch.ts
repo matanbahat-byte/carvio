@@ -1,7 +1,7 @@
 import process from 'node:process';
 import type {PublicJob} from './free-job-sources.ts';
 import type {RadarPreferences, RadarSnapshot, ApprovedRadarBoard, SentRadarJob} from './job-radar-selection.ts';
-import {selectRadarJobs,radarJobUrlKey} from './job-radar-selection.ts';
+import {selectRadarJobs,radarJobUrlKey,APPROVED_RADAR_BOARDS,RADAR_FILL_TARGET} from './job-radar-selection.ts';
 import {radarScheduleSlot,radarDueToday,radarJerusalemDate,radarConsentCovers,RADAR_SENDER} from './job-radar-schedule.ts';
 import {renderRadarEmail, type RadarEmailInput} from './job-radar-email.ts';
 import type {RadarMessage} from './job-radar-gmail.ts';
@@ -22,6 +22,35 @@ function radarDispatchSlot(now:Date,frequency:number):string|null {
   const forced=process.env.RADAR_FORCE_SLOT_DATE;
   if(forced&&/^\d{4}-\d{2}-\d{2}$/.test(forced))return forced===radarJerusalemDate(now)&&radarDueToday(now,frequency)?forced:null;
   return radarScheduleSlot(now,frequency);
+}
+// Boards the collector reported as stale or unavailable, resolved back to their approved board so a
+// retry can name them with the board's own token case. Blocker shapes:
+// fresh_snapshot_required:provider:token:region, source_unavailable:token, source_backoff:token.
+function staleBoardIds(blockers:readonly string[],approved:readonly ApprovedRadarBoard[]=APPROVED_RADAR_BOARDS):string[] {
+  const wanted=new Set<string>();
+  for(const blocker of blockers) {
+    const full=/^(?:fresh_snapshot_required):([\w-]+):([\w-]+)(?::[\w-]+)?$/.exec(blocker);
+    if(full) { wanted.add(`${full[1]}:${full[2].toLowerCase()}`); continue; }
+    const tokenOnly=/^(?:source_unavailable|source_backoff):([\w-]+)$/.exec(blocker);
+    if(tokenOnly) wanted.add(`:${tokenOnly[1].toLowerCase()}`);
+  }
+  if(!wanted.size) return [];
+  const boards=new Set<string>();
+  for(const {board} of approved) {
+    const providerToken=`${board.provider}:${board.token.toLowerCase()}`;
+    if(wanted.has(providerToken)||wanted.has(`:${board.token.toLowerCase()}`)) boards.add(`${board.provider}:${board.token}:retry`);
+  }
+  return [...boards];
+}
+// Merge retried snapshots over the first pass, newest per board wins.
+function mergeSnapshots(base:readonly RadarSnapshot[],extra:readonly RadarSnapshot[]):RadarSnapshot[] {
+  const byBoard=new Map<string,RadarSnapshot>();
+  for(const snapshot of [...base,...extra]) {
+    const key=`${snapshot.board.provider}:${snapshot.board.token.toLowerCase()}:${snapshot.board.region||'global'}`;
+    const seen=byBoard.get(key);
+    if(!seen||Date.parse(snapshot.fetchedAt)>=Date.parse(seen.fetchedAt)) byBoard.set(key,snapshot);
+  }
+  return [...byBoard.values()];
 }
 export async function runRadarDispatch(userId:string,deps:Dependencies,mode:DispatchMode='dry-run') {
   if(!['dry-run','live'].includes(mode))return {status:'blocked',code:'invalid_mode'};
@@ -44,17 +73,26 @@ export async function runRadarDispatch(userId:string,deps:Dependencies,mode:Disp
     const selection=(snapshots:RadarSnapshot[],sent:SentRadarJob[]|null)=>selectRadarJobs({subscription:{enabled:s.enabled,consentVersion:s.consentVersion,preferences:s.preferences},snapshots,sent,now:now(),approvedBoards:deps.approvedBoards,forReleaseVerification:mode==='live'});
     const collected=await deps.collectFresh();
     let picked=selection(collected.snapshots,initial.sent);
-    // One immediate retry when the first pass could not get a fresh snapshot for a needed board:
-    // a single slow ATS response used to zero the whole send for that subscriber.
+    // One targeted retry of the boards that came back stale or unavailable. A single slow ATS
+    // response used to zero the whole send for that subscriber, and re-collecting every board made
+    // the retry useless because the collector served the failure from its backoff cache. Only the
+    // stale boards are asked for again, so a healthy board is never fetched twice.
     let snapshotsForRetry=collected.snapshots;
-    if(!picked.jobs.length&&collected.blockers.some(blocker=>blocker.startsWith('fresh_snapshot_required')||blocker.startsWith('source_unavailable')||blocker.startsWith('source_backoff'))) {
-      const retry=await deps.collectFresh();
-      if(retry.snapshots.length>snapshotsForRetry.length) {
-        snapshotsForRetry=retry.snapshots;
+    const retryBoards=staleBoardIds(collected.blockers,deps.approvedBoards);
+    if(retryBoards.length&&picked.jobs.length<RADAR_FILL_TARGET) {
+      const retry=await deps.collectFresh(retryBoards);
+      if(retry.snapshots.length) {
+        snapshotsForRetry=mergeSnapshots(collected.snapshots,retry.snapshots);
         picked=selection(snapshotsForRetry,initial.sent);
       }
     }
-    if(!picked.jobs.length){const code=picked.blockers[0]||collected.blockers[0]||'no_new_jobs';await deps.store.finish(dispatchId,'skipped',code);return {status:'skipped',code};}
+    if(!picked.jobs.length){
+      // A stale board only removes that board's postings from consideration. When other boards were
+      // searched, the honest reason is that nothing new matched, not that a source was stale; the
+      // stale board is only the reason when no board could be searched at all.
+      const code=snapshotsForRetry.length?'no_new_jobs':(picked.blockers[0]||collected.blockers[0]||'no_new_jobs');
+      await deps.store.finish(dispatchId,'skipped',code);return {status:'skipped',code};
+    }
     // Fresh API-only snapshot revalidation. Do not call the existing HTML fallback.
     const fresh=await deps.collectFresh(picked.jobs.map(job=>job.id));
     const allowed=new Set(picked.jobs.map(j=>j.id));
