@@ -49,12 +49,17 @@ export async function POST(request:NextRequest){
    const client=await createServerSupabaseClient();
    const {data:{user},error}=await client.auth.getUser();
    if(error||!user||user.is_anonymous)return reply(403);
+   // The collector compares auth.uid() with p_expected, so the identify call must carry this
+   // person's own access token; the anon key would leave auth.uid() null and never link.
+   const {data:{session}}=await client.auth.getSession();
+   const userToken=session?.user?.id===user.id?session.access_token:null;
+   if(!userToken)return reply(403);
    const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
    const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
    const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
     p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
     ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
-   });
+   }, userToken);
    if(!upstream.ok)return reply(503);
    const result=await upstream.json();
    // Echo the collector's own outcome: `accepted` counts stored events, so it says nothing about the
