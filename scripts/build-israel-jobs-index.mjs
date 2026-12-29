@@ -164,7 +164,6 @@ for (const job of jobs) {
 }
 // New / closed detection against the previous snapshot. A job keeps its first-seen time; jobs absent from this run count as closed.
 const prevById = new Map((previous?.jobs || []).map(j => [j.id, j]));
-const nowIso = new Date().toISOString();
 const prevCompanies = new Set((previous?.jobs || []).map(j => j.company));
 let newCount = 0;
 for (const job of jobs) {
