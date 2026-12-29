@@ -53,6 +53,8 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const hub = jobsUrl(JOBS_HUB, language);
   const url = `${JOBS_HUB}/${p.slug}`;
   const shareUrl = SEO_ORIGIN + jobsUrl(url, language);
+  // Share links carry a campaign tag; the canonical in the structured data stays clean.
+  const shareTagged = (channel: string) => { const u = new URL(shareUrl); u.searchParams.set('utm_source','share'); u.searchParams.set('utm_medium',channel); u.searchParams.set('utm_campaign','profession'); return u.toString(); };
   const alternate = he ? 'en' : 'he';
   const JobHeading = copy ? 'h3' : 'h2';
   const heading = copy?.heading ?? t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`);
@@ -94,7 +96,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
         <p className="text-sm" data-phase3-freshness><time dateTime={publicIsraelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
           <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={marketSearch} data-phase3-followup-search={followupSlug ? true : undefined}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
-          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>}
+          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('עדכון על משרות חדשות', 'Get new job updates')}</a>}
         </div>
         {phase3Alert && <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>}
         {followupSlug && <p className="text-sm" data-phase3-followup-tip>{phase3FollowupTip(followupSlug, language)}</p>}
@@ -128,9 +130,9 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       </section>}
       <section className="rounded-2xl bg-white p-4 text-sm"><h2 className="font-black">{t('שיתוף', 'Share')}</h2>
         <div className="mt-2 flex flex-wrap gap-2">
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://wa.me/?text=${encodeURIComponent(`${t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`)} ${shareUrl}`)}`}>WhatsApp</a>
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}>LinkedIn</a>
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}>Facebook</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://wa.me/?text=${encodeURIComponent(`${t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`)} ${shareTagged("whatsapp")}`)}`}>WhatsApp</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareTagged("linkedin"))}`}>LinkedIn</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareTagged("facebook"))}`}>Facebook</a>
         </div></section>
       <section className="grid gap-2"><h2 className="text-sm font-black">{t('תחומים נוספים', 'More fields')}</h2><div className="flex flex-wrap gap-2">{relatedProfessions(slug).map(x => <a data-related-profession key={x.slug} href={jobsUrl(`${JOBS_HUB}/${x.slug}`, language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{he ? x.he : x.en}</a>)}</div></section>
       <p className="text-xs text-[#526b63]">{t('המשרות נאספות מדפי הקריירה הציבוריים של החברות. לפני הפתיחה אנחנו בודקים שהמשרה עדיין מופיעה אצלן.', 'Jobs come from the companies\u2019 public career pages. Before opening one we check it is still listed.')}</p>
