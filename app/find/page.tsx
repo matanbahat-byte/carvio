@@ -10,6 +10,7 @@ import { searchResult } from "@/lib/advanced-search-metrics";
 import { TailorCvForJob } from "@/components/tailor-cv-for-job";
 import { publicIsraelJobsIndex } from "@/lib/public-israel-jobs-data";
 import { searchPublicIsraelJobs, type IndexSince } from "@/lib/israel-jobs-index";
+import { roleSearchFallbacks } from "@/lib/role-search-fallbacks";
 import { SaveIndexedJob } from "@/components/save-indexed-job";
 import { PublicJobCapture } from "@/components/public-job-capture";
 import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
@@ -66,7 +67,15 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
  const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);
  const lookup=useIsraelIndex?runPublicIndexLookup(()=>searchPublicIsraelJobs(publicIsraelJobsIndex,{role:q,city:cityFilter,limit:5,since}),analyticsAllowed):null;
- const matches=lookup?.result??null;
+ // A field name the index does not use as a title ("פיתוח תוכנה") must not end in "no matches".
+ let matches=lookup?.result??null;
+ let matchedQuery:string|null=null;
+ if(useIsraelIndex&&q&&(!matches||matches.total===0)){
+  for(const fallback of roleSearchFallbacks(q)){
+   const retry=searchPublicIsraelJobs(publicIsraelJobsIndex,{role:fallback,city:cityFilter,limit:5,since});
+   if(retry.total>0){matches=retry;matchedQuery=fallback;break;}
+  }
+ }
  let analyticsProof:string|null=null;
  if(config&&analyticsAllowed) {
    analyticsProof=issuePublicSearchProof(config.secret,{
@@ -93,7 +102,8 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
    <header className="flex flex-wrap items-center justify-between gap-2"><Link href="/" className="flex items-center gap-2.5" dir="ltr"><span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#0f766e] text-white shadow-lg shadow-teal-200"><Sparkles size={21}/></span><span className="text-lg font-black tracking-tight">CARVIO<span className="text-[#0f766e]">.</span></span></Link><div className="flex flex-wrap items-center justify-end gap-2"><a href={`/find?${switchParams}`} hrefLang={he ? "en" : "he"} lang={he ? "en" : "he"} className="inline-flex min-h-11 items-center rounded-full border border-white/80 bg-white/75 px-3 py-2 text-xs font-bold text-[#0f766e]">{he ? "English" : "עברית"}</a><Link href={workspaceUrl} className="career-workspace-cta inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-4 py-2 text-xs font-bold text-[#0f766e] shadow-sm">{t("למרכז ניהול הקריירה ", "Career workspace ")}<ArrowLeft size={15}/></Link></div></header>
    {matches && matches.total > 0 && <section id="find-results" data-find-indexed aria-labelledby="find-indexed-heading" className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6">
      <h1 id="find-indexed-heading" className="text-xl font-black">{t("משרות ממאגר CARVIO", "Jobs from the CARVIO index")}</h1>
-     <p className="mt-1 text-sm"><bdi>{q}</bdi> · {t("ישראל", "Israel")}{city && <> · <bdi>{city}</bdi></>}</p>
+     <p className="mt-1 text-sm"><bdi>{matchedQuery || q}</bdi> · {t("ישראל", "Israel")}{city && <> · <bdi>{city}</bdi></>}</p>
+     {matchedQuery && <p data-search-fallback role="status" className="mt-2 rounded-xl border border-[#ccfbf1] bg-[#f4fdfb] p-3 text-sm text-[#134e4a]">{t(`לא נמצאו משרות בשם ״${q}״. אלה משרות שמתאימות ל־${matchedQuery}.`, `No jobs are titled “${q}”. These match ${matchedQuery}.`)}</p>}
      <p className="mt-1 text-xs text-[#526b63]">{t("מאתרי הקריירה של החברות. בדקו זמינות באתר המקור לפני ההגשה.", "From employer career sites. Check availability at the source before applying.")}</p>
      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
        <div>

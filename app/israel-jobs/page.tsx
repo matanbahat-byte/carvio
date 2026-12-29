@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ProfessionDirectory } from '@/components/profession-directory';
-import { JOBS_HUB, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
+import { JOBS_HUB, SEO_ORIGIN, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
 import { Briefcase, MapPin, ArrowLeft, Building2 } from 'lucide-react';
 import { publicIsraelJobsIndex, publicJobInventoryCoverage } from '@/lib/public-israel-jobs-data';
 import { searchPublicIsraelJobs, type IndexSince } from '@/lib/israel-jobs-index';
@@ -19,7 +19,8 @@ export async function generateMetadata({ searchParams }: { searchParams: HubSear
   const description = he ? 'עיינו במשרות בישראל לפי תחום, או חפשו תפקיד ועיר. פתחו את המודעות באתרי המעסיקים.' : 'Browse jobs in Israel by profession or search by role and city. Open listings at the employer’s site.';
   const alternates = jobsAlternates(JOBS_HUB, lang);
   const filtered = !!(params.q || params.city || params.since === '24h' || params.since === '7d' || params.page);
-  return { title, description, ...(filtered ? { robots: { index: false, follow: true } } : { alternates }), openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website' } };
+  const shareImage = { url: `${SEO_ORIGIN}/carvio-og.png`, width: 1200, height: 630, alt: he ? 'CARVIO — חיפוש עבודה במקום אחד' : 'CARVIO — job search in one place' };
+  return { title, description, ...(filtered ? { robots: { index: false, follow: true } } : { alternates }), openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US', images: [shareImage] }, twitter: { card: 'summary_large_image', title, description, images: [shareImage.url] } };
 }
 
 export default async function IsraelJobs({ searchParams }: { searchParams: HubSearchParams }) {

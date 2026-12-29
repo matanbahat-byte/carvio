@@ -75,3 +75,13 @@ test('link verification pins provider and identity, follows the ATS redirect to 
     assert.equal(await verifyRadarApplication(candidate,async()=>assert.fail('unexpected remote request')),null);
   }
 });
+test('an explicit revalidation retries a board that is still inside its failure backoff',async()=>{
+ let calls=0;let fail=true;
+ const collect=createRadarSourceCollector(async()=>{calls++;return fail?new Response('',{status:503}):response([{id:'1'}]);},[source]);
+ assert.equal((await collect()).snapshots.length,0);
+ assert.equal(calls,2);
+ fail=false;
+ const retried=await collect(['lever:fixture:retry']);
+ assert.equal(retried.snapshots.length,1);
+ assert.equal(calls,3);
+});
