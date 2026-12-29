@@ -168,3 +168,21 @@ test('a direct match is never downgraded and the close pass never runs when some
  assert.deepEqual(result.jobs.map(x=>x.id),['greenhouse:fixture:1']);
  assert.equal(result.jobs[0].matchQuality,undefined);
 });
+test('a role phrase with no close family used to end in silence; junior engineering and QA now fall back to same-family roles marked close',()=>{
+ // 28 Dec production: 58 software roles open in Israel and a junior engineer got nothing, because
+ // "Junior Software Engineer" had no family entry and every posting was outside his city.
+ const junior={...base.subscription,preferences:{role:'Junior Software Engineer',country:'Israel',city:'Ashkelon',seniority:''}};
+ const software=run([job(1,{title:'Senior Software Engineer',location:{name:'Tel Aviv, Israel'}})],{subscription:junior});
+ assert.equal(software.jobs.length,1);
+ assert.equal(software.jobs[0].matchQuality,'close');
+ const qa={...base.subscription,preferences:{role:'מנהל QA',country:'Israel',city:'',seniority:''}};
+ const qaResult=run([job(2,{title:'Multilayer Systems QA Team Lead',location:{name:'Raanana, Israel'}})],{subscription:qa});
+ assert.equal(qaResult.jobs.length,1);
+ assert.equal(qaResult.jobs[0].matchQuality,'close');
+});
+test('the new families never outrank or replace a direct match',()=>{
+ const junior={...base.subscription,preferences:{role:'Junior Software Engineer',country:'Israel',city:'Tel Aviv',seniority:''}};
+ const result=run([job(3,{title:'Software Engineer',location:{name:'Tel Aviv, Israel'}}),job(4,{title:'Senior Software Engineer',location:{name:'Herzliya, Israel'}})],{subscription:junior});
+ assert.equal(result.jobs[0].matchQuality,undefined);
+ assert.equal(result.jobs[0].title,'Software Engineer');
+});
