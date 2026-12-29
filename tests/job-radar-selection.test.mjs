@@ -168,6 +168,9 @@ test('a direct match is never downgraded and the close pass never runs when some
  assert.deepEqual(result.jobs.map(x=>x.id),['greenhouse:fixture:1']);
  assert.equal(result.jobs[0].matchQuality,undefined);
 });
+// Production evidence (29 Dec dry run): a junior engineer in Ashkelon, a QA manager and a lab manager
+// each had same-family postings in the pool and received nothing, because their role phrase had no
+// family entry. These two tests pin the fallback and the rule that a direct match still wins.
 test('a role phrase with no close family used to end in silence; junior engineering and QA now fall back to same-family roles marked close',()=>{
  // 28 Dec production: 58 software roles open in Israel and a junior engineer got nothing, because
  // "Junior Software Engineer" had no family entry and every posting was outside his city.
