@@ -11,7 +11,9 @@ export type AcquisitionTouch = {
   placement?: AcquisitionPlacement;
 };
 
-const social = ["linkedin", "whatsapp", "facebook", "instagram", "youtube"] as const;
+const social = ["linkedin", "whatsapp", "facebook", "instagram"] as const;
+// YouTube is a source, never a browser: it is recognised from a tag or a referrer only.
+const taggedSources = [...social, "youtube"] as const;
 const sources = [...social, "google", "email", "referral", "direct", "unknown"] as const;
 const browsers = [...social, "embedded_other", "browser", "unknown"] as const;
 const confidences = ["tagged", "referrer", "inferred", "none"] as const;
@@ -57,7 +59,7 @@ export function classifyAcquisition({ search = "", referrer = "", origin = "", p
   const tagged = (params.get("utm_source") || "").trim().toLowerCase();
   const medium = (params.get("utm_medium") || "").trim().toLowerCase();
   const campaign = params.get("utm_campaign");
-  const tagSource = member(social, tagged) || tagged === "google" || tagged === "email" ? tagged
+  const tagSource = member(taggedSources, tagged) || tagged === "google" || tagged === "email" ? tagged
     : medium === "email" ? "email" : tagged === "community" || medium === "referral" ? "referral" : undefined;
   if (tagSource) {
     const placement = campaign === "carvio_p0" ? placementFor(tagSource, params.get("utm_content")) : undefined;
