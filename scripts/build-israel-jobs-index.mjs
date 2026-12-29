@@ -10,6 +10,7 @@ import { ashbyEndpoint, parseAshbyJobs } from '../lib/ashby-jobs.ts';
 import { comeetCareersUrl, parseComeetJobs } from '../lib/comeet-jobs.ts';
 import { ISRAEL_WORKDAY_BOARDS } from '../lib/israel-workday-registry.ts';
 import { workdayEndpoint, workdayRequestBody, parseWorkdayJobs } from '../lib/workday-jobs.ts';
+import { verifiedCarryOvers } from '../lib/carried-job-verification.ts';
 
 import { ISRAEL_APPLY_PUBLIC_BOARDS, ISRAEL_APPLY_ASHBY_BOARDS } from '../lib/israel-apply-board-registry.ts';
 const ISRAEL_JOB_BOARDS = [...publicBoards, ...ISRAEL_APPLY_PUBLIC_BOARDS];
@@ -122,14 +123,19 @@ async function extraWorker() {
   }
 }
 await Promise.all(Array.from({length: 4}, extraWorker));
+const nowIso = new Date().toISOString();
 // Keep listings from unreachable feeds until a successful refresh can confirm removal.
+const fresh = [...jobs];
 const unavailable = new Set(failed);
+const carried = [];
 for (const job of previous.jobs) {
   const source = job.id.split(':', 2).join(':');
-  if (unavailable.has(source) && !jobs.some(current => current.id === job.id)) {
-    jobs.push(job);
-    companies.add(job.company);
-  }
+  if (unavailable.has(source) && !jobs.some(current => current.id === job.id)) carried.push(job);
+}
+// A carried listing re-enters the public index only when another provider's live board still lists it.
+for (const job of verifiedCarryOvers(carried, fresh, nowIso)) {
+  jobs.push(job);
+  companies.add(job.company);
 }
 // A single NVIDIA requisition can appear on both Workday and Eightfold.
 const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
