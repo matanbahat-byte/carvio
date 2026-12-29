@@ -6,6 +6,7 @@ import {guestCookie,guestRateKey} from "@/lib/guest-cookie";
 import {countryFromEdge} from "@/lib/country-activity";
 import {guestGateway,guestGatewayRpc} from "@/lib/guest-gateway";
 import {isWhatsAppBannerEvent} from "@/lib/whatsapp-channel-banner";
+import {classifyGuestRequest,matchesAgentEgress,type EgressFingerprint} from "@/lib/guest-trust";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function reply(status:number,data:Record<string,unknown>={}){
@@ -41,6 +42,25 @@ export async function POST(request:NextRequest){
  const events:ReturnType<typeof validateGuestEvent>[]=input.events.map(validateGuestEvent);
  if(events.some((event)=>event===null))return reply(400);
  const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+ // #191: request-level trust. Recording and the automatic test flag stay behind the flag,
+ // so nothing changes in production until this is switched on deliberately.
+ const trustEnabled=process.env.CARVIO_GUEST_TRUST_ENABLED==="true";
+ const agentFingerprints:EgressFingerprint[]=(()=>{try{const parsed=JSON.parse(process.env.CARVIO_AGENT_EGRESS||"[]");return Array.isArray(parsed)?parsed:[];}catch{return [];}})();
+ const requestAddress=(request.headers.get("x-vercel-forwarded-for")||"").split(",")[0]?.trim()||null;
+ const ja4=request.headers.get("x-vercel-ja4-digest");
+ const trust=classifyGuestRequest({
+  userAgent:request.headers.get("user-agent"),
+  acceptLanguage:request.headers.get("accept-language"),
+  secFetchSite:request.headers.get("sec-fetch-site"),
+  origin:request.headers.get("origin"),
+  requestOrigin:new URL(request.url).origin,
+  asn:request.headers.get("x-vercel-ip-as-number"),
+  ja4,
+  ja4RequestCount:null,
+  eventCount:events.length,
+  agentEgressMatch:matchesAgentEgress({userAgent:request.headers.get("user-agent"),address:requestAddress,ja4},agentFingerprints),
+ });
+ const requestIsTest=config.isTest||(trustEnabled&&trust.isTest);
  // Only a keyed rate limit bucket derived from the platform address leaves this handler.
  try{
   const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true";
@@ -61,12 +81,21 @@ export async function POST(request:NextRequest){
   });
   if(!readyEvents.length)return new NextResponse(null,{status:204});
   const upstream = await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
-   p_guest:visitor.id,p_action:"events",p_events:readyEvents,p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:null,
+   p_guest:visitor.id,p_action:"events",p_events:readyEvents,p_ip:guestRateKey(config.secret,ip),p_test:requestIsTest,p_expected:null,
    ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
   });
   if(!upstream.ok)return reply(503);
   const result=await upstream.json();if(result.limited)return reply(429);
   if(result.rotate)return reply(409);
+  if(trustEnabled){
+   try{
+    await guestGatewayRpc(config,"carvio_record_guest_trust",{
+     p_request:crypto.randomUUID(),p_guest:visitor.id,p_verdict:trust.verdict,p_score:trust.score,
+     p_signals:trust.signals,p_ja4:ja4,p_ip:ip,p_event_count:events.length,
+     p_country:geoEnabled?countryFromEdge(request.headers,process.env.VERCEL_ENV):null,p_test:requestIsTest,
+    });
+   }catch{/* Classification is diagnostic; it never blocks ingestion. */}
+  }
   const response=reply(200,{accepted:true});
   response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
   return response;
