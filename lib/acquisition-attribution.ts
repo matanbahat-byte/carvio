@@ -1,4 +1,4 @@
-export type AcquisitionSource = "linkedin" | "whatsapp" | "facebook" | "instagram" | "google" | "email" | "referral" | "direct" | "unknown";
+export type AcquisitionSource = "linkedin" | "whatsapp" | "facebook" | "instagram" | "youtube" | "google" | "email" | "referral" | "direct" | "unknown";
 export type AcquisitionBrowser = "linkedin" | "whatsapp" | "facebook" | "instagram" | "embedded_other" | "browser" | "unknown";
 export type AcquisitionConfidence = "tagged" | "referrer" | "inferred" | "none";
 export type AcquisitionLanding = "home" | "workspace" | "find" | "jobs" | "other";
@@ -11,7 +11,7 @@ export type AcquisitionTouch = {
   placement?: AcquisitionPlacement;
 };
 
-const social = ["linkedin", "whatsapp", "facebook", "instagram"] as const;
+const social = ["linkedin", "whatsapp", "facebook", "instagram", "youtube"] as const;
 const sources = [...social, "google", "email", "referral", "direct", "unknown"] as const;
 const browsers = [...social, "embedded_other", "browser", "unknown"] as const;
 const confidences = ["tagged", "referrer", "inferred", "none"] as const;
@@ -43,6 +43,7 @@ function referrerSource(host: string): AcquisitionSource {
   if (at("whatsapp.com") || at("wa.me")) return "whatsapp";
   if (at("facebook.com") || at("fb.com")) return "facebook";
   if (at("instagram.com")) return "instagram";
+  if (at("youtube.com") || at("youtu.be")) return "youtube";
   if (["mail.google.com", "outlook.live.com", "outlook.office.com", "mail.yahoo.com"].includes(host)) return "email";
   if (["google.com", "google.co.il", "google.co.uk", "google.ca", "google.com.au", "google.de", "google.fr", "google.co.in"].some(at)) return "google";
   return "referral";
