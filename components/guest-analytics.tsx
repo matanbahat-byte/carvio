@@ -76,9 +76,22 @@ export function GuestAnalytics(){
    for(const type of interactions)window.addEventListener(type,activeInput,{passive:true});
   }
   let authRevision=0;
+  const identify=()=>{
+   // Send what is still pending first, then ask the server to link this visitor to the account that
+   // just signed in. Best effort: a failure never blocks sign-in, and pending events are discarded
+   // afterwards exactly as they are today.
+   if(process.env.NEXT_PUBLIC_GUEST_IDENTIFY_ENABLED!=="true")return false;
+   void (async()=>{
+    try{await delivery.flush();}catch{}
+    try{await fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"identify"}),keepalive:true});}catch{}
+    delivery.setEnabled(false,true);
+   })();
+   return true;
+  };
   const apply=(signedIn:boolean)=>{
    if(disposed)return;const entering=mode!=="guest";
-   mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn);
+   const linking=signedIn&&mode==="guest"&&identify();
+   mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn&&!linking);
    if(ready&&entering){
     if(advancedEntry)try{readActivity();}catch{clock=null;activeSession=null;}
     delivery.enqueue("guest_visit",advancedEntry?{entry:advancedEntry}:{},activeSession||undefined);schedule();

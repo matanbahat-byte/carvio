@@ -7,6 +7,7 @@ import {countryFromEdge} from "@/lib/country-activity";
 import {guestGateway,guestGatewayRpc} from "@/lib/guest-gateway";
 import {isWhatsAppBannerEvent} from "@/lib/whatsapp-channel-banner";
 import {classifyGuestRequest,matchesAgentEgress,type EgressFingerprint} from "@/lib/guest-trust";
+import {createServerSupabaseClient} from "@/lib/supabase/server";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function reply(status:number,data:Record<string,unknown>={}){
@@ -36,6 +37,29 @@ export async function POST(request:NextRequest){
    });
    if(!upstream.ok)return reply(503);
    return (await upstream.json()).limited?reply(429):reply(200,{accepted:true});
+  }catch{return reply(503);}
+ }
+ // #191 follow-up: link the guest visit to the account that just signed in, so a signup can be
+ // attributed to the channel that produced it. Off until CARVIO_GUEST_IDENTIFY_ENABLED is set.
+ if(Object.hasOwn(input,"action")){
+  if(input.action!=="identify")return reply(400);
+  if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true")return reply(404);
+  if(Object.keys(input).length!==1)return reply(400);
+  try{
+   const client=await createServerSupabaseClient();
+   const {data:{user},error}=await client.auth.getUser();
+   if(error||!user||user.is_anonymous)return reply(403);
+   const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+   const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
+   const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
+    p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
+    ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
+   });
+   if(!upstream.ok)return reply(503);
+   const result=await upstream.json();
+   const response=reply(result.limited?429:200,{linked:Boolean(result.accepted)!==false&&!result.rotate});
+   response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
+   return response;
   }catch{return reply(503);}
  }
  if(!Array.isArray(input.events)||input.events.length<1||input.events.length>10)return reply(400);
