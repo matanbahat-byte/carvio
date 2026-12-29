@@ -26,106 +26,131 @@ import { additionalBoards } from '../lib/additional-boards.ts';
 import { endpoint, parseFeed } from '../lib/additional-job-feeds.ts';
 const fourth = readData('verified-additions-batch4');
 if (fourth.baseGeneratedAt === previous.generatedAt && fourth.baseJobCount === previous.jobs.length) previous.jobs.push(...fourth.jobs);
-const jobs = []; const failed = []; const companies = new Set();
-let next = 0;
-async function worker() {
-  while (next < ISRAEL_JOB_BOARDS.length) {
-    const board = ISRAEL_JOB_BOARDS[next++];
-    try {
-      const res = await fetch(publicBoardEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('http ' + res.status);
-      const payload = await res.json();
-      for (const job of normalizePublicBoardJobs(board, payload)) {
-        if (!isIsraelLocation(job.location)) continue;
-        jobs.push({ id: job.id, title: job.title, company: job.company, location: job.location, url: job.url, provider: job.provider, postedAt: job.postedAt });
-        companies.add(job.company);
-      }
-    } catch (e) { failed.push(board.provider + ':' + board.token); }
-  }
+
+// Every failure keeps its cause. A board that times out, is rate limited or answers badly is retried
+// on its own later in the same run; a board that keeps refusing is reported as blocked, not as an outage.
+const startedAt = Date.now();
+const RUN_BUDGET_MS = 22 * 60 * 1000;
+const RETRY_DELAYS_MS = [120000, 300000];
+const RETRYABLE = new Set(['timeout', 'network', 'http_5xx', 'incomplete', 'page_limit', 'malformed', 'http_429']);
+function classify(error) {
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout';
+  if (typeof error?.status === 'number') return error.status === 429 ? 'http_429' : error.status >= 500 ? 'http_5xx' : 'http_' + error.status;
+  if (['Incomplete feed', 'Incomplete page', 'Missing postings', 'Missing total', 'Invalid feed'].includes(error?.message)) return 'incomplete';
+  if (error?.message === 'Page limit') return 'page_limit';
+  return 'network';
 }
-await Promise.all(Array.from({ length: 8 }, worker));
-let nextComeet = 0;
-async function comeetWorker() {
-  while (nextComeet < ISRAEL_COMEET_BOARDS.length) {
-    const board = ISRAEL_COMEET_BOARDS[nextComeet++];
-    try {
-      const res = await fetch(comeetCareersUrl(board), { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
-      if (!res.ok) throw new Error('http ' + res.status);
-      const parsed = parseComeetJobs(board, await res.text());
-      for (const job of parsed.jobs) {
-        if (!isIsraelLocation(job.location)) continue;
-        jobs.push({ ...job, company: board.company });
-        companies.add(board.company);
-      }
-    } catch (e) { failed.push('comeet:' + board.slug); }
-  }
+const httpError = status => Object.assign(new Error('http ' + status), { status });
+
+const jobs = []; const companies = new Set(); const failures = new Map();
+function add(list) { for (const job of list) { if (!isIsraelLocation(job.location)) continue; jobs.push(job); companies.add(job.company); } }
+
+async function collectPublic(board) {
+  const res = await fetch(publicBoardEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+  if (!res.ok) throw httpError(res.status);
+  const payload = await res.json();
+  return normalizePublicBoardJobs(board, payload).map(job => ({ id: job.id, title: job.title, company: job.company, location: job.location, url: job.url, provider: job.provider, postedAt: job.postedAt }));
 }
-await Promise.all(Array.from({ length: 6 }, comeetWorker));
-let nextAshby = 0;
-async function ashbyWorker() {
-  while (nextAshby < ISRAEL_ASHBY_BOARDS.length) {
-    const board = ISRAEL_ASHBY_BOARDS[nextAshby++];
-    try {
-      const res = await fetch(ashbyEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('http ' + res.status);
-      for (const job of parseAshbyJobs(board, await res.json())) {
-        if (!isIsraelLocation(job.location)) continue;
-        jobs.push(job); companies.add(job.company);
-      }
-    } catch (e) { failed.push('ashby:' + board.token); }
-  }
+async function collectComeet(board) {
+  const res = await fetch(comeetCareersUrl(board), { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
+  if (!res.ok) throw httpError(res.status);
+  return parseComeetJobs(board, await res.text()).jobs.map(job => ({ ...job, company: board.company }));
 }
-await Promise.all(Array.from({ length: 4 }, ashbyWorker));
+async function collectAshby(board) {
+  const res = await fetch(ashbyEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+  if (!res.ok) throw httpError(res.status);
+  return parseAshbyJobs(board, await res.json());
+}
 // Workday career sites: one board at a time, 500 ms between requests, stop a board on throttling (429) so we never hammer an employer.
-for (const board of ISRAEL_WORKDAY_BOARDS) {
-  try {
-    let offset = 0, total = 1, pages = 0;
-    while (offset < total && pages < 60) {
-      const res = await fetch(workdayEndpoint(board), { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: workdayRequestBody(offset) });
-      if (!res.ok) throw new Error('http ' + res.status);
-      const payload = await res.json(); // Later pages can report zero even when more results exist.
-      if (!Array.isArray(payload.jobPostings)) throw new Error('Missing postings');
-      if (!offset) {
-        total = Number(payload.total);
-        if (!Number.isSafeInteger(total) || total < 0) throw new Error('Missing total');
-      }
-      if (offset + payload.jobPostings.length < total && payload.jobPostings.length < 20) throw new Error('Incomplete page');
-      for (const job of parseWorkdayJobs(board, payload)) {
-        if (!isIsraelLocation(job.location)) continue;
-        if (!jobs.some(j => j.id === job.id)) { jobs.push(job); companies.add(job.company); }
-      }
-      offset += 20; pages++;
-      await new Promise(r => setTimeout(r, 500));
+async function collectWorkday(board) {
+  const out = []; let offset = 0, total = 1, pages = 0;
+  while (offset < total && pages < 60) {
+    const res = await fetch(workdayEndpoint(board), { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: workdayRequestBody(offset) });
+    if (!res.ok) throw httpError(res.status);
+    const payload = await res.json(); // Later pages can report zero even when more results exist.
+    if (!Array.isArray(payload.jobPostings)) throw new Error('Missing postings');
+    if (!offset) {
+      total = Number(payload.total);
+      if (!Number.isSafeInteger(total) || total < 0) throw new Error('Missing total');
     }
-  } catch (e) { failed.push('workday:' + board.tenant); }
+    if (offset + payload.jobPostings.length < total && payload.jobPostings.length < 20) throw new Error('Incomplete page');
+    for (const job of parseWorkdayJobs(board, payload)) if (!out.some(j => j.id === job.id)) out.push(job);
+    offset += 20; pages++;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return out;
 }
 // Fetch full boards atomically. Never drop a listing because pagination failed.
-let cursor = 0;
-async function extraWorker() {
-  while (cursor < additionalBoards.length) {
-    const key = additionalBoards[cursor++];
-    const collected = [];
-    try {
-      let offset = 0;
-      for (let page = 0; ; page++) {
-        if (page >= 80) throw Error('Page limit');
-        const res = await fetch(endpoint(key, offset), { redirect: 'error', signal: AbortSignal.timeout(20000) });
-        if (!res.ok) throw Error('Unavailable');
-        const { jobs: batch, size, total } = parseFeed(key, await res.json());
-        if (!Number.isSafeInteger(total) || total < 0 || (!size && offset < total)) throw Error('Incomplete feed');
-        collected.push(...batch);
-        offset += size;
-        if (offset >= total) break;
-        await new Promise(resolve => setTimeout(resolve, 600));
-      }
-      jobs.push(...collected);
-    } catch { failed.push(key); }
+async function collectExtra(key) {
+  const collected = []; let offset = 0;
+  for (let page = 0; ; page++) {
+    if (page >= 80) throw Error('Page limit');
+    const res = await fetch(endpoint(key, offset), { redirect: 'error', signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw httpError(res.status);
+    const { jobs: batch, size, total } = parseFeed(key, await res.json());
+    if (!Number.isSafeInteger(total) || total < 0 || (!size && offset < total)) throw Error('Incomplete feed');
+    collected.push(...batch);
+    offset += size;
+    if (offset >= total) break;
+    await new Promise(resolve => setTimeout(resolve, 600));
+  }
+  return collected;
+}
+
+const sources = [
+  ...ISRAEL_JOB_BOARDS.map(board => ({ key: 'public:' + board.provider + ':' + board.token, kind: 'public', board })),
+  ...ISRAEL_COMEET_BOARDS.map(board => ({ key: 'comeet:' + board.slug, kind: 'comeet', board })),
+  ...ISRAEL_ASHBY_BOARDS.map(board => ({ key: 'ashby:' + board.token, kind: 'ashby', board })),
+  ...ISRAEL_WORKDAY_BOARDS.map(board => ({ key: 'workday:' + board.tenant, kind: 'workday', board })),
+  ...additionalBoards.map(key => ({ key, kind: 'extra', board: key })),
+];
+const COLLECTORS = { public: collectPublic, comeet: collectComeet, ashby: collectAshby, workday: collectWorkday, extra: collectExtra };
+async function runSource(source) {
+  const collected = await COLLECTORS[source.kind](source.board);
+  add(collected);
+  failures.delete(source.key);
+}
+
+async function pool(items, concurrency) {
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const source = items[next++];
+      try { await runSource(source); }
+      catch (error) { const prior = failures.get(source.key); failures.set(source.key, { board: source.key, reason: classify(error), attempts: (prior?.attempts ?? 0) + 1 }); }
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, worker));
+}
+
+await pool(sources.filter(s => s.kind === 'public'), 8);
+await pool(sources.filter(s => s.kind === 'comeet'), 6);
+await pool(sources.filter(s => s.kind === 'ashby'), 4);
+for (const source of sources.filter(s => s.kind === 'workday')) await pool([source], 1);
+await pool(sources.filter(s => s.kind === 'extra'), 4);
+
+// Retry only what a retry can fix, one board at a time, inside the run's time budget.
+for (const delay of RETRY_DELAYS_MS) {
+  const candidates = sources.filter(source => {
+    const failure = failures.get(source.key);
+    if (!failure || !RETRYABLE.has(failure.reason)) return false;
+    // A tenant that answered 429 twice is blocking this collector, not rate limiting a burst.
+    if (failure.reason === 'http_429' && failure.attempts >= 2) return false;
+    return true;
+  });
+  if (!candidates.length) break;
+  if (Date.now() - startedAt + delay > RUN_BUDGET_MS) break;
+  await new Promise(resolve => setTimeout(resolve, delay));
+  for (const source of candidates) {
+    if (Date.now() - startedAt > RUN_BUDGET_MS) break;
+    try { await runSource(source); }
+    catch (error) { const prior = failures.get(source.key); failures.set(source.key, { board: source.key, reason: classify(error), attempts: (prior?.attempts ?? 0) + 1 }); }
   }
 }
-await Promise.all(Array.from({length: 4}, extraWorker));
-const nowIso = new Date().toISOString();
-// Keep listings from unreachable feeds until a successful refresh can confirm removal.
+
 const fresh = [...jobs];
+const failed = [...failures.keys()];
+// Keep listings from unreachable feeds until a successful refresh can confirm removal.
 const unavailable = new Set(failed);
 const carried = [];
 for (const job of previous.jobs) {
@@ -133,10 +158,8 @@ for (const job of previous.jobs) {
   if (unavailable.has(source) && !jobs.some(current => current.id === job.id)) carried.push(job);
 }
 // A carried listing re-enters the public index only when another provider's live board still lists it.
-for (const job of verifiedCarryOvers(carried, fresh, nowIso)) {
-  jobs.push(job);
-  companies.add(job.company);
-}
+const nowIso = new Date().toISOString();
+for (const job of verifiedCarryOvers(carried, fresh, nowIso)) { jobs.push(job); companies.add(job.company); }
 // A single NVIDIA requisition can appear on both Workday and Eightfold.
 const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const seen = new Set();
@@ -164,7 +187,6 @@ for (const job of jobs) {
 }
 // New / closed detection against the previous snapshot. A job keeps its first-seen time; jobs absent from this run count as closed.
 const prevById = new Map((previous?.jobs || []).map(j => [j.id, j]));
-const nowIso = new Date().toISOString();
 const prevCompanies = new Set((previous?.jobs || []).map(j => j.company));
 let newCount = 0;
 for (const job of jobs) {
@@ -175,7 +197,16 @@ for (const job of jobs) {
 const currentIds = new Set(jobs.map(j => j.id));
 const closedCount = previous ? [...prevById.keys()].filter(id => !currentIds.has(id)).length : 0;
 jobs.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
-const index = { unavailableBoards: failed, generatedAt: new Date().toISOString(), boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length + ISRAEL_WORKDAY_BOARDS.length + additionalBoards.length - failed.length, companyCount: companies.size, jobs, ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}) };
+const index = {
+  unavailableBoards: failed,
+  unavailableReasons: [...failures.values()],
+  verifiedCarryOvers: jobs.filter(job => job.verifiedAt).length,
+  generatedAt: nowIso,
+  boardCount: ISRAEL_JOB_BOARDS.length + ISRAEL_COMEET_BOARDS.length + ISRAEL_ASHBY_BOARDS.length + ISRAEL_WORKDAY_BOARDS.length + additionalBoards.length - failed.length,
+  companyCount: companies.size,
+  jobs,
+  ...(previous ? { previousGeneratedAt: previous.generatedAt, newSincePrevious: newCount, closedSincePrevious: closedCount } : {}),
+};
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/israel-jobs-index.json', JSON.stringify(index));
-console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failed.join(',') + ')' : ''}`);
+console.log(`jobs=${jobs.length} companies=${companies.size} boards=${index.boardCount} failed=${failed.length}${failed.length ? ' (' + failures.size + ' boards: ' + [...failures.values()].map(f => f.board + '=' + f.reason + 'x' + f.attempts).join(',') + ')' : ''}`);
