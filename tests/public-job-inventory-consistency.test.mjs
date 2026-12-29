@@ -37,6 +37,16 @@ test('current committed inventory delta is carry-over unless new evidence says o
   const view=verifiedPublicIndex(snapshot);
   const summary=summarizeJobInventory(view); const market=marketStats(view);
   assert.deepEqual([summary.jobs,summary.companies,summary.generatedAt],[market.totalJobs,market.companies,market.generatedAt]);
-  assert.equal(view.jobs.some(job => view.unavailableBoards.includes(job.id.split(':',2).join(':'))),false);
+  assert.equal(view.jobs.some(job => view.unavailableBoards.includes(job.id.split(':',2).join(':')) && !job.verifiedAt),false);
   assert.equal(new Set(view.jobs.map(job=>job.id)).size,view.jobs.length);
+});
+
+test('a carried listing from a failed board stays public only while a cross-provider check is fresh', () => {
+  const recent = row('miss:2',{verifiedAt:'2026-12-26T06:00:00.000Z'});
+  const stale = row('miss:3',{verifiedAt:'2026-12-23T06:00:00.000Z'});
+  const future = row('miss:4',{verifiedAt:'2026-12-27T06:00:00.000Z'});
+  const unverified = row('miss:5');
+  const snapshot={generatedAt:at, boardCount:1, companyCount:4, unavailableBoards:['greenhouse:miss'],jobs:[recent,stale,future,unverified]};
+  const view=verifiedPublicIndex(snapshot);
+  assert.deepEqual(view.jobs.map(job=>job.id),['greenhouse:miss:2']);
 });
