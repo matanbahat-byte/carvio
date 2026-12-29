@@ -27,3 +27,15 @@ test('the new funnel events pass the client validator and unknown names do not',
   assert.equal(validateGuestEvent({ id, eventName: 'job_clicked_everywhere' }), null);
   assert.equal(validateGuestEvent({ id, eventName: 'job_opened', method: 'not_a_method' }), null);
 });
+
+// The table constraint is only the first gate. carvio_telemetry.collect keeps its own name
+// list and raises invalid_parameter_value for anything outside it, which the route turns
+// into a 503 and the client answers by dropping the whole batch.
+test('the collector function allows every legacy name the table constraint allows', () => {
+  const list = migration.match(/eventName' not in \(([^)]*)\)/)?.[1] ?? '';
+  assert.ok(list.length > 0, 'collector event-name list not found in the migration');
+  const names = [...list.matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
+  const legacy = clientNames.filter(name => !advancedOnly.has(name));
+  for (const name of legacy) assert.ok(names.includes(name), `${name} missing from the collector list`);
+  for (const name of advancedOnly) assert.ok(!names.includes(name), `${name} must stay out of the collector list`);
+});
