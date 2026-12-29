@@ -14,10 +14,12 @@ export function guestGateway() {
   }
 }
 
-export function guestGatewayRpc(config: NonNullable<ReturnType<typeof guestGateway>>, rpc: string, args: Record<string, unknown>) {
+export function guestGatewayRpc(config: NonNullable<ReturnType<typeof guestGateway>>, rpc: string, args: Record<string, unknown>, userToken?: string) {
+  // A signed-in call carries the person's own JWT so the collector can see auth.uid(); every other
+  // call stays on the gateway anon key. The apikey stays the gateway key either way.
   return fetch(config.url + "/rest/v1/rpc/" + rpc, {
     method: "POST",
-    headers: { apikey: config.key, Authorization: "Bearer " + config.key, "Content-Type": "application/json" },
+    headers: { apikey: config.key, Authorization: "Bearer " + (userToken || config.key), "Content-Type": "application/json" },
     body: JSON.stringify({ ...args, p_key: config.secret }),
     signal: AbortSignal.timeout(8000),
     cache: "no-store",
