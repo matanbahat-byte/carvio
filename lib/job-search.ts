@@ -149,6 +149,21 @@ export function linkedInRoleTerms(role: string) {
     "יועץ משפטי": "Legal Counsel", "יועצת משפטית": "Legal Counsel",
     "עורך דין": "Attorney", "עורכת דין": "Attorney",
     "חוקר": "Researcher", "חוקרת": "Researcher",
+    "מנתח נתונים": "Data Analyst", "מנתחת נתונים": "Data Analyst",
+    "בודק תוכנה": "QA", "בודקת תוכנה": "QA", "בדיקות תוכנה": "QA",
+    "רו״ח": "Accountant", 'רו"ח': "Accountant", "רואה חשבון": "Accountant", "רואת חשבון": "Accountant",
+    "חשבונאי": "Accountant", "חשבונאית": "Accountant",
+    "מנהל חשבונות": "Bookkeeper", "מנהלת חשבונות": "Bookkeeper",
+    "מעצב גרפי": "Graphic Designer", "מעצבת גרפית": "Graphic Designer",
+    "רכז גיוס": "Recruiter", "רכזת גיוס": "Recruiter",
+    "איש מכירות": "Sales Representative", "אשת מכירות": "Sales Representative",
+    "נציג מכירות": "Sales Representative", "נציגת מכירות": "Sales Representative",
+    "מנהל מכירות": "Sales Manager", "מנהלת מכירות": "Sales Manager",
+    "נציג שירות לקוחות": "Customer Service", "נציגת שירות לקוחות": "Customer Service",
+    "מנהל רכש": "Procurement Manager", "מנהלת רכש": "Procurement Manager",
+    "מהנדס חשמל": "Electrical Engineer", "מהנדסת חשמל": "Electrical Engineer",
+    "מהנדס מכונות": "Mechanical Engineer", "מהנדסת מכונות": "Mechanical Engineer",
+    "טכנאי": "Technician", "טכנאית": "Technician",
   };
   const terms = [cleanRole, translations[cleanRole] || ""];
 
