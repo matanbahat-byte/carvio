@@ -11637,3 +11637,6 @@ html[data-carvio-theme="light"] .insight-donut-core,
 /* The no-account line is the only copy that tells a guest the search needs no signup; it rendered at
    .77rem in body grey directly under the button. Keep the words, make them readable. */
 .carvio-welcome .p0-search-note { font-size: .87rem; font-weight: 650; color: #0f665b; text-align: center; margin: .45rem 0 0; }
+.hebrew-offer { display: flex; align-items: center; justify-content: center; gap: .5rem; width: min(22rem, 100%); margin: .25rem auto 0; padding: .4rem .6rem; border: 1px solid #bddfd6; border-radius: 999px; background: #eaf7f2; }
+.hebrew-offer-link { color: #0f665b; font-size: .87rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.hebrew-offer-close { border: 0; background: transparent; color: #315952; font-size: 1rem; line-height: 1; padding: .1rem .2rem; cursor: pointer; }
