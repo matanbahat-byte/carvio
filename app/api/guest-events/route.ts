@@ -57,7 +57,9 @@ export async function POST(request:NextRequest){
    });
    if(!upstream.ok)return reply(503);
    const result=await upstream.json();
-   const response=reply(result.limited?429:200,{linked:Boolean(result.accepted)!==false&&!result.rotate});
+   // Echo the collector's own outcome: `accepted` counts stored events, so it says nothing about the
+   // link. `rotate` means the visitor row belongs to another identity or a test row and was not linked.
+   const response=reply(result.limited?429:200,{linked:!result.rotate&&!result.limited,collector:result});
    response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
    return response;
   }catch{return reply(503);}
