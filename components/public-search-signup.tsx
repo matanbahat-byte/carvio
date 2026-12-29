@@ -23,11 +23,11 @@ export function PublicSearchSignup({ context }: { context: PublicSearchSignupCon
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
   if (!guest || !context.role.trim() || !context.country.trim()) return null;
-  return <details data-public-search-signup open={open} onToggle={e => setOpen(e.currentTarget.open)} className="mt-4 rounded-xl border border-teal-200 bg-white px-4 text-teal-950">
-    <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
+  return <details data-public-search-signup open={open} onToggle={e => setOpen(e.currentTarget.open)} className="mt-4 w-fit max-w-full text-teal-950">
+    <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden rounded-full border border-teal-200 bg-white px-4 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
       {he ? "התחברות בחינם בלי לאבד את החיפוש" : "Sign in free without losing this search"}
     </summary>
-    {open && <div className="pb-4"><p className="mb-3 text-sm leading-6">{he ? "פתחו את קישור האימות באותו דפדפן כדי לחזור לחיפוש הזה. אפשר להמשיך לחפש גם בלי חשבון." : "Open the verification link in this same browser to return to this search. You can keep searching without an account."}</p>
+    {open && <div className="mt-2 rounded-xl border border-teal-200 bg-white px-4 pb-4 pt-3"><p className="mb-3 text-sm leading-6">{he ? "פתחו את קישור האימות באותו דפדפן כדי לחזור לחיפוש הזה. אפשר להמשיך לחפש גם בלי חשבון." : "Open the verification link in this same browser to return to this search. You can keep searching without an account."}</p>
       <WelcomeAccountAccess language={context.language} onBeforeSignIn={() => {
         try {
           const pending = JSON.stringify({ ...context, startedAt: Date.now() });
