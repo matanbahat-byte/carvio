@@ -6,6 +6,7 @@ import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { indexedJobSearchReturn } from '@/lib/indexed-job-search-return';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { MarkJobApplied } from '@/components/mark-job-applied';
+import { JobShare } from "@/components/job-share";
 import { TailorCvForJob } from '@/components/tailor-cv-for-job';
 import { FollowCompany } from '@/components/follow-company';
 import { IndexedJobBrowserHelp } from '@/components/indexed-job-browser-help';
@@ -15,7 +16,17 @@ const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeUR
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const job = findJob((await params).id);
-  return job ? { title: `${job.title} · ${job.company} | CARVIO`, robots: { index: false } } : {};
+  if (!job) return {};
+  const title = `${job.title} · ${job.company} | CARVIO`;
+  // A shared job link has to preview as the job, not as a bare title.
+  const description = `${job.title} ב${job.company}${job.location ? ` · ${job.location}` : ''}. פרטים, שמירה למעקב ובדיקת התאמה בחינם ב־CARVIO.`;
+  return {
+    title,
+    description,
+    robots: { index: false },
+    openGraph: { title, description, siteName: 'CARVIO', type: 'article', locale: 'he_IL' },
+    twitter: { card: 'summary', title, description },
+  };
 }
 
 export default async function JobFlow({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -52,6 +63,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <li className={step}><span className={num}>3</span><div className="grid gap-2"><h2 className="font-black">{t('הגשה באתר החברה', 'Apply at the employer')}</h2><p className="text-sm text-[#526b63]">{t('ההגשה נעשית ישירות באתר הקריירה של החברה. לפני הפתיחה אנחנו בודקים שהמשרה עדיין פתוחה.', 'You apply on the employer career page. We check the job is still open before opening it.')}</p><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href="#original-listing">{t('למודעה המקורית', 'Go to the original posting')}</a></div></li>
         <li className={step}><span className={num}>4</span><div className="grid gap-2"><h2 className="font-black">{t('מעקב אחרי ההגשה', 'Track the application')}</h2><p className="text-sm text-[#526b63]">{t('אחרי ההגשה, המשרה נכנסת למעקב כ"הוגשה" עם תזכורת למעקב ותובנות על המשפך.', 'After you apply, the job is added to your tracker as Applied, with a follow-up reminder and funnel insights.')}</p><div><MarkJobApplied role={job.title} company={job.company} language={language} /></div></div></li>
       </ol>
+      <JobShare language={language} title={`${job.title} · ${job.company}`} campaign="job" />
     </div>
   </main>;
 }
