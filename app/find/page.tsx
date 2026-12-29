@@ -17,6 +17,7 @@ import { JobRadar } from "@/components/job-radar";
 import { countryOptions, countryLabel } from "@/lib/country-options";
 import { SearchJourneyAnalytics } from "@/components/search-journey-analytics";
 import { PublicJobTrack } from "@/components/public-job-track";
+import { FunnelJobLink } from "@/components/funnel-job-link";
 import Link from "next/link";
 import { ShareSearchButton } from "@/components/share-search-button";
 import { PublicSearchForm } from "@/components/public-search-form";
@@ -78,7 +79,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
-       <Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} data-funnel-indexed-job className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
+       <FunnelJobLink href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></FunnelJobLink>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
        <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} language={language} /></div>
      </li>;

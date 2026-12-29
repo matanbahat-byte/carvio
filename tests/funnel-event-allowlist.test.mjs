@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { validateGuestEvent } from '../lib/guest-analytics.ts';
+
+const client = await readFile(new URL('../lib/guest-analytics.ts', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../supabase/migrations/20261229030000_funnel_event_allowlist.sql', import.meta.url), 'utf8');
+const setLiteral = client.match(/const events = new Set\(\[(.*?)\]\);/s)?.[1] ?? '';
+const clientNames = [...setLiteral.matchAll(/"([a-z_]+)"/g)].map(m => m[1]);
+const id = 'f3000000-0000-4100-8000-000000000001';
+
+// These three never reach the events table: the advanced transport carries them
+// separately and the collector strips them from the legacy batch.
+const advancedOnly = new Set(['guest_activity_heartbeat', 'search_started', 'search_results_viewed']);
+
+test('every client-allowed legacy event name is allowed by the database constraint', () => {
+  const legacy = clientNames.filter(name => !advancedOnly.has(name));
+  assert.ok(legacy.length >= 12);
+  for (const name of legacy) assert.match(migration, new RegExp(`'${name}'`), `${name} missing from migration`);
+  for (const name of advancedOnly) assert.doesNotMatch(migration, new RegExp(`'${name}'`), `${name} must stay out of the events allowlist`);
+});
+
+test('the new funnel events pass the client validator and unknown names do not', () => {
+  for (const eventName of ['job_opened', 'signup_cta_viewed', 'signup_cta_clicked', 'signup_started']) {
+    assert.deepEqual(validateGuestEvent({ id, eventName }), { id, eventName });
+  }
+  assert.equal(validateGuestEvent({ id, eventName: 'job_clicked_everywhere' }), null);
+  assert.equal(validateGuestEvent({ id, eventName: 'job_opened', method: 'not_a_method' }), null);
+});
