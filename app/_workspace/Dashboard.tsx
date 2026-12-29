@@ -4,6 +4,7 @@ import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
 import { InsightsTeaser } from "@/components/insights-teaser";
 import { SampleApplicationsBoard } from "@/components/sample-applications-board";
 import { HeroClimb } from "@/components/hero-climb";
+import { HebrewOffer } from "@/components/hebrew-offer";
 import { HomePublicSearch } from "@/components/home-public-search";
 import { WorkspaceWhatsAppChannelBanner } from "@/components/whatsapp-channel-banner";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
@@ -145,6 +146,7 @@ export function Landing({ workspace }: LandingProps) {
           <strong>CARVIO</strong>
           <LanguageSwitcher workspace={workspace} />
         </header>
+        <HebrewOffer language={language} />
           <div className="mx-auto w-full max-w-sm px-4 text-center">
             <details ref={signupDisclosure} className="welcome-signin-details" onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open && !new URLSearchParams(window.location.search).has("auth")) emitProductEvent("landing_cta_clicked", { method: "signin_toggle" }); }}><summary className="welcome-signin-cta mx-auto">{language === "he" ? "הרשמה בחינם / כניסה" : "Sign up free / Sign in"}</summary>
               <WelcomeAccountAccess language={language} onContinueLocal={enterWorkspace} compact />
