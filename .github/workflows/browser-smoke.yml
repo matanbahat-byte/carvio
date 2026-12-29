@@ -34,7 +34,7 @@ jobs:
       - name: Check public desktop and mobile experience (read-only)
         run: node tests/browser-smoke.mjs
         env:
-          CARVIO_BASE_URL: https://carvio-pi.vercel.app/?workspace=1
+          CARVIO_BASE_URL: https://carviojobs.com/?workspace=1
       - name: Upload browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
