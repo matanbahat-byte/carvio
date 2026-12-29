@@ -33,7 +33,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const title = copy?.title ?? (he ? `משרות ${p.he} בישראל | CARVIO` : `${p.en} jobs in Israel | CARVIO`);
   const description = copy?.description ?? (he ? `${n} משרות ${p.he} פתוחות, ישירות מאתרי הקריירה של החברות בישראל. חינם, בלי הרשמה.` : `${n} open ${p.en} jobs straight from Israeli company career pages. Free, no sign-up.`);
   const alternates = jobsAlternates(`${JOBS_HUB}/${p.slug}`, language);
-  return { title, description, alternates, openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US' }, twitter: { card: 'summary', title, description } };
+  const shareImage = { url: `${SEO_ORIGIN}/carvio-og.png`, width: 1200, height: 630, alt: he ? 'CARVIO — חיפוש עבודה במקום אחד' : 'CARVIO — job search in one place' };
+  return { title, description, alternates, openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US', images: [shareImage] }, twitter: { card: 'summary_large_image', title, description, images: [shareImage.url] } };
 }
 
 export default async function ProfessionJobs({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -59,10 +60,11 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const JobHeading = copy ? 'h3' : 'h2';
   const heading = copy?.heading ?? t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`);
   const directoryLabel = t('כל המשרות בישראל', 'All jobs in Israel');
-  const breadcrumb = copy ? { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+  // Every profession page is a child of the Israel jobs directory, so the breadcrumb holds with or without pilot copy.
+  const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: directoryLabel, item: SEO_ORIGIN + hub },
     { '@type': 'ListItem', position: 2, name: heading, item: shareUrl },
-  ] } : null;
+  ] };
   const phase3Search = phase3Slug ? phase3SearchHref(phase3Slug, language, false) : null;
   const phase3Alert = phase3Slug ? phase3SearchHref(phase3Slug, language, true) : null;
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
@@ -76,7 +78,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm font-bold text-[#0f766e]">
         <nav aria-label={t('נתיב ניווט', 'Breadcrumb')}><ol className="flex flex-wrap items-center gap-x-2">
           <li><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={hub}>{directoryLabel}</a></li>
-          {copy && <li><span aria-hidden="true">/ </span><span aria-current="page">{he ? p.he : p.en}</span></li>}
+          <li><span aria-hidden="true">/ </span><span aria-current="page">{he ? p.he : p.en}</span></li>
         </ol></nav>
         <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={jobsUrl(url, alternate)} hrefLang={alternate} lang={alternate}>{he ? 'English' : 'עברית'}</a>
       </div>
