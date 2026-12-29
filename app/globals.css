@@ -11617,3 +11617,23 @@ html[data-carvio-theme="light"] .insight-donut-core,
 .p0-cv-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:.4rem; border:1px solid #138277; border-radius:.65rem; background:#fff; color:#0f665b; font-size:.85rem; font-weight:750; padding:.35rem .65rem; }
 .p0-cv-button:focus-visible, .p0-search-form :focus-visible { outline:2px solid #087e73; outline-offset:3px; }
 @media(min-width:900px){ .p0-search-form { grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr)); } .p0-search-form .p0-role { grid-column:auto; } }
+
+/* P0 conversion (2026-12-29): keep the search action on the first screen of short phones.
+   Evidence: on a 360x640 phone the submit button sat at y=716, below the 640px fold and under the
+   fixed bottom bar, while only 6 of 52 human Israeli guests searched that day. Compressing the
+   decorative hero, the headline and the form padding brings the whole form into the first screen
+   without reordering any section, hiding the search, or adding a popup. */
+@media (max-width: 767px) and (max-height: 740px) {
+  .carvio-welcome .welcome-hero { padding-block: .35rem 1.25rem; }
+  .carvio-welcome .welcome-copy h1 { margin-top: .35rem; font-size: 1.7rem; line-height: 1.06; }
+  .carvio-welcome .welcome-copy p.welcome-value-line { margin-top: .3rem; font-size: .9rem; line-height: 1.35; }
+  .carvio-welcome .hero-climb { width: 6.5rem; }
+  .carvio-welcome .p0-search-form { padding: .55rem; gap: .4rem; }
+  .carvio-welcome .p0-search-form input:not([type=hidden]),
+  .carvio-welcome .p0-search-form select { min-height: 40px; }
+  .carvio-welcome .p0-search-form button.welcome-search-primary { min-height: 44px; }
+}
+
+/* The no-account line is the only copy that tells a guest the search needs no signup; it rendered at
+   .77rem in body grey directly under the button. Keep the words, make them readable. */
+.carvio-welcome .p0-search-note { font-size: .87rem; font-weight: 650; color: #0f665b; text-align: center; margin: .45rem 0 0; }
