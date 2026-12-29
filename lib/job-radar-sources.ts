@@ -17,7 +17,10 @@ export function createRadarSourceCollector(request: typeof fetch = fetch, approv
       if (source.board.provider === 'greenhouse') endpoint += '?content=true';
       const now = Date.now();
       const cached = cache.get(endpoint);
-      if (cached && cached.retryAt > now && (!revalidate || !cached.snapshot)) return cached.snapshot ?? `source_backoff:${source.board.token}`;
+      // A revalidation request always attempts a fresh fetch, including for a board that failed
+      // moments ago: serving the failure back from the backoff cache made the dispatch retry a no-op,
+      // so one slow ATS response silenced every subscriber whose matches lived on that board.
+      if (cached && cached.retryAt > now && !revalidate) return cached.snapshot ?? `source_backoff:${source.board.token}`;
       let task = pending.get(endpoint);
       if (!task) {
         task = (async () => {
