@@ -64,7 +64,6 @@ for (const row of rows) {
 
   const jobs = result.jobs;
   const flags = jobs.map(job => relevant.test(job.title));
-  const directFlags = jobs.map(job => job.direct && relevant.test(job.title));
   const forbidden = forbid ? jobs.filter(job => job.direct && forbid.test(job.title)).map(job => job.title) : [];
   const keys = jobs.map(titleKey);
   const duplicates = keys.length - new Set(keys).size;
