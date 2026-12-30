@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-30T14:08:54.979Z",
+  "snapshot": {
+    "generatedAt": "2026-12-30T09:22:13.636Z",
+    "jobs": 4669,
+    "companies": 572
+  },
+  "all": {
+    "zeroDirectRate": 0.01282051282051282,
+    "zeroUsefulRate": 0.00641025641025641,
+    "precision5": 0.8696874999999998,
+    "precision10": 0.8429687500000004,
+    "ndcg10": 0.9352556898071658,
+    "mrr": 0.9302083333333335,
+    "duplicateRate": 0.010624999999999999,
+    "latencyP50": 3.972978,
+    "latencyP95": 16.678541
+  }
+}
