@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ProfessionDirectory } from '@/components/profession-directory';
 import { JOBS_HUB, SEO_ORIGIN, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
+import { professionBySlug } from '@/lib/israel-job-professions';
+import { SEO_CITIES, SEO_CITY_PAGES, cityPagePath } from '@/lib/seo-city-paths';
 import { Briefcase, MapPin, ArrowLeft, Building2 } from 'lucide-react';
 import { publicIsraelJobsIndex, publicJobInventoryCoverage } from '@/lib/public-israel-jobs-data';
 import { searchPublicIsraelJobs, type IndexSince } from '@/lib/israel-jobs-index';
@@ -68,6 +70,7 @@ export default async function IsraelJobs({ searchParams }: { searchParams: HubSe
         <button type="submit" className="min-h-12 self-end rounded-xl bg-[#0f766e] px-6 font-extrabold text-white">{t('חיפוש', 'Search')}</button>
       </form>
       <div id="professions" className="scroll-mt-4"><ProfessionDirectory language={language} /></div>
+      {SEO_CITY_PAGES.length > 0 && <section className="grid gap-2"><h2 className="text-sm font-black">{t('משרות לפי עיר', 'Jobs by city')}</h2><div className="flex flex-wrap gap-2">{SEO_CITY_PAGES.map(page => { const p = professionBySlug(page.slug); return p ? <a key={`${page.slug}-${page.city}`} data-city-page href={jobsUrl(cityPagePath(page), language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{t(`${p.he} ב${SEO_CITIES[page.city].he}`, `${p.en} in ${SEO_CITIES[page.city].en}`)}</a> : null; })}</div></section>}
       <nav aria-label={t('סינון לפי עדכניות', 'Filter by freshness')} className="flex flex-wrap gap-2">{chip('', t('הכל', 'All'))}{chip('24h', t('24 שעות אחרונות', 'Last 24 hours'))}{chip('7d', t('7 ימים אחרונים', 'Last 7 days'))}<Link href={`/career-today?lang=${language}`} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 py-2 text-xs font-bold text-[#0f766e]">{t('הקריירה שלי היום', 'My Career Today')}</Link><Link href={`/israel-jobs/following?lang=${language}`} className="rounded-full border border-[#99f6e4] bg-white px-3 py-2 text-sm font-bold text-[#0f766e]">{t('חברות במעקב', 'Followed companies')}</Link></nav>
       <div id="index-results" className="scroll-mt-4">
       {(q || since) && <p role="status" data-match-count={result.total} data-company-count={result.companies} data-direct-count={result.directTotal} className="text-sm font-bold text-[#0f766e]">{result.total ? t(`נמצאו ${result.total} משרות ב־${result.companies} חברות`, `${result.total} jobs found at ${result.companies} companies`) : t('לא נמצאו משרות תואמות במאגר. נסו תפקיד קרוב או בלי עיר.', 'No matching jobs in the database. Try a related role or no city.')}</p>}

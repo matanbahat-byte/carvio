@@ -5,6 +5,7 @@ import {ISRAEL_PROFESSIONS} from '../lib/israel-job-professions.ts';
 import {JOBS_HUB, PILOT_COPY, SEO_ORIGIN, jobsAlternates, jobsUrl} from '../lib/israel-jobs-seo.ts';
 
 import { isPhase3Slug, isPhase3FollowupSlug, phase3FollowupTip, phase3Copy, phase3SearchHref } from '../lib/seo-phase3.ts';
+import { SEO_CITY_PAGES, cityPagePath } from '../lib/seo-city-paths.ts';
 
 const base = process.env.CARVIO_SEO_BASE_URL;
 if (!base) throw Error('Set CARVIO_SEO_BASE_URL');
@@ -88,14 +89,26 @@ const job = links(pilotExample.body).find(h => h?.startsWith('/israel-jobs/job/'
 assert.ok(job);
 assert.ok(robotFlag(await get(job)), 'job detail remains noindex');
 await get('/israel-jobs/not-a-current-profession', 404);
-for (const lang of ['he', 'en']) await get(`/israel-jobs/product-manager-tel-aviv?lang=${lang}`, 404);
-for (const lang of ['he', 'en']) assert.ok(!links((await get(jobsUrl('/israel-jobs/product-manager', lang))).body).some(h => h?.includes('product-manager-tel-aviv')), 'no city discovery link');
+for (const page of SEO_CITY_PAGES) {
+  for (const lang of ['he', 'en']) {
+    const path = jobsUrl(cityPagePath(page), lang);
+    const city = await get(path);
+    assert.ok(city.body.includes('BreadcrumbList'), `${path} breadcrumb`);
+    assert.ok(city.body.includes(`data-city-jobs-count`), `${path} city count`);
+    assert.ok(!city.body.includes('"@type":"JobPosting"'), `${path} no JobPosting`);
+    assert.ok(links(city.body).some(h => h === jobsUrl(`/israel-jobs/${page.slug}`, lang)), `${path} links up to its profession page`);
+    assert.ok(links((await get(jobsUrl(`/israel-jobs/${page.slug}`, lang))).body).includes(path), `${path} is discoverable from the profession page`);
+  }
+}
+await get('/israel-jobs/product-manager-herzliya', 404);
+await get('/israel-jobs/product-designer/tel-aviv', 404);
 const sitemap = (await get('/sitemap.xml')).body;
 const sitemapLoc = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(row => row[1]);
-assert.equal(sitemapLoc.length, 40);
-assert.equal(new Set(sitemapLoc).size, 40);
-assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/') || u.includes('product-manager-tel-aviv')));
-for (const path of ['/find', JOBS_HUB, ...ISRAEL_PROFESSIONS.map(p => `${JOBS_HUB}/${p.slug}`)]) {
+assert.equal(sitemapLoc.length, 40 + SEO_CITY_PAGES.length * 2);
+assert.equal(new Set(sitemapLoc).size, 40 + SEO_CITY_PAGES.length * 2);
+assert.ok(!sitemapLoc.some(u => u.includes('/job/') || u.includes('/radar/') || u.includes('/admin/')));
+for (const page of SEO_CITY_PAGES) assert.ok(sitemapLoc.includes(SEO_ORIGIN + cityPagePath(page)), `${page.slug}/${page.city} is in the sitemap`);
+for (const path of ['/find', JOBS_HUB, ...ISRAEL_PROFESSIONS.map(p => `${JOBS_HUB}/${p.slug}`), ...SEO_CITY_PAGES.map(page => cityPagePath(page))]) {
   const { languages } = jobsAlternates(path, 'he');
   for (const url of Object.values(languages)) {
     assert.ok(sitemapLoc.includes(url), `${url} is its own loc`);

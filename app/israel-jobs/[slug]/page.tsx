@@ -7,6 +7,7 @@ import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professio
 import { JOBS_HUB, SEO_ORIGIN, PILOT_COPY, jobsAlternates, jobsUrl, relatedProfessions, seoLanguage } from '@/lib/israel-jobs-seo';
 import { professionResult } from '@/lib/israel-profession-pilot';
 import { isPhase3Slug, isPhase3FollowupSlug, phase3Copy, phase3Inventory, phase3SearchHref, phase3FollowupTip, phase3CityLabels, type Phase3InventorySlug } from '@/lib/seo-phase3';
+import { SEO_CITIES, cityPagePath, cityPagesForSlug } from '@/lib/seo-city-paths';
 
 // The committed snapshot cannot change during this process. Only audited role slugs are cached.
 const phase3Cache = new Map<Phase3InventorySlug, ReturnType<typeof phase3Inventory>>();
@@ -137,6 +138,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
           <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareTagged("facebook"))}`}>Facebook</a>
         </div></section>
       <section className="grid gap-2"><h2 className="text-sm font-black">{t('תחומים נוספים', 'More fields')}</h2><div className="flex flex-wrap gap-2">{relatedProfessions(slug).map(x => <a data-related-profession key={x.slug} href={jobsUrl(`${JOBS_HUB}/${x.slug}`, language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{he ? x.he : x.en}</a>)}</div></section>
+      {cityPagesForSlug(slug).length > 0 && <section className="grid gap-2"><h2 className="text-sm font-black">{t('לפי עיר', 'By city')}</h2><div className="flex flex-wrap gap-2">{cityPagesForSlug(slug).map(page => <a data-city-page key={page.city} href={jobsUrl(cityPagePath(page), language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{t(`${p.he} ב${SEO_CITIES[page.city].he}`, `${p.en} in ${SEO_CITIES[page.city].en}`)}</a>)}</div></section>}
       <p className="text-xs text-[#526b63]">{t('המשרות נאספות מדפי הקריירה הציבוריים של החברות. לפני הפתיחה אנחנו בודקים שהמשרה עדיין מופיעה אצלן.', 'Jobs come from the companies\u2019 public career pages. Before opening one we check it is still listed.')}</p>
     </div>
   </main>;
