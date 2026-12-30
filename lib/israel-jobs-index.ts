@@ -194,11 +194,44 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
   // computed once per listing instead.
   const strengthOf = (job: IndexMatch) => job.strength ?? 1;
   found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || strengthOf(b) - strengthOf(a) || (b.fresh ?? 0) - (a.fresh ?? 0) || a.id.localeCompare(b.id));
-  const ranked = spreadCompanies(found);
+  // The same employer with the same title is one line in a result list: a
+  // board and an aggregator both list it, and a person reading ten results reads the
+  // repetition as a bug. Directory and profession pages list postings, not searches, so they
+  // keep every posting they always had.
+  const listing = criteria.exact === true
+    ? found
+    : found.filter((() => {
+        const seen = new Set<string>();
+        return (job: IndexMatch) => {
+          const key = `${employerKey(job.company)}|${norm(job.title)}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        };
+      })());
+  // A title that carries more of the words the person typed is the better answer: "Payroll
+  // Accountant" before a generic "Accountant" when the search said payroll. Only the part of
+  // the list a reader can reach is re-ordered, so the extra work stops at the first pages.
+  const wanted = new Set<string>();
+  for (const role of roles) for (const token of resolveRoleIntent(role).tokens) if (token.length > 2) wanted.add(token);
+  // A fixed head keeps page N and page N+1 in the same order; an offset-dependent head
+  // would re-order the list between pages and repeat rows.
+  const headSize = Math.min(listing.length, 400);
+  const head = listing.slice(0, headSize);
+  if (wanted.size > 1 && head.length > 1) {
+    const specificity = new Map<IndexMatch, number>();
+    for (const job of head) {
+      let hits = 0;
+      for (const token of norm(job.title).split(' ')) if (wanted.has(token)) hits += 1;
+      specificity.set(job, hits);
+    }
+    head.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || strengthOf(b) - strengthOf(a) || (specificity.get(b) ?? 0) - (specificity.get(a) ?? 0) || (b.fresh ?? 0) - (a.fresh ?? 0) || a.id.localeCompare(b.id));
+  }
+  const ranked = [...spreadCompanies(head), ...listing.slice(headSize)];
   const limit = Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12));
-  const lastPageOffset = Math.floor(Math.max(0, found.length - 1) / limit) * limit;
+  const lastPageOffset = Math.floor(Math.max(0, listing.length - 1) / limit) * limit;
   const offset = Math.min(lastPageOffset, Math.max(0, criteria.offset ?? 0));
-  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: ranked.slice(offset, offset + limit) };
+  return { total: listing.length, companies: countEmployers(listing), directTotal: listing.filter(j => j.direct).length, jobs: ranked.slice(offset, offset + limit) };
 }
 
 /**
