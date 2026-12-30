@@ -111,7 +111,9 @@ test('Comeet page parser keeps only the company own posting pages and Israel cou
 
 test('freshness filter uses the posting date, then first-seen, and never invents newness', () => {
   const now = Date.parse('2026-12-10T08:00:00Z');
-  const mk = (id, extra) => ({ id, title: 'Product Manager', company: 'A', location: 'Tel Aviv, Israel', url: 'https://x.test/' + id, provider: 'greenhouse', postedAt: null, ...extra });
+  // Distinct titles, same role: the result list shows one line per employer and title, so the
+  // fixture keeps five separate requisitions distinguishable while every one still matches.
+  const mk = (id, extra) => ({ id, title: 'Product Manager ' + id, company: 'A', location: 'Tel Aviv, Israel', url: 'https://x.test/' + id, provider: 'greenhouse', postedAt: null, ...extra });
   const index = { generatedAt: '2026-12-10T08:00:00Z', boardCount: 1, companyCount: 1, jobs: [
     mk('old', { postedAt: '2026-11-01T00:00:00Z' }),
     mk('today', { postedAt: '2026-12-10T01:00:00Z' }),
