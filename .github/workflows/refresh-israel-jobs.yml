@@ -30,6 +30,11 @@ jobs:
           node-version: '24'
       - name: Rebuild index
         run: node scripts/build-israel-jobs-index.mjs
+      # A refresh that leaves the committed index disagreeing with the API/market counters turns every
+      # later pull request red for a reason that has nothing to do with that pull request. Check it here,
+      # where the fix belongs, and publish nothing when the numbers do not line up.
+      - name: Verify the rebuilt index agrees with the API and market counters
+        run: node --test tests/public-job-inventory-consistency.test.mjs
       - name: Commit the refreshed data file
         run: |
           if git diff --quiet -- data/israel-jobs-index.json; then echo 'No changes'; exit 0; fi
