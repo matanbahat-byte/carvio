@@ -49,15 +49,22 @@ export async function POST(request:NextRequest){
    const client=await createServerSupabaseClient();
    const {data:{user},error}=await client.auth.getUser();
    if(error||!user||user.is_anonymous)return reply(403);
+   // The collector compares auth.uid() with p_expected, so this call must carry the person's own
+   // access token; the anon key would leave auth.uid() null and the link would never happen.
+   const {data:{session}}=await client.auth.getSession();
+   const userToken=session?.user?.id===user.id?session.access_token:null;
+   if(!userToken)return reply(403);
    const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
    const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
    const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
     p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
     ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
-   });
+   }, userToken);
    if(!upstream.ok)return reply(503);
    const result=await upstream.json();
-   const response=reply(result.limited?429:200,{linked:Boolean(result.accepted)!==false&&!result.rotate});
+   // Echo the collector's own outcome: accepted counts stored events and says nothing about the link,
+   // while rotate means the visitor row belongs to another identity or a test row and was not linked.
+   const response=reply(result.limited?429:200,{linked:!result.rotate&&!result.limited,collector:result});
    response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
    return response;
   }catch{return reply(503);}
