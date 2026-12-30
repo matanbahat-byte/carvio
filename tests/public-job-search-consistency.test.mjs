@@ -38,3 +38,15 @@ test('directory pages expose all unique full results without changing counts or 
   assert.ok(first.jobs.every(job=>jobFreshAt(job)>=Date.parse(corpus.generatedAt)-7*86400000));
   assert.equal(searchPublicIsraelJobs(corpus,{role:'QZX-no-vacancies',limit:5}).total,0);
 });
+
+test('the week count on the results header is a real subset of the total, and the page only shows it when it is', () => {
+  for (const role of ['Product Manager', 'Software Engineer', 'מנהל מכירות']) {
+    const all=searchPublicIsraelJobs(corpus,{role,limit:1});
+    const week=searchPublicIsraelJobs(corpus,{role,limit:1,since:'7d'});
+    assert.ok(week.total<=all.total, `${role}: week ${week.total} > total ${all.total}`);
+  }
+  const page=read('../app/find/page.tsx');
+  assert.match(page, /searchPublicIsraelJobs\(publicIsraelJobsIndex, \{ role: q, city: cityFilter, limit: 1, since: "7d" \}\)\.total/);
+  assert.match(page, /freshWeek < matches\.total/);
+  assert.match(page, /מהן חדשות מהשבוע האחרון/);
+});
