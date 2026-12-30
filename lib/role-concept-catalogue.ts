@@ -35,6 +35,8 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   {
     id: "qa_engineering", family: "qa",
     core: [QA_WORDS, QA_ROLES],
+    // "software testing" names the role without a role word, so it has to be listed as a phrase.
+    phrases: ["software testing", "בדיקות תוכנה"],
     veto: ["manager", "director", "head", "vp", "digital", "chip", "asic", "analog", "physical", "hardware", "rtl", "dft"],
     related: ["software_engineering"],
   },
@@ -161,6 +163,8 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   {
     id: "finance_accounting", family: "finance",
     core: [["accountant", "accounting", "bookkeeper", "bookkeeping", "controller", "finance", "financial", "payroll", "billing", "audit", "cpa"], ["accountant", "accounting", "bookkeeper", "bookkeeping", "controller", "analyst", "manager", "specialist", "clerk", "finance", "audit", "payroll"]],
+    // "רו״ח" is the abbreviation people actually type; it carries no role word to match on.
+    phrases: ["רו״ח", "רו׳ח", "רואה חשבון", "רואת חשבון"],
     veto: ["sales", "account executive"],
     related: ["data_analyst"],
   },
