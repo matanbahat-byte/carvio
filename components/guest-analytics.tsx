@@ -90,7 +90,10 @@ export function GuestAnalytics(){
   };
   const apply=(signedIn:boolean)=>{
    if(disposed)return;const entering=mode!=="guest";
-   const linking=signedIn&&mode==="guest"&&identify();
+   // A full-page return from the auth callback (Google OAuth or an email link) mounts already
+   // signed in with mode still "pending", so a guest-to-signed transition never happens; link
+   // on that first signed-in mount too. The route ignores the call when no guest cookie exists.
+   const linking=signedIn&&(mode==="guest"||mode==="pending")&&identify();
    mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn&&!linking);
    if(ready&&entering){
     if(advancedEntry)try{readActivity();}catch{clock=null;activeSession=null;}
@@ -111,3 +114,4 @@ export function GuestAnalytics(){
  },[]);
  return null;
 }
+
