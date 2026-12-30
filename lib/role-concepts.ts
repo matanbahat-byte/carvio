@@ -142,7 +142,8 @@ export function seniorityOf(tokens: readonly string[]): SeniorityLevel | null {
     const found = LEVEL_TOKENS[token];
     if (!found) continue;
     if (found === "vp") return "vp";
-    if (found === "director" && level !== "vp") level = "director";
+    // A "vp" token already returned above, so level can never be "vp" here.
+    if (found === "director") level = "director";
     else if (found === "lead" && !level) level = "lead";
     else if (found === "senior" && !level) level = "senior";
     else if (found === "junior" && !level) level = "junior";
