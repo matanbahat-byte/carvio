@@ -1,7 +1,8 @@
 // Own index of open jobs in Israel, built from employer-published public boards (see israel-job-registry.ts).
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
-import { countEmployers } from './public-job-inventory.ts';
+import { countEmployers, employerKey } from './public-job-inventory.ts';
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
+import { anchorStems, matchTitleToIntent, resolveRoleIntent, titleView, type RoleIntent } from './role-concepts.ts';
 
 export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday' | 'smart' | 'amazon' | 'eightfold' | 'workable'; postedAt: string | null; firstSeenAt?: string | null; verifiedAt?: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
@@ -34,7 +35,7 @@ export type IndexCriteria = { role: string; city?: string; limit?: number; since
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
-export type IndexMatch = IndexedJob & { tier: 1 | 2; direct: boolean };
+export type IndexMatch = IndexedJob & { tier: 1 | 2; direct: boolean; reason?: string | null; strength?: number; fresh?: number };
 
 // Hebrew and English legal-family role names, local to this index (Job Radar's own search is untouched).
 const LEGAL_FAMILIES: { match: string[]; terms: string[] }[] = [
@@ -57,8 +58,49 @@ const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'מ�
 const LOGISTICS_ROLES = ['logistics manager', 'מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה'];
 const LOGISTICS_RELATED = ['head of supply chain', 'director of supply chain', 'supply chain manager', 'logistics specialist', 'logistics & shipping coordinator', 'logistics shipping coordinator'];
 const CYBER_ROLES = ['cyber security', 'cybersecurity', 'סייבר', 'אבטחת סייבר'];
-type RoleMatch = { tier: 1 | 2; direct: boolean } | null;
-function buildRoleMatcher(role: string): (title: string) => RoleMatch {
+type RoleMatch = { tier: 1 | 2; direct: boolean; reason: string | null; strength: number } | null;
+
+// Titles are prepared once per index entry and indexed by token, so a search visits only
+// the listings that can possibly match instead of the whole pool.
+type Pool = { byStem: Map<string, IndexedJob[]>; prepared: number };
+const poolCache = new WeakMap<readonly IndexedJob[], Pool>();
+function poolFor(jobs: readonly IndexedJob[]): Pool {
+  const cached = poolCache.get(jobs);
+  if (cached) return cached;
+  const byStem = new Map<string, IndexedJob[]>();
+  for (const job of jobs) {
+    const view = titleView(job.title, job);
+    for (const token of new Set(view.tokens)) {
+      const stem = token.length > 4 && /(ים|ות)$/.test(token) ? token.slice(0, -2) : token.length > 4 && /[^s]s$/.test(token) ? token.slice(0, -1) : token;
+      const list = byStem.get(stem);
+      if (list) list.push(job); else byStem.set(stem, [job]);
+    }
+  }
+  const pool = { byStem, prepared: jobs.length };
+  poolCache.set(jobs, pool);
+  return pool;
+}
+
+/**
+ * Concept matching first: it knows that Software Developer and Software Engineer are the
+ * same job, that מהנדס חשמל is an Electrical Engineer, and that Product Manager is not a
+ * Project Manager. Roles no concept covers keep the literal matcher below, so an
+ * unfamiliar title still behaves exactly as before.
+ */
+function buildConceptMatcher(intent: RoleIntent, directOnly = false): (job: IndexedJob) => RoleMatch {
+  return job => {
+    const match = matchTitleToIntent(intent, job.title, titleView(job.title, job), { strict: directOnly });
+    if (match.direct) return { tier: 1, direct: true, reason: null, strength: match.strength };
+    if (directOnly) return null;
+    if (match.related) {
+      const tier = match.vetoTier ?? (match.reason === "adjacent" ? 1 : 2);
+      return { tier, direct: false, reason: match.reason, strength: 1 };
+    }
+    return null;
+  };
+}
+
+function buildRoleMatcher(role: string): (job: IndexedJob) => RoleMatch {
   const normalizedRole = norm(role);
   const logistics = LOGISTICS_ROLES.includes(normalizedRole);
   const cyber = CYBER_ROLES.includes(normalizedRole);
@@ -67,57 +109,113 @@ function buildRoleMatcher(role: string): (title: string) => RoleMatch {
   const direct = [...new Set([...linkedInRoleTerms(role), role, ...studentTerms].map(norm).filter(Boolean))];
   const family = familyTerms(role).map(norm).filter(Boolean);
   const related = suggestedRoleAlternatives(role).map(norm).filter(Boolean);
-  const sets = [...direct, ...related].map(term => term.split(' ').filter(word => word.length > 2 && !STOP.has(word))).filter(words => words.length > 0);
-  return title => {
-    const normalizedTitle = norm(title);
+  // A single shared word ("engineer") is not evidence of a related role: it flooded
+  // QA searches with 1,524 engineering titles. Two distinctive words are required.
+  const sets = [...direct, ...related].map(term => term.split(' ').filter(word => word.length > 2 && !STOP.has(word))).filter(words => words.length > 1);
+  return job => {
+    const normalizedTitle = norm(job.title);
     const padded = ` ${normalizedTitle} `;
     const hasTitle = (term: string) => padded.includes(` ${term} `);
     if (logistics) {
-      if (LOGISTICS_ROLES.some(hasTitle)) return { tier: 1, direct: true };
-      if (LOGISTICS_RELATED.some(hasTitle)) return { tier: 1, direct: false };
+      if (LOGISTICS_ROLES.some(hasTitle)) return { tier: 1, direct: true, reason: null, strength: 2 };
+      if (LOGISTICS_RELATED.some(hasTitle)) return { tier: 1, direct: false, reason: 'adjacent', strength: 1 };
       return null;
     }
     if (cyber) {
-      if (CYBER_ROLES.some(hasTitle)) return { tier: 1, direct: true };
-      if (hasTitle('system administrator') && hasTitle('security') && (hasTitle('cloud') || hasTitle('it'))) return { tier: 1, direct: false };
+      if (CYBER_ROLES.some(hasTitle)) return { tier: 1, direct: true, reason: null, strength: 2 };
+      if (hasTitle('system administrator') && hasTitle('security') && (hasTitle('cloud') || hasTitle('it'))) return { tier: 1, direct: false, reason: 'adjacent', strength: 1 };
       return null;
     }
     // Specialized roles (e.g. Sales Operations Manager) are related, not exact.
     if (operations) {
-      if (/^(?:(?:senior|junior) )?operations manager(?: |$)/.test(normalizedTitle) || /^(?:מנהל|מנהלת) תפעול(?: |$)/.test(normalizedTitle)) return { tier: 1, direct: true };
-      if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].some(hasTitle)) return { tier: 1, direct: false };
+      if (/^(?:(?:senior|junior) )?operations manager(?: |$)/.test(normalizedTitle) || /^(?:מנהל|מנהלת) תפעול(?: |$)/.test(normalizedTitle)) return { tier: 1, direct: true, reason: null, strength: 3 };
+      if (['operations manager', 'מנהל תפעול', 'מנהלת תפעול'].some(hasTitle)) return { tier: 1, direct: false, reason: 'word', strength: 1 };
       return null;
     }
-    if (family.some(hasTitle) || direct.some(hasTitle)) return { tier: 1, direct: true };
-    if (related.some(hasTitle)) return { tier: 1, direct: false };
-    return sets.some(words => words.every(hasTitle)) ? { tier: 2, direct: false } : null;
+    if (family.some(hasTitle) || direct.some(hasTitle)) return { tier: 1, direct: true, reason: null, strength: 2 };
+    if (related.some(hasTitle)) return { tier: 1, direct: false, reason: 'adjacent', strength: 1 };
+    return sets.some(words => words.every(hasTitle)) ? { tier: 2, direct: false, reason: 'word', strength: 1 } : null;
   };
 }
+
+type Matcher = { match: (job: IndexedJob) => RoleMatch; anchors: string[] | null };
+function buildMatcher(role: string, exact = false): Matcher {
+  // Comma-separated alternatives are only split when the caller opted in; a comma in a
+  // single literal role stays literal, as before.
+  if (!role.includes(',') && !role.includes('，')) {
+    const intent = resolveRoleIntent(role);
+    // Profession and SEO pages ask for exact: they list the jobs whose title is that role,
+    // so a synonym still counts but an adjacent role does not.
+    if (intent.covered) return { match: buildConceptMatcher(intent, exact), anchors: anchorStems(intent) };
+  }
+  return { match: buildRoleMatcher(role), anchors: null };
+}
+
+/** Only titles holding one of the anchor tokens can match; anything else is skipped unread. */
+function candidateJobs(jobs: readonly IndexedJob[], matchers: Matcher[]) {
+  if (!matchers.length || matchers.some(matcher => matcher.anchors === null)) return jobs;
+  const anchors = new Set(matchers.flatMap(matcher => matcher.anchors ?? []));
+  if (!anchors.size) return jobs;
+  const pool = poolFor(jobs);
+  const seen = new Set<IndexedJob>();
+  const candidates: IndexedJob[] = [];
+  for (const anchor of anchors) {
+    for (const job of pool.byStem.get(anchor) ?? []) {
+      if (seen.has(job)) continue;
+      seen.add(job);
+      candidates.push(job);
+    }
+  }
+  return candidates;
+}
+
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
   const roles = criteria.commaSeparatedRoles ? [...new Set(role.split(/[,，]/u).map(part => part.trim()).filter(part => norm(part)))] : role ? [role] : [];
   if (!roles.length && (role || !criteria.since)) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
-  const matchRoles = roles.map(buildRoleMatcher);
+  const matchRoles = roles.map(role => buildMatcher(role, criteria.exact === true));
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const city = criteria.city?.trim() || '';
   const cityTerms = city ? (CITY_GROUPS.find(group => group.some(alias => norm(alias) === norm(city))) || [city]).map(norm).filter(Boolean) : [];
   const found: IndexMatch[] = [];
-  for (const job of index.jobs) {
+  for (const job of candidateJobs(index.jobs, matchRoles)) {
     if (city && !cityTerms.some(term => ` ${norm(job.location)} `.includes(` ${term} `))) continue;
     if (cutoff && jobFreshAt(job) < cutoff) continue;
-    let match: RoleMatch = matchRoles.length ? null : { tier: 1, direct: true };
-    for (const matchRole of matchRoles) {
-      const candidate = matchRole(job.title);
-      if (candidate && (!match || candidate.tier < match.tier || (candidate.tier === match.tier && candidate.direct))) match = candidate;
-      if (match?.tier === 1 && match.direct) break;
+    let match: RoleMatch = matchRoles.length ? null : { tier: 1, direct: true, reason: null, strength: 3 };
+    for (const { match: matchRole } of matchRoles) {
+      const candidate = matchRole(job);
+      if (candidate && (!match || candidate.tier < match.tier || (candidate.tier === match.tier && (candidate.direct && !match.direct || candidate.direct === match.direct && candidate.strength > match.strength)))) match = candidate;
+      if (match?.tier === 1 && match.direct && match.strength >= 3) break;
     }
-    if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct });
+    if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct, reason: match.reason, strength: match.strength, fresh: jobFreshAt(job) });
   }
-  found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || jobFreshAt(b) - jobFreshAt(a) || a.id.localeCompare(b.id));
+  // Professional fit first, freshness as the tie-breaker inside the same fit.
+  // Parsing every date inside the comparator dominated the slow tail; the value is
+  // computed once per listing instead.
+  const strengthOf = (job: IndexMatch) => job.strength ?? 1;
+  found.sort((a, b) => a.tier - b.tier || Number(!a.direct) - Number(!b.direct) || strengthOf(b) - strengthOf(a) || (b.fresh ?? 0) - (a.fresh ?? 0) || a.id.localeCompare(b.id));
+  const ranked = spreadCompanies(found);
   const limit = Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12));
   const lastPageOffset = Math.floor(Math.max(0, found.length - 1) / limit) * limit;
   const offset = Math.min(lastPageOffset, Math.max(0, criteria.offset ?? 0));
-  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: found.slice(offset, offset + limit) };
+  return { total: found.length, companies: countEmployers(found), directTotal: found.filter(j => j.direct).length, jobs: ranked.slice(offset, offset + limit) };
+}
+
+/**
+ * One employer with thirty open requisitions should not own the first screen: inside the
+ * same fit, a third and later listing from the same company moves below the first pass.
+ */
+function spreadCompanies(jobs: IndexMatch[], perCompany = 2) {
+  const seen = new Map<string, number>();
+  const first: IndexMatch[] = [];
+  const overflow: IndexMatch[] = [];
+  for (const job of jobs) {
+    const key = `${employerKey(job.company)}|${job.tier}|${job.direct}`;
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    (count < perCompany ? first : overflow).push(job);
+  }
+  return overflow.length ? [...first, ...overflow] : jobs;
 }
 
 // The public preview and directory use the same ranking, filters and full totals.
