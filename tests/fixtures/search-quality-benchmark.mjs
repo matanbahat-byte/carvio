@@ -138,17 +138,17 @@ export const benchmark = [
 
   // ---- Seniority intent ----
   { id: 'sen-01', q: 'Junior Software Engineer', split: 'dev', relevant: SWE, forbid: '(senior|staff|principal|lead|director|head)' },
-  { id: 'sen-02', q: 'Senior Software Engineer', split: 'dev', relevant: SWE, forbid: '(junior|intern|student|graduate)' },
+  { id: 'sen-02', q: 'Senior Software Engineer', split: 'dev', relevant: SWE, forbid: '(junior|\\bintern\\b|student|graduate)' },
   { id: 'sen-03', q: 'Junior Data Analyst', split: 'test', relevant: DATA_ANALYST, forbid: '(senior|lead|head|director)' },
-  { id: 'sen-04', q: 'Senior Product Manager', split: 'dev', relevant: PRODUCT, forbid: '(junior|intern|student)' },
+  { id: 'sen-04', q: 'Senior Product Manager', split: 'dev', relevant: PRODUCT, forbid: '(junior|\\bintern\\b|student)' },
   { id: 'sen-05', q: 'Director of Engineering', split: 'dev', relevant: '(director|vp|head).*(engineering|r&d|technology)' },
   { id: 'sen-06', q: 'Team Lead', split: 'test', relevant: '(team lead|team leader|tech lead|group lead)' },
   { id: 'sen-07', q: 'Junior QA Engineer', split: 'dev', relevant: QA, forbid: '(senior|lead|director|head)' },
   { id: 'sen-08', q: 'Student Software Engineer', split: 'dev', relevant: '(student|intern)', forbid: '(senior|staff|principal)' },
-  { id: 'sen-09', q: 'סטודנט', split: 'dev', relevant: '(student|סטודנט|intern)' },
+  { id: 'sen-09', q: 'סטודנט', split: 'dev', relevant: '(student|סטודנט|\\bintern\\b)' },
   { id: 'sen-10', q: 'משרת סטודנט', split: 'test', relevant: '(student|סטודנט)' },
   { id: 'sen-11', q: 'VP R&D', split: 'test', relevant: '(vp|vice president|director|head).*(r&d|engineering|technology)' },
-  { id: 'sen-12', q: 'Senior Recruiter', split: 'dev', relevant: RECRUIT, forbid: '(junior|intern|student)' },
+  { id: 'sen-12', q: 'Senior Recruiter', split: 'dev', relevant: RECRUIT, forbid: '(junior|\\bintern\\b|student)' },
 
   // ---- Must not cross: adjacent roles that are not the same job ----
   { id: 'neg-01', q: 'Product Manager', split: 'dev', relevant: PRODUCT, forbid: PROJECT },
@@ -216,4 +216,27 @@ export const benchmark = [
   { id: 'field-15', q: 'Technician', split: 'dev', relevant: TECH },
   { id: 'field-16', q: 'Security Guard', split: 'test', relevant: '(security guard|מאבטח|שומר)' },
   { id: 'field-17', q: 'Driver', split: 'dev', relevant: '(driver|נהג)' },
+  // Written on the night of 30-31.12, after the engine work above was finished, so these
+  // queries were never used to tune anything. Same labelling rules as the rest.
+  { id: 'fresh-01', q: 'Supply Chain Manager', split: 'fresh', relevant: SUPPLY },
+  { id: 'fresh-02', q: 'Full Stack Developer', split: 'fresh', relevant: SWE },
+  { id: 'fresh-03', q: 'Senior Product Manager', split: 'fresh', relevant: PRODUCT },
+  { id: 'fresh-04', q: 'Customer Support Specialist', split: 'fresh', relevant: SUPPORT },
+  { id: 'fresh-05', q: 'UX Designer', split: 'fresh', relevant: DESIGN },
+  { id: 'fresh-06', q: 'Sales Manager', split: 'fresh', relevant: SALES_MGR },
+  { id: 'fresh-07', q: 'Bookkeeper', split: 'fresh', relevant: FIN },
+  { id: 'fresh-08', q: 'Office Manager', split: 'fresh', relevant: OFFICE },
+  { id: 'fresh-09', q: 'Talent Acquisition Partner', split: 'fresh', relevant: RECRUIT },
+  { id: 'fresh-10', q: 'Security Analyst', split: 'fresh', relevant: SECURITY },
+  { id: 'fresh-11', q: 'מנהל/ת שרשרת אספקה', split: 'fresh', relevant: SUPPLY },
+  { id: 'fresh-12', q: 'מפתח/ת Full Stack', split: 'fresh', relevant: SWE },
+  { id: 'fresh-13', q: 'מנהל/ת מוצר בכיר', split: 'fresh', relevant: PRODUCT },
+  { id: 'fresh-14', q: 'אנליסט/ית נתונים', split: 'fresh', relevant: DATA_ANALYST },
+  { id: 'fresh-15', q: 'נציג/ת שירות לקוחות', split: 'fresh', relevant: SUPPORT },
+  { id: 'fresh-16', q: 'מהנדס/ת DevOps', split: 'fresh', relevant: SWE },
+  { id: 'fresh-17', q: 'מעצב/ת UX', split: 'fresh', relevant: DESIGN },
+  { id: 'fresh-18', q: 'מנהל/ת מכירות', split: 'fresh', relevant: SALES_MGR },
+  { id: 'fresh-19', q: 'חשבונאי/ת', split: 'fresh', relevant: FIN },
+  { id: 'fresh-20', q: 'רכז/ת גיוס', split: 'fresh', relevant: RECRUIT },
+
 ];
