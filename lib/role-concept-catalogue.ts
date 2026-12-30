@@ -156,8 +156,10 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   },
   {
     id: "product_design", family: "design",
-    core: [["designer", "ux", "ui", "visual", "graphic", "interaction", "design"], ["product", "ux", "ui", "visual", "graphic", "interaction", "designer", "brand"]],
-    veto: ["product manager", "marketing", "engineer", "chip", "analog", "hardware", "physical", "researcher", "architect"],
+    // "interaction" alone must not satisfy both groups: that made "Senior AI Software
+    // Engineer- People & Interactions" read as a design job.
+    core: [["designer", "ux", "ui", "visual", "graphic", "interaction", "design"], ["product", "ux", "ui", "visual", "graphic", "designer", "brand"]],
+    veto: ["product manager", "marketing", "engineer", "chip", "analog", "hardware", "physical", "researcher", "architect", "software", "ai", "backend", "frontend", "qa"],
     related: ["product_management"],
   },
   {
@@ -192,7 +194,8 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   {
     id: "driving", family: "operations",
     core: [["driver", "driving", "chauffeur"]],
-    veto: ["software", "embedded", "linux", "kernel", "network", "engineer", "engineering"],
+    // "Autonomous driving" research is a software job, not a driver.
+    veto: ["software", "embedded", "linux", "kernel", "network", "engineer", "engineering", "autonomous", "algorithm", "researcher", "assistance", "adas"],
   },
   {
     id: "technician", family: "operations",
