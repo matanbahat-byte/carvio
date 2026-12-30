@@ -112,6 +112,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        <div>
          <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`נמצאו ${matches.total} משרות ב־${matches.companies} חברות`, `${matches.total} jobs found at ${matches.companies} companies`)}</p>
          <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.directTotal} ישירות · ${matches.total - matches.directTotal} קרובות`, `${matches.directTotal} direct · ${matches.total - matches.directTotal} related`)}</p>
+          {freshWeek > 0 && freshWeek < matches.total && <p data-fresh-week={freshWeek} className="mt-0.5 text-sm text-[#526b63]">{t(`${freshWeek} מהן חדשות מהשבוע האחרון`, `${freshWeek} of them are new in the last week`)}</p>}
          {matches.directTotal === 0 && <p data-find-no-direct role="status" className="mt-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-sm text-[#6b5310]">{t(`אין משרות בשם המדויק ״${matchedQuery || q}״ במאגר. אלה תפקידים סמוכים, ולצד כל אחת מהן מופיע ההסבר.`, `No job is titled exactly “${matchedQuery || q}”. These are adjacent roles; each one says why.`)}</p>}
        </div>
        <a data-find-all-results href={`/israel-jobs?${indexParams}#index-results`} className="inline-flex min-h-11 items-center rounded-lg bg-[#0f766e] px-4 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{t(`לצפייה בכל ${matches.total} המשרות`, `View all ${matches.total} jobs`)}</a>
@@ -149,4 +150,5 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
   </div>
  </main>;
 }
+
 
