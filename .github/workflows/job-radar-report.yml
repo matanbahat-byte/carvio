@@ -26,6 +26,7 @@ jobs:
         env:
           RADAR_SUPABASE_URL: ${{ secrets.RADAR_DEV_SUPABASE_URL }}
           RADAR_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.RADAR_DEV_SUPABASE_SERVICE_ROLE_KEY }}
+          CARVIO_INTERNAL_ACTOR_KEYS: ${{ vars.CARVIO_INTERNAL_ACTOR_KEYS }}
   radar-fallback:
     # Start alongside the report, even if the report job is disabled or slow.
     if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
