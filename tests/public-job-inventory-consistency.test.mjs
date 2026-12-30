@@ -36,7 +36,9 @@ test('current committed inventory delta is carry-over unless new evidence says o
   const snapshot=JSON.parse(readFileSync(new URL('../data/israel-jobs-index.json',import.meta.url)));
   const view=verifiedPublicIndex(snapshot);
   const summary=summarizeJobInventory(view); const market=marketStats(view);
-  assert.deepEqual([summary.jobs,summary.companies,summary.generatedAt],[market.totalJobs,market.companies,market.generatedAt]);
+  const summaryTuple=[summary.jobs,summary.companies,summary.generatedAt];
+  const marketTuple=[market.totalJobs,market.companies,market.generatedAt];
+  assert.deepEqual(summaryTuple,marketTuple,`The API summary ${summaryTuple.join(' / ')} and the market view ${marketTuple.join(' / ')} disagree on data/israel-jobs-index.json (generatedAt ${snapshot.generatedAt}). If this branch changes no counting rule, it is behind main: the index refresh or a counting fix landed there, so update the branch from main and re-run. If it does change a counting rule, make both counters apply the same rule.`);
   assert.equal(view.jobs.some(job => view.unavailableBoards.includes(job.id.split(':',2).join(':')) && !job.verifiedAt),false);
   assert.equal(new Set(view.jobs.map(job=>job.id)).size,view.jobs.length);
 });
