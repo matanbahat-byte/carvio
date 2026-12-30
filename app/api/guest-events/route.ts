@@ -2,7 +2,7 @@ import {respectsAnalyticsPrivacy} from "@/lib/advanced-analytics-dimensions";
 import {advancedPublicSearchEnabled,entryForCollector,searchProofForCollector,workspaceForCollector} from "@/lib/advanced-analytics-transport-server";
 import {NextRequest,NextResponse} from "next/server";
 import {validateGuestEvent} from "@/lib/guest-analytics";
-import {guestCookie,guestRateKey} from "@/lib/guest-cookie";
+import {guestCookie,guestRateKey,verifiedGuestCookie} from "@/lib/guest-cookie";
 import {countryFromEdge} from "@/lib/country-activity";
 import {guestGateway,guestGatewayRpc} from "@/lib/guest-gateway";
 import {isWhatsAppBannerEvent} from "@/lib/whatsapp-channel-banner";
@@ -54,7 +54,10 @@ export async function POST(request:NextRequest){
    const {data:{session}}=await client.auth.getSession();
    const userToken=session?.user?.id===user.id?session.access_token:null;
    if(!userToken)return reply(403);
-   const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+   // Only a visitor the browser already holds can be linked. Without this guard a signed-in
+   // person who never visited as a guest would create a visitor row on their first page load.
+   const visitor=verifiedGuestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+   if(!visitor)return reply(200,{linked:false,skipped:"no-guest-cookie"});
    const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
    const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
     p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
@@ -132,3 +135,4 @@ export async function POST(request:NextRequest){
   return response;
  }catch{return reply(503);}
 }
+
