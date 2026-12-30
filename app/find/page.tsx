@@ -10,6 +10,8 @@ import { searchResult } from "@/lib/advanced-search-metrics";
 import { TailorCvForJob } from "@/components/tailor-cv-for-job";
 import { publicIsraelJobsIndex } from "@/lib/public-israel-jobs-data";
 import { searchPublicIsraelJobs, type IndexSince } from "@/lib/israel-jobs-index";
+import { roleSearchFallbacks } from "@/lib/role-search-fallbacks";
+import { relatedReasonText } from "@/lib/role-concepts";
 import { SaveIndexedJob } from "@/components/save-indexed-job";
 import { PublicJobCapture } from "@/components/public-job-capture";
 import { WhatsAppChannelLink } from "@/components/whatsapp-channel-link";
@@ -17,6 +19,7 @@ import { JobRadar } from "@/components/job-radar";
 import { countryOptions, countryLabel } from "@/lib/country-options";
 import { SearchJourneyAnalytics } from "@/components/search-journey-analytics";
 import { PublicJobTrack } from "@/components/public-job-track";
+import { FunnelJobLink } from "@/components/funnel-job-link";
 import Link from "next/link";
 import { ShareSearchButton } from "@/components/share-search-button";
 import { PublicSearchForm } from "@/components/public-search-form";
@@ -65,7 +68,15 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const config=q&&searchedAt&&p.demo!=="1"&&advancedPublicSearchEnabled()?guestGateway():null;
  const analyticsAllowed=config!==null&&respectsAnalyticsPrivacy(await headers(),true);
  const lookup=useIsraelIndex?runPublicIndexLookup(()=>searchPublicIsraelJobs(publicIsraelJobsIndex,{role:q,city:cityFilter,limit:5,since}),analyticsAllowed):null;
- const matches=lookup?.result??null;
+ // A field name the index does not use as a title ("פיתוח תוכנה") must not end in "no matches".
+ let matches=lookup?.result??null;
+ let matchedQuery:string|null=null;
+ if(useIsraelIndex&&q&&(!matches||matches.total===0)){
+  for(const fallback of roleSearchFallbacks(q)){
+   const retry=searchPublicIsraelJobs(publicIsraelJobsIndex,{role:fallback,city:cityFilter,limit:5,since});
+   if(retry.total>0){matches=retry;matchedQuery=fallback;break;}
+  }
+ }
  let analyticsProof:string|null=null;
  if(config&&analyticsAllowed) {
    analyticsProof=issuePublicSearchProof(config.secret,{
@@ -79,8 +90,9 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
-       <Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} data-funnel-indexed-job className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>
+       <FunnelJobLink href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></FunnelJobLink>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
+       {related && <p data-find-related-reason className="mb-2 text-xs font-bold text-[#6b5310]">{relatedReasonText(job.reason ?? null, language)}</p>}
        <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} language={language} /></div>
      </li>;
  const indexParams = new URLSearchParams({ lang: language, q, country: "Israel", ...(cityFilter ? { city: cityFilter } : {}), ...(since ? { since } : {}) });
@@ -93,13 +105,15 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
    <header className="flex flex-wrap items-center justify-between gap-2"><Link href="/" className="flex items-center gap-2.5" dir="ltr"><span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#0f766e] text-white shadow-lg shadow-teal-200"><Sparkles size={21}/></span><span className="text-lg font-black tracking-tight">CARVIO<span className="text-[#0f766e]">.</span></span></Link><div className="flex flex-wrap items-center justify-end gap-2"><a href={`/find?${switchParams}`} hrefLang={he ? "en" : "he"} lang={he ? "en" : "he"} className="inline-flex min-h-11 items-center rounded-full border border-white/80 bg-white/75 px-3 py-2 text-xs font-bold text-[#0f766e]">{he ? "English" : "עברית"}</a><Link href={workspaceUrl} className="career-workspace-cta inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-4 py-2 text-xs font-bold text-[#0f766e] shadow-sm">{t("למרכז ניהול הקריירה ", "Career workspace ")}<ArrowLeft size={15}/></Link></div></header>
    {matches && matches.total > 0 && <section id="find-results" data-find-indexed aria-labelledby="find-indexed-heading" className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6">
      <h1 id="find-indexed-heading" className="text-xl font-black">{t("משרות ממאגר CARVIO", "Jobs from the CARVIO index")}</h1>
-     <p className="mt-1 text-sm"><bdi>{q}</bdi> · {t("ישראל", "Israel")}{city && <> · <bdi>{city}</bdi></>}</p>
+     <p className="mt-1 text-sm"><bdi>{matchedQuery || q}</bdi> · {t("ישראל", "Israel")}{city && <> · <bdi>{city}</bdi></>}</p>
+     {matchedQuery && <p data-search-fallback role="status" className="mt-2 rounded-xl border border-[#ccfbf1] bg-[#f4fdfb] p-3 text-sm text-[#134e4a]">{t(`לא נמצאו משרות בשם ״${q}״. אלה משרות שמתאימות ל־${matchedQuery}.`, `No jobs are titled “${q}”. These match ${matchedQuery}.`)}</p>}
      <p className="mt-1 text-xs text-[#526b63]">{t("מאתרי הקריירה של החברות. בדקו זמינות באתר המקור לפני ההגשה.", "From employer career sites. Check availability at the source before applying.")}</p>
      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
        <div>
          <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`נמצאו ${matches.total} משרות ב־${matches.companies} חברות`, `${matches.total} jobs found at ${matches.companies} companies`)}</p>
          <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.directTotal} ישירות · ${matches.total - matches.directTotal} קרובות`, `${matches.directTotal} direct · ${matches.total - matches.directTotal} related`)}</p>
-         {freshWeek > 0 && freshWeek < matches.total && <p data-fresh-week={freshWeek} className="mt-0.5 text-sm text-[#526b63]">{t(`${freshWeek} מהן חדשות מהשבוע האחרון`, `${freshWeek} of them are new in the last week`)}</p>}
+          {freshWeek > 0 && freshWeek < matches.total && <p data-fresh-week={freshWeek} className="mt-0.5 text-sm text-[#526b63]">{t(`${freshWeek} מהן חדשות מהשבוע האחרון`, `${freshWeek} of them are new in the last week`)}</p>}
+         {matches.directTotal === 0 && <p data-find-no-direct role="status" className="mt-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-sm text-[#6b5310]">{t(`אין משרות בשם המדויק ״${matchedQuery || q}״ במאגר. אלה תפקידים סמוכים, ולצד כל אחת מהן מופיע ההסבר.`, `No job is titled exactly “${matchedQuery || q}”. These are adjacent roles; each one says why.`)}</p>}
        </div>
        <a data-find-all-results href={`/israel-jobs?${indexParams}#index-results`} className="inline-flex min-h-11 items-center rounded-lg bg-[#0f766e] px-4 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{t(`לצפייה בכל ${matches.total} המשרות`, `View all ${matches.total} jobs`)}</a>
      </div>
@@ -136,3 +150,4 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
   </div>
  </main>;
 }
+
