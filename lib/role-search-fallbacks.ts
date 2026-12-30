@@ -22,7 +22,11 @@ const FIELD_SYNONYMS: { match: RegExp; alternatives: string[] }[] = [
   { match: /פיתוח\s+עסקי|מכירות\s+ארגוניות/, alternatives: ['business development', 'sales'] },
 ];
 
-/** Queries worth trying when the exact text found nothing. Empty when we have no better idea. */
+/**
+ * Queries worth trying when the exact text found nothing. Empty when we have no better idea.
+ * The role-intent engine already resolves most of these inside the index; these fallbacks
+ * stay for field-level wording ("פיתוח תוכנה") that names a field, not a title.
+ */
 export function roleSearchFallbacks(role: string): string[] {
   const value = role.trim();
   if (!value) return [];
