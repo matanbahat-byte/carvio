@@ -19,6 +19,10 @@ export function radarScheduleSlot(now: Date, frequency: number): string | null {
 }
 export const RADAR_WINDOW_START_MIN = 9 * 60;
 export const RADAR_WINDOW_END_MIN = 10 * 60 + 30;
+// The last sender tick on the JobFlow rail (cron '2,12,20 7 * * *' UTC = 09:02, 09:12, 09:20 Jerusalem).
+// A subscriber who consented after this tick cannot be served that day, so a later same-day signup is
+// not a missed delivery. Read-only consumers (the watchdog) use this; the send window itself is unchanged.
+export const RADAR_LAST_DISPATCH_MIN = 9 * 60 + 20;
 export function radarWindowState(now: Date): 'before' | 'in' | 'after' {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);

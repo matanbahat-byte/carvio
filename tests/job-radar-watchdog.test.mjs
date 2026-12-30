@@ -43,3 +43,31 @@ test('wrong cadence, unsupported consent and revoked preferences are not expecte
   check([pref('a',{frequency_per_week:1}),pref('b',{consent_version:'job-radar-v1'}),pref('c',{revoked_at:'2026-12-15'})], [], 'nothing_due_today');
   check([], [row('c','unknown')], 'delivery_incomplete');
 });
+
+test('a signup after the window closed is not a missed delivery', () => {
+  // 29 Dec: a 10:39 Jerusalem signup was counted as due and failed the watchdog for a send it
+  // could never have been part of.
+  const afterClose = new Date('2026-12-29T09:33:52Z');
+  const late = pref('late', {consented_at:'2026-12-29T08:39:53Z'});
+  const onTime = pref('onTime', {consented_at:'2026-12-29T07:00:00Z'});
+  check([late], [], 'nothing_due_today', afterClose);
+  check([onTime], [], 'missed_trigger', afterClose);
+  check([late, onTime], [], 'missed_trigger', afterClose);
+  check([late, pref('older', {consented_at:'2026-12-20T09:00:00Z'})], [row('older','sent','ok')], 'dispatches_resolved', afterClose);
+  check([pref('legacy')], [], 'missed_trigger', afterClose);
+});
+
+test('a signup between the last sender tick and the window close is not a missed delivery', () => {
+  // The sender's last tick is 09:20 Jerusalem; the window itself closes at 10:30. A signup at 10:00
+  // could not have been served, so the watchdog must not call it a miss.
+  const afterClose = new Date('2026-12-29T09:33:52Z');
+  const midWindow = pref('mid', {consented_at:'2026-12-29T08:00:00Z'});
+  const beforeTick = pref('early', {consented_at:'2026-12-29T07:10:00Z'});
+  check([midWindow], [], 'nothing_due_today', afterClose);
+  check([beforeTick], [], 'missed_trigger', afterClose);
+  check([midWindow, pref('older', {consented_at:'2026-12-20T09:00:00Z'})], [row('older','sent','ok')], 'dispatches_resolved', afterClose);
+  // Same rule on summer time, when 09:20 Jerusalem is 06:20 UTC.
+  const summer = new Date('2026-06-16T07:30:00Z');
+  check([pref('s1', {consented_at:'2026-06-16T07:00:00Z'})], [], 'nothing_due_today', summer);
+  check([pref('s2', {consented_at:'2026-06-16T06:00:00Z'})], [], 'missed_trigger', summer);
+});

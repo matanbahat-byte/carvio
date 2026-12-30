@@ -59,11 +59,11 @@ test('related roles are labeled, ordered after direct matches, and never counted
     job('2', 'Supply Chain Manager', 'Haifa, Israel', '2026-12-01T00:00:00.000Z'),
     job('3', 'Logistics Manager', 'Tel Aviv, Israel', '2026-12-13T00:00:00.000Z'),
   ] };
-  const r = searchIsraelJobs(sample, { role: 'Supply Chain Manager', exact: true });
+  const r = searchIsraelJobs(sample, { role: 'Supply Chain Manager' });
   assert.deepEqual(r.jobs.map(j => j.id), ['2', '1', '3']);
   assert.deepEqual(r.jobs.map(j => j.direct), [true, false, false]);
   assert.equal(r.directTotal, 1);
-  const noDirect = searchIsraelJobs({ ...sample, jobs: sample.jobs.filter(j => j.id !== '2') }, { role: 'Supply Chain Manager', exact: true });
+  const noDirect = searchIsraelJobs({ ...sample, jobs: sample.jobs.filter(j => j.id !== '2') }, { role: 'Supply Chain Manager' });
   assert.equal(noDirect.directTotal, 0);
   assert.equal(noDirect.total, 2);
   assert.ok(noDirect.jobs.every(j => !j.direct));
@@ -80,10 +80,13 @@ test('Hebrew student aliases and translated roles stay direct matches', () => {
   const student = searchIsraelJobs(sample, { role: 'משרת סטודנט', exact: true });
   assert.equal(student.jobs[0]?.direct, true);
   assert.equal(student.directTotal, 1);
+  // 2026-12-30 (P0 search quality brief): Software Engineer and Software Developer are the
+  // same role, so both are direct for מפתח תוכנה. Before this, the translation reached only
+  // the literal English title and 259 of 275 software engineering jobs were not direct.
   const translated = searchIsraelJobs(sample, { role: 'מפתח תוכנה', exact: true });
   assert.equal(translated.jobs.find(j => j.id === '3')?.direct, true);
-  assert.equal(translated.jobs.find(j => j.id === '2')?.direct, false);
-  assert.equal(translated.directTotal, 1);
+  assert.equal(translated.jobs.find(j => j.id === '2')?.direct, true);
+  assert.equal(translated.directTotal, 2);
   const browsing = searchIsraelJobs(sample, { role: '', since: '7d', now: Date.parse('2026-12-15T00:00:00Z') });
   assert.ok(browsing.jobs.every(j => j.direct));
 });
@@ -143,11 +146,11 @@ test('English and Hebrew general operations searches keep specialized roles rela
     job('5', 'Sales Operations Manager', 'Tel Aviv', '2026-12-14T00:00:00.000Z'),
   ] };
   for (const role of ['Operations Manager', 'מנהל תפעול', 'מנהלת תפעול']) {
-    const r = searchIsraelJobs(sample, { role, city: 'תל אביב', exact: true });
+    const r = searchIsraelJobs(sample, { role, city: 'תל אביב' });
     assert.deepEqual(r.jobs.map(({ id, direct }) => [id, direct]), [['2', true], ['1', false], ['5', false]]);
     assert.equal(r.directTotal, 1);
   }
-  assert.equal(searchIsraelJobs(sample, { role: 'People Operations Manager', exact: true }).jobs[0]?.direct, true);
+  assert.equal(searchIsraelJobs(sample, { role: 'People Operations Manager' }).jobs[0]?.direct, true);
 });
 
 test('logistics translations keep true managers direct and related titles in the chosen city', () => {
@@ -158,10 +161,10 @@ test('logistics translations keep true managers direct and related titles in the
     job('4', 'Chief Financial Officer', 'Tel Aviv'),
   ] };
   for (const role of ['מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה', 'Logistics Manager']) {
-    const r = searchIsraelJobs(sample, { role, city: 'TLV', exact: true });
+    const r = searchIsraelJobs(sample, { role, city: 'TLV' });
     assert.deepEqual(r.jobs.map(({id,direct}) => [id,direct]), [['1',true],['2',false]]);
   }
-  assert.deepEqual(searchIsraelJobs(sample, { role: 'מנהל לוגיסטיקה', city: 'חיפה', exact: true }).jobs.map(({id,direct}) => [id,direct]), [['3',false]]);
+  assert.deepEqual(searchIsraelJobs(sample, { role: 'מנהל לוגיסטיקה', city: 'חיפה' }).jobs.map(({id,direct}) => [id,direct]), [['3',false]]);
 });
 
 test('cyber spellings include only real security-adjacent infrastructure roles without dropping the city', () => {

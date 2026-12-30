@@ -68,3 +68,34 @@ test('live searches the bounded ranked backup pool and releases exactly two afte
   assert.deepEqual(checked,[1,2,3,4,5,6,7,8]);
   assert.equal(f.counts().sends,1);
 });
+test('a board that timed out is retried on its own and can still produce the send',async()=>{
+ const f=radarDispatchFixture();
+ const stale={provider:'lever',token:'d-fendsolutions',company:'D-Fend Solutions'};
+ const jobs=[{id:'a1',text:'Recruitment Manager',categories:{location:'Tel Aviv, Israel'},hostedUrl:'https://jobs.lever.co/d-fendsolutions/a1',createdAt:'2026-11-28T00:00:00Z'}];
+ f.deps.approvedBoards=[{board:stale,permissionReference:'fixture-only'}];
+ const calls=[];
+ f.deps.collectFresh=async ids=>{calls.push(ids);
+  if(!ids)return {snapshots:[],blockers:['fresh_snapshot_required:lever:d-fendsolutions:global']};
+  return {snapshots:[{board:stale,fetchedAt:'2026-11-29T07:00:00.000Z',payload:jobs}],blockers:[]};
+ };
+ const result=await f.run();
+ assert.equal(result.status,'dry_run_ready');
+ assert.deepEqual(calls[1],['lever:d-fendsolutions:retry']);
+ assert.equal(f.counts().sends,0);
+});
+test('a stale board alone never becomes the skip reason when other boards were searched',async()=>{
+ const f=radarDispatchFixture();
+ const fresh={provider:'greenhouse',token:'fixture',company:'Fictional company'};
+ const stale={provider:'lever',token:'d-fendsolutions',company:'D-Fend Solutions'};
+ f.deps.approvedBoards=[{board:fresh,permissionReference:'fixture-only'},{board:stale,permissionReference:'fixture-only'}];
+ const calls=[];
+ f.deps.collectFresh=async ids=>{calls.push(ids);
+  if(!ids)return {snapshots:[{board:fresh,fetchedAt:'2026-11-29T07:00:00.000Z',payload:{jobs:[]}}],blockers:['fresh_snapshot_required:lever:d-fendsolutions:global']};
+  return {snapshots:[],blockers:['source_backoff:d-fendsolutions']};
+ };
+ const result=await f.run();
+ assert.equal(result.status,'skipped');
+ assert.equal(result.code,'no_new_jobs');
+ assert.deepEqual(calls[1],['lever:d-fendsolutions:retry']);
+ assert.equal(f.counts().sends,0);
+});

@@ -29,7 +29,9 @@ test('public jobs directory opts in to comma alternatives without changing other
 test('comma alternatives match either role, keep the strongest label and count each job once', () => {
   const criteria = { ...optedIn, city: 'תל אביב', since: '7d' };
   const result = searchIsraelJobs(index, criteria);
-  assert.deepEqual(result.jobs.map(({ id, direct }) => [id, direct]), [['both', true], ['ops', true], ['proc', true], ['near', false]]);
+  // Ordering inside direct matches follows match strength: the job whose title contains the
+  // exact query phrase comes before one matched through a translated concept.
+  assert.deepEqual(result.jobs.map(({ id, direct }) => [id, direct]), [['both', true], ['proc', true], ['ops', true], ['near', false]]);
   assert.equal(result.total, 4);
   assert.equal(result.directTotal, 3);
   assert.equal(result.companies, 4);

@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ProfessionDirectory } from '@/components/profession-directory';
-import { JOBS_HUB, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
+import { JOBS_HUB, SEO_ORIGIN, jobsAlternates, jobsUrl, seoLanguage } from '@/lib/israel-jobs-seo';
+import { professionBySlug } from '@/lib/israel-job-professions';
+import { SEO_CITIES, SEO_CITY_PAGES, cityPagePath } from '@/lib/seo-city-paths';
 import { Briefcase, MapPin, ArrowLeft, Building2 } from 'lucide-react';
 import { publicIsraelJobsIndex, publicJobInventoryCoverage } from '@/lib/public-israel-jobs-data';
 import { searchPublicIsraelJobs, type IndexSince } from '@/lib/israel-jobs-index';
 import { SaveIndexedJob } from '@/components/save-indexed-job';
 import { FollowCompany } from '@/components/follow-company';
+import { relatedReasonText } from '@/lib/role-concepts';
 export const dynamic = 'force-dynamic';
 
 type HubSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -19,7 +22,8 @@ export async function generateMetadata({ searchParams }: { searchParams: HubSear
   const description = he ? 'עיינו במשרות בישראל לפי תחום, או חפשו תפקיד ועיר. פתחו את המודעות באתרי המעסיקים.' : 'Browse jobs in Israel by profession or search by role and city. Open listings at the employer’s site.';
   const alternates = jobsAlternates(JOBS_HUB, lang);
   const filtered = !!(params.q || params.city || params.since === '24h' || params.since === '7d' || params.page);
-  return { title, description, ...(filtered ? { robots: { index: false, follow: true } } : { alternates }), openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website' } };
+  const shareImage = { url: `${SEO_ORIGIN}/carvio-og.png`, width: 1200, height: 630, alt: he ? 'CARVIO — חיפוש עבודה במקום אחד' : 'CARVIO — job search in one place' };
+  return { title, description, ...(filtered ? { robots: { index: false, follow: true } } : { alternates }), openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US', images: [shareImage] }, twitter: { card: 'summary_large_image', title, description, images: [shareImage.url] } };
 }
 
 export default async function IsraelJobs({ searchParams }: { searchParams: HubSearchParams }) {
@@ -67,12 +71,13 @@ export default async function IsraelJobs({ searchParams }: { searchParams: HubSe
         <button type="submit" className="min-h-12 self-end rounded-xl bg-[#0f766e] px-6 font-extrabold text-white">{t('חיפוש', 'Search')}</button>
       </form>
       <div id="professions" className="scroll-mt-4"><ProfessionDirectory language={language} /></div>
+      {SEO_CITY_PAGES.length > 0 && <section className="grid gap-2"><h2 className="text-sm font-black">{t('משרות לפי עיר', 'Jobs by city')}</h2><div className="flex flex-wrap gap-2">{SEO_CITY_PAGES.map(page => { const p = professionBySlug(page.slug); return p ? <a key={`${page.slug}-${page.city}`} data-city-page href={jobsUrl(cityPagePath(page), language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{t(`${p.he} ב${SEO_CITIES[page.city].he}`, `${p.en} in ${SEO_CITIES[page.city].en}`)}</a> : null; })}</div></section>}
       <nav aria-label={t('סינון לפי עדכניות', 'Filter by freshness')} className="flex flex-wrap gap-2">{chip('', t('הכל', 'All'))}{chip('24h', t('24 שעות אחרונות', 'Last 24 hours'))}{chip('7d', t('7 ימים אחרונים', 'Last 7 days'))}<Link href={`/career-today?lang=${language}`} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 py-2 text-xs font-bold text-[#0f766e]">{t('הקריירה שלי היום', 'My Career Today')}</Link><Link href={`/israel-jobs/following?lang=${language}`} className="rounded-full border border-[#99f6e4] bg-white px-3 py-2 text-sm font-bold text-[#0f766e]">{t('חברות במעקב', 'Followed companies')}</Link></nav>
       <div id="index-results" className="scroll-mt-4">
       {(q || since) && <p role="status" data-match-count={result.total} data-company-count={result.companies} data-direct-count={result.directTotal} className="text-sm font-bold text-[#0f766e]">{result.total ? t(`נמצאו ${result.total} משרות ב־${result.companies} חברות`, `${result.total} jobs found at ${result.companies} companies`) : t('לא נמצאו משרות תואמות במאגר. נסו תפקיד קרוב או בלי עיר.', 'No matching jobs in the database. Try a related role or no city.')}</p>}
       </div>
       <ul className="grid gap-3">{result.jobs.map(job => <li key={job.id} data-indexed-job className="rounded-2xl border border-[#ccfbf1] bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${detailContext}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>{!job.direct && <span data-related-badge className="mt-1 shrink-0 rounded-full bg-[#fff9e8] px-2 py-0.5 text-xs font-bold text-[#6b5310]">{t('תפקיד קרוב', 'Related role')}</span>}</h2>
+        <h2 className="flex items-start gap-2 text-lg font-black"><Briefcase size={19} className="mt-1 shrink-0 text-[#0f766e]" /><Link href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${detailContext}`} className="underline-offset-2 hover:underline"><bdi>{job.title}</bdi></Link>{!job.direct && <span data-related-badge title={relatedReasonText(job.reason ?? null, language)} className="mt-1 shrink-0 rounded-full bg-[#fff9e8] px-2 py-0.5 text-xs font-bold text-[#6b5310]">{relatedReasonText(job.reason ?? null, language)}</span>}</h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span><span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span></p>
         <p className="mt-1 text-xs text-[#526b63]" data-job-dates>{job.postedAt ? t(`פורסמה ${dateLabel(job.postedAt)}`, `Posted ${dateLabel(job.postedAt)}`) : job.firstSeenAt ? t(`נראתה לראשונה ${dateLabel(job.firstSeenAt)}`, `First seen ${dateLabel(job.firstSeenAt)}`) : t('תאריך פרסום לא ידוע', 'Posting date unknown')} · {t(`סריקת המאגר: ${dateLabel(publicIsraelJobsIndex.generatedAt)}`, `Index snapshot: ${dateLabel(publicIsraelJobsIndex.generatedAt)}`)}</p>
         <div className="mt-3 flex flex-wrap gap-2">

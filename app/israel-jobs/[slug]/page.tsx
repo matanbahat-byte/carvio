@@ -7,6 +7,7 @@ import { ISRAEL_PROFESSIONS, professionBySlug } from '@/lib/israel-job-professio
 import { JOBS_HUB, SEO_ORIGIN, PILOT_COPY, jobsAlternates, jobsUrl, relatedProfessions, seoLanguage } from '@/lib/israel-jobs-seo';
 import { professionResult } from '@/lib/israel-profession-pilot';
 import { isPhase3Slug, isPhase3FollowupSlug, phase3Copy, phase3Inventory, phase3SearchHref, phase3FollowupTip, phase3CityLabels, type Phase3InventorySlug } from '@/lib/seo-phase3';
+import { SEO_CITIES, cityPagePath, cityPagesForSlug } from '@/lib/seo-city-paths';
 
 // The committed snapshot cannot change during this process. Only audited role slugs are cached.
 const phase3Cache = new Map<Phase3InventorySlug, ReturnType<typeof phase3Inventory>>();
@@ -33,7 +34,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const title = copy?.title ?? (he ? `משרות ${p.he} בישראל | CARVIO` : `${p.en} jobs in Israel | CARVIO`);
   const description = copy?.description ?? (he ? `${n} משרות ${p.he} פתוחות, ישירות מאתרי הקריירה של החברות בישראל. חינם, בלי הרשמה.` : `${n} open ${p.en} jobs straight from Israeli company career pages. Free, no sign-up.`);
   const alternates = jobsAlternates(`${JOBS_HUB}/${p.slug}`, language);
-  return { title, description, alternates, openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US' }, twitter: { card: 'summary', title, description } };
+  const shareImage = { url: `${SEO_ORIGIN}/carvio-og.png`, width: 1200, height: 630, alt: he ? 'CARVIO — חיפוש עבודה במקום אחד' : 'CARVIO — job search in one place' };
+  return { title, description, alternates, openGraph: { title, description, url: alternates.canonical, siteName: 'CARVIO', type: 'website', locale: he ? 'he_IL' : 'en_US', images: [shareImage] }, twitter: { card: 'summary_large_image', title, description, images: [shareImage.url] } };
 }
 
 export default async function ProfessionJobs({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -53,14 +55,17 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
   const hub = jobsUrl(JOBS_HUB, language);
   const url = `${JOBS_HUB}/${p.slug}`;
   const shareUrl = SEO_ORIGIN + jobsUrl(url, language);
+  // Share links carry a campaign tag; the canonical in the structured data stays clean.
+  const shareTagged = (channel: string) => { const u = new URL(shareUrl); u.searchParams.set('utm_source','share'); u.searchParams.set('utm_medium',channel); u.searchParams.set('utm_campaign','profession'); return u.toString(); };
   const alternate = he ? 'en' : 'he';
   const JobHeading = copy ? 'h3' : 'h2';
   const heading = copy?.heading ?? t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`);
   const directoryLabel = t('כל המשרות בישראל', 'All jobs in Israel');
-  const breadcrumb = copy ? { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+  // Every profession page is a child of the Israel jobs directory, so the breadcrumb holds with or without pilot copy.
+  const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: directoryLabel, item: SEO_ORIGIN + hub },
     { '@type': 'ListItem', position: 2, name: heading, item: shareUrl },
-  ] } : null;
+  ] };
   const phase3Search = phase3Slug ? phase3SearchHref(phase3Slug, language, false) : null;
   const phase3Alert = phase3Slug ? phase3SearchHref(phase3Slug, language, true) : null;
   const alertUrl = `/find?${new URLSearchParams({ lang: language, q: p.role, country: 'Israel' })}`;
@@ -74,7 +79,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm font-bold text-[#0f766e]">
         <nav aria-label={t('נתיב ניווט', 'Breadcrumb')}><ol className="flex flex-wrap items-center gap-x-2">
           <li><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={hub}>{directoryLabel}</a></li>
-          {copy && <li><span aria-hidden="true">/ </span><span aria-current="page">{he ? p.he : p.en}</span></li>}
+          <li><span aria-hidden="true">/ </span><span aria-current="page">{he ? p.he : p.en}</span></li>
         </ol></nav>
         <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={jobsUrl(url, alternate)} hrefLang={alternate} lang={alternate}>{he ? 'English' : 'עברית'}</a>
       </div>
@@ -94,7 +99,7 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
         <p className="text-sm" data-phase3-freshness><time dateTime={publicIsraelJobsIndex.generatedAt}>{updatedFull}</time>{' · '}{t(`ב־7 הימים עד לסריקה: ${market.postedWeek} פורסמו לפי תאריך המעסיק; ${market.discoveredWeek} נוספות זוהו לראשונה במאגר ואין להן תאריך פרסום.`, `In the seven days ending at this snapshot: ${market.postedWeek} with an employer posting date in that window; ${market.discoveredWeek} more first seen in our index without a posting date.`)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
           <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={marketSearch} data-phase3-followup-search={followupSlug ? true : undefined}>{t('פתיחת חיפוש מתאים בישראל', 'Open this search in Israel')}</a>
-          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('בדיקת העדפות להתראות', 'Review alert preferences')}</a>}
+          {phase3Alert && <a className="inline-flex min-h-11 items-center text-[#0f766e] underline" href={phase3Alert} data-pilot-alert-entry>{t('עדכון על משרות חדשות', 'Get new job updates')}</a>}
         </div>
         {phase3Alert && <p className="text-xs text-[#526b63]">{t('החיפוש ב־Job Radar ייפתח עם המקצוע וישראל. לחיצה כאן אינה מפעילה התראות. השליחה עדיין בפיילוט מוגבל.', 'Job Radar opens with the role and Israel prefilled. This link does not enable alerts. Email delivery is still in a limited pilot.')}</p>}
         {followupSlug && <p className="text-sm" data-phase3-followup-tip>{phase3FollowupTip(followupSlug, language)}</p>}
@@ -128,11 +133,12 @@ export default async function ProfessionJobs({ params, searchParams }: { params:
       </section>}
       <section className="rounded-2xl bg-white p-4 text-sm"><h2 className="font-black">{t('שיתוף', 'Share')}</h2>
         <div className="mt-2 flex flex-wrap gap-2">
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://wa.me/?text=${encodeURIComponent(`${t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`)} ${shareUrl}`)}`}>WhatsApp</a>
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}>LinkedIn</a>
-          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}>Facebook</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://wa.me/?text=${encodeURIComponent(`${t(`משרות ${p.he} בישראל`, `${p.en} jobs in Israel`)} ${shareTagged("whatsapp")}`)}`}>WhatsApp</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareTagged("linkedin"))}`}>LinkedIn</a>
+          <a className="rounded-lg border border-[#99f6e4] px-3 py-2 font-bold text-[#0f766e]" rel="noopener noreferrer" target="_blank" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareTagged("facebook"))}`}>Facebook</a>
         </div></section>
       <section className="grid gap-2"><h2 className="text-sm font-black">{t('תחומים נוספים', 'More fields')}</h2><div className="flex flex-wrap gap-2">{relatedProfessions(slug).map(x => <a data-related-profession key={x.slug} href={jobsUrl(`${JOBS_HUB}/${x.slug}`, language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{he ? x.he : x.en}</a>)}</div></section>
+      {cityPagesForSlug(slug).length > 0 && <section className="grid gap-2"><h2 className="text-sm font-black">{t('לפי עיר', 'By city')}</h2><div className="flex flex-wrap gap-2">{cityPagesForSlug(slug).map(page => <a data-city-page key={page.city} href={jobsUrl(cityPagePath(page), language)} className="inline-flex min-h-11 items-center rounded-full border border-[#99f6e4] bg-white px-3 text-xs font-bold text-[#0f766e]">{t(`${p.he} ב${SEO_CITIES[page.city].he}`, `${p.en} in ${SEO_CITIES[page.city].en}`)}</a>)}</div></section>}
       <p className="text-xs text-[#526b63]">{t('המשרות נאספות מדפי הקריירה הציבוריים של החברות. לפני הפתיחה אנחנו בודקים שהמשרה עדיין מופיעה אצלן.', 'Jobs come from the companies\u2019 public career pages. Before opening one we check it is still listed.')}</p>
     </div>
   </main>;

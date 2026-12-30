@@ -24,7 +24,7 @@ const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:f
 // Watchdog is read-only: it reads preferences and dispatch rows, never touches Gmail, OAuth or the catalog, and sends nothing.
 const prefs=[];
 for(let offset=0;offset<2000;offset+=100){
- const r=await client.from('job_radar_preferences').select(watchdog?'user_id,frequency_per_week,consent_version,revoked_at':'user_id,frequency_per_week').eq('enabled',true).order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
+ const r=await client.from('job_radar_preferences').select(watchdog?'user_id,frequency_per_week,consent_version,revoked_at,consented_at':'user_id,frequency_per_week').eq('enabled',true).order('user_id').range(offset,offset+99).abortSignal(AbortSignal.timeout(10000));
  if(r.error)blocked('subscription_enumeration_unavailable');
  prefs.push(...r.data);if(r.data.length<100)break;
 }

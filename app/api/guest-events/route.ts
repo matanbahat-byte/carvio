@@ -2,10 +2,12 @@ import {respectsAnalyticsPrivacy} from "@/lib/advanced-analytics-dimensions";
 import {advancedPublicSearchEnabled,entryForCollector,searchProofForCollector,workspaceForCollector} from "@/lib/advanced-analytics-transport-server";
 import {NextRequest,NextResponse} from "next/server";
 import {validateGuestEvent} from "@/lib/guest-analytics";
-import {guestCookie,guestRateKey} from "@/lib/guest-cookie";
+import {guestCookie,guestRateKey,verifiedGuestCookie} from "@/lib/guest-cookie";
 import {countryFromEdge} from "@/lib/country-activity";
 import {guestGateway,guestGatewayRpc} from "@/lib/guest-gateway";
 import {isWhatsAppBannerEvent} from "@/lib/whatsapp-channel-banner";
+import {classifyGuestRequest,matchesAgentEgress,type EgressFingerprint} from "@/lib/guest-trust";
+import {createServerSupabaseClient} from "@/lib/supabase/server";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function reply(status:number,data:Record<string,unknown>={}){
@@ -37,10 +39,62 @@ export async function POST(request:NextRequest){
    return (await upstream.json()).limited?reply(429):reply(200,{accepted:true});
   }catch{return reply(503);}
  }
+ // #191 follow-up: link the guest visit to the account that just signed in, so a signup can be
+ // attributed to the channel that produced it. Off until CARVIO_GUEST_IDENTIFY_ENABLED is set.
+ if(Object.hasOwn(input,"action")){
+  if(input.action!=="identify")return reply(400);
+  if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true")return reply(404);
+  if(Object.keys(input).length!==1)return reply(400);
+  try{
+   const client=await createServerSupabaseClient();
+   const {data:{user},error}=await client.auth.getUser();
+   if(error||!user||user.is_anonymous)return reply(403);
+   // The collector compares auth.uid() with p_expected, so this call must carry the person's own
+   // access token; the anon key would leave auth.uid() null and the link would never happen.
+   const {data:{session}}=await client.auth.getSession();
+   const userToken=session?.user?.id===user.id?session.access_token:null;
+   if(!userToken)return reply(403);
+   // Only a visitor the browser already holds can be linked. Without this guard a signed-in
+   // person who never visited as a guest would create a visitor row on their first page load.
+   const visitor=verifiedGuestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+   if(!visitor)return reply(200,{linked:false,skipped:"no-guest-cookie"});
+   const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
+   const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
+    p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
+    ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
+   }, userToken);
+   if(!upstream.ok)return reply(503);
+   const result=await upstream.json();
+   // Echo the collector's own outcome: accepted counts stored events and says nothing about the link,
+   // while rotate means the visitor row belongs to another identity or a test row and was not linked.
+   const response=reply(result.limited?429:200,{linked:!result.rotate&&!result.limited,collector:result});
+   response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
+   return response;
+  }catch{return reply(503);}
+ }
  if(!Array.isArray(input.events)||input.events.length<1||input.events.length>10)return reply(400);
  const events:ReturnType<typeof validateGuestEvent>[]=input.events.map(validateGuestEvent);
  if(events.some((event)=>event===null))return reply(400);
  const visitor=guestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
+ // #191: request-level trust. Recording and the automatic test flag stay behind the flag,
+ // so nothing changes in production until this is switched on deliberately.
+ const trustEnabled=process.env.CARVIO_GUEST_TRUST_ENABLED==="true";
+ const agentFingerprints:EgressFingerprint[]=(()=>{try{const parsed=JSON.parse(process.env.CARVIO_AGENT_EGRESS||"[]");return Array.isArray(parsed)?parsed:[];}catch{return [];}})();
+ const requestAddress=(request.headers.get("x-vercel-forwarded-for")||"").split(",")[0]?.trim()||null;
+ const ja4=request.headers.get("x-vercel-ja4-digest");
+ const trust=classifyGuestRequest({
+  userAgent:request.headers.get("user-agent"),
+  acceptLanguage:request.headers.get("accept-language"),
+  secFetchSite:request.headers.get("sec-fetch-site"),
+  origin:request.headers.get("origin"),
+  requestOrigin:new URL(request.url).origin,
+  asn:request.headers.get("x-vercel-ip-as-number"),
+  ja4,
+  ja4RequestCount:null,
+  eventCount:events.length,
+  agentEgressMatch:matchesAgentEgress({userAgent:request.headers.get("user-agent"),address:requestAddress,ja4},agentFingerprints),
+ });
+ const requestIsTest=config.isTest||(trustEnabled&&trust.isTest);
  // Only a keyed rate limit bucket derived from the platform address leaves this handler.
  try{
   const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === "true";
@@ -61,14 +115,24 @@ export async function POST(request:NextRequest){
   });
   if(!readyEvents.length)return new NextResponse(null,{status:204});
   const upstream = await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
-   p_guest:visitor.id,p_action:"events",p_events:readyEvents,p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:null,
+   p_guest:visitor.id,p_action:"events",p_events:readyEvents,p_ip:guestRateKey(config.secret,ip),p_test:requestIsTest,p_expected:null,
    ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
   });
   if(!upstream.ok)return reply(503);
   const result=await upstream.json();if(result.limited)return reply(429);
   if(result.rotate)return reply(409);
+  if(trustEnabled){
+   try{
+    await guestGatewayRpc(config,"carvio_record_guest_trust",{
+     p_request:crypto.randomUUID(),p_guest:visitor.id,p_verdict:trust.verdict,p_score:trust.score,
+     p_signals:trust.signals,p_ja4:ja4,p_ip:ip,p_event_count:events.length,
+     p_country:geoEnabled?countryFromEdge(request.headers,process.env.VERCEL_ENV):null,p_test:requestIsTest,
+    });
+   }catch{/* Classification is diagnostic; it never blocks ingestion. */}
+  }
   const response=reply(200,{accepted:true});
   response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
   return response;
  }catch{return reply(503);}
 }
+
