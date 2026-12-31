@@ -12,6 +12,8 @@ import { FollowCompany } from '@/components/follow-company';
 import { IndexedJobBrowserHelp } from '@/components/indexed-job-browser-help';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
+// The board an employer uses, named the way a person recognises it. Anything unknown shows as-is.
+const SOURCE_LABELS: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', comeet: 'Comeet', ashby: 'Ashby', smartrecruiters: 'SmartRecruiters', personio: 'Personio', recruitee: 'Recruitee', workable: 'Workable' };
 const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -49,12 +51,20 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <h1 className="text-2xl font-black"><bdi>{job.title}</bdi></h1>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#526b63]"><span className="inline-flex items-center gap-1"><Building2 size={15} />{job.company}</span>{job.location && <span className="inline-flex items-center gap-1"><MapPin size={15} /><bdi>{job.location}</bdi></span>}</p>
         <div className="mt-3"><FollowCompany company={job.company} language={language} /></div>
+        <dl data-job-facts className="mt-3 grid gap-x-4 gap-y-1 text-sm text-[#526b63] sm:grid-cols-2">
+          {job.location && <div><dt className="inline font-bold">{t('מיקום: ', 'Location: ')}</dt><dd className="inline"><bdi>{job.location}</bdi></dd></div>}
+          {Number.isFinite(publishedAt) && <div><dt className="inline font-bold">{t('פורסמה: ', 'Posted: ')}</dt><dd className="inline">{dateFormat.format(publishedAt)}</dd></div>}
+          {job.provider && <div><dt className="inline font-bold">{t('מקור המשרה: ', 'Source: ')}</dt><dd className="inline">{SOURCE_LABELS[job.provider] ?? job.provider}</dd></div>}
+          <div><dt className="inline font-bold">{t('סריקת המאגר: ', 'Index snapshot: ')}</dt><dd className="inline">{dateFormat.format(Date.parse(israelJobsIndex.generatedAt))}</dd></div>
+        </dl>
+        {role && <p data-job-why className="mt-2 text-sm text-[#526b63]">{t(`המשרה הופיעה בחיפוש "${role}"${city ? ` ב${city}` : ''}.`, `This job appeared in the "${role}" search${city ? ` in ${city}` : ''}.`)}</p>}
               {Number.isFinite(publishedAt) && <p className="mt-3 text-sm text-[#526b63]">{t('פורסם:', 'Posted:')} <time dateTime={job.postedAt!}>{dateFormat.format(publishedAt)}</time></p>}
       </header>
       <section id="original-listing" className="grid gap-3 rounded-2xl border border-[#ccfbf1] bg-white p-5" aria-labelledby="listing-details-heading">
         <h2 id="listing-details-heading" className="font-black">{t('פרטי המשרה', 'Job details')}</h2>
         <p className="text-sm leading-6 text-[#526b63]">{t('התיאור והדרישות המלאים אינם מוצגים ב־CARVIO. אפשר לקרוא אותם במודעה המקורית באתר המעסיק. הלחיצה לא שולחת מועמדות.', 'The full description and requirements aren’t shown in CARVIO. Read them in the original posting on the employer’s site. Opening it doesn’t submit an application.')}</p>
-        <form action="/api/israel-jobs/open" method="POST"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={role || job.title} /><input type="hidden" name="city" value={city} /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white"><ExternalLink size={16} />{t('פתיחה באתר החברה', 'Open at the employer')}</button></form>
+        <form action="/api/israel-jobs/open" method="POST" target="_blank" rel="noopener noreferrer"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={role || job.title} /><input type="hidden" name="city" value={city} /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white"><ExternalLink size={16} />{t('פתיחה באתר החברה', 'Open at the employer')}</button></form>
+        <p className="text-xs text-[#526b63]">{t('הקישור נפתח בלשונית חדשה, והחיפוש שלכם נשאר כאן.', 'The link opens in a new tab and your search stays here.')}</p>
       </section>
       <IndexedJobBrowserHelp language={language} path={publicJob} />
       <ol className="grid gap-3">
