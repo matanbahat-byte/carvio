@@ -155,7 +155,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
         </form>
       </>}
       <p className="mt-4" role="status">{message}</p>
-      <div className="mt-6 flex flex-wrap gap-4"><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href={returnTarget || `/find?lang=${language}`}>{capturePending ? (language === "he" ? "המשך לחיפוש בלי להשלים את השמירה" : "Continue to job search without finishing the save") : (language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest")}</a><button className="inline-flex min-h-11 items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
+      <div className="mt-6 grid gap-3"><a className="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-[#0f766e] bg-white px-4 py-2 font-semibold text-[#0f665b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f665b]" href={returnTarget || `/find?lang=${language}`}>{capturePending ? (language === "he" ? "המשך לחיפוש בלי להשלים את השמירה" : "Continue to job search without finishing the save") : (language === "he" ? "המשך לחיפוש משרות כאורח" : "Continue to job search as a guest")}</a><p className="text-sm text-[#375c57]">{language === "he" ? "חיפוש משרות לא דורש חשבון." : "Searching jobs never needs an account."}</p><button className="inline-flex min-h-11 w-fit items-center underline underline-offset-4" type="button" onClick={() => window.location.reload()}>{language === "he" ? "ניסיון נוסף" : "Retry"}</button></div>
     </section>
   </main>;
 }
