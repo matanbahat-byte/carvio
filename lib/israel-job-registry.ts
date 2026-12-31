@@ -137,4 +137,7 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "webbing", company: "Webbing", provider: "greenhouse" },
   { token: "worldquant", company: "WorldQuant", provider: "greenhouse" },
   { token: "getwingapp", company: "Wing", provider: "lever" },
+  { token: "miggosecurity", company: "Miggo Security", provider: "greenhouse" },
+  { token: "questrade", company: "Questrade", provider: "greenhouse" },
+  { token: "bloxstaking", company: "Blox Staking", provider: "greenhouse" },
 ];
