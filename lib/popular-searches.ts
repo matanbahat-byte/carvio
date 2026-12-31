@@ -6,6 +6,9 @@
  * holds in quantity, checked against the live inventory (each returns well over 90 jobs), and the
  * label is the term that returns them — a chip that leads to "no matches" would be worse than no
  * chip at all.
+ *
+ * Seven is deliberate: eight wrapped to a second row on a 1280px desktop and left a single chip
+ * alone there, which reads as a mistake. A shorter list that sits on one row looks intentional.
  */
 export type QuickSearch = { term: string; he: string; en: string };
 
@@ -17,5 +20,4 @@ export const QUICK_SEARCHES: QuickSearch[] = [
   { term: "Project Manager", he: "מנהל פרויקטים", en: "Project Manager" },
   { term: "Customer Success", he: "Customer Success", en: "Customer Success" },
   { term: "Marketing", he: "שיווק", en: "Marketing" },
-  { term: "DevOps", he: "DevOps", en: "DevOps" },
 ];
