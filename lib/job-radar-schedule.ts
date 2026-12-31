@@ -23,6 +23,12 @@ export const RADAR_WINDOW_END_MIN = 10 * 60 + 30;
 // A subscriber who consented after this tick cannot be served that day, so a later same-day signup is
 // not a missed delivery. Read-only consumers (the watchdog) use this; the send window itself is unchanged.
 export const RADAR_LAST_DISPATCH_MIN = 9 * 60 + 20;
+// True while a later tick of the same morning can still run. The primary rail ticks at 09:02, 09:12
+// and 09:20, so a run that stops before 09:20 leaves unclaimed users to a tick that follows.
+export function radarLaterDispatchTickRemains(now: Date): boolean {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
+  return Number(parts.hour) * 60 + Number(parts.minute) < RADAR_LAST_DISPATCH_MIN;
+}
 export function radarWindowState(now: Date): 'before' | 'in' | 'after' {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:RADAR_TIME_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);
