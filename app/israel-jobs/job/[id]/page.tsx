@@ -10,6 +10,9 @@ import { JobShare } from "@/components/job-share";
 import { TailorCvForJob } from '@/components/tailor-cv-for-job';
 import { FollowCompany } from '@/components/follow-company';
 import { IndexedJobBrowserHelp } from '@/components/indexed-job-browser-help';
+import { JobRadar } from '@/components/job-radar';
+import { searchPublicIsraelJobs } from '@/lib/israel-jobs-index';
+import { publicIsraelJobsIndex } from '@/lib/public-israel-jobs-data';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 // The board an employer uses, named the way a person recognises it. Anything unknown shows as-is.
@@ -38,6 +41,14 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
   // Carry public search filters only, never raw referring URLs or workspace data.
   const { role, city, fromQuery, returnHref: returnSearch } = indexedJobSearchReturn(query, language);
   const saveWorkspace = `/?${new URLSearchParams({ workspace: '1', lang: language, ...(role ? {findRole: role, findCountry: 'Israel', findCity: city, findLang: language} : {}) })}`;
+  // Opening a job is the strongest intent moment the site has, so the alert offer belongs on this
+  // page rather than only on the results page. The counts come from the search that brought the
+  // person here, or the job's own title when they arrived from somewhere else, and they are real
+  // index numbers, so the offer can never promise more than the inventory holds.
+  const radarRole = role || job.title;
+  const radarMatch = searchPublicIsraelJobs(publicIsraelJobsIndex, { role: radarRole, city, limit: 1 });
+  const radarProfile = { role: radarRole, filterRole: radarRole, location: city || job.location || '', country: 'Israel', radius: '', skills: '', seniority: '', workModel: '', employmentType: '', datePosted: '', industry: '', exclude: '' };
+  const radarCounts = { direct: radarMatch.directTotal, related: Math.max(0, radarMatch.total - radarMatch.directTotal), covered: true };
   const publicJob = `/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, ...fromQuery })}`;
   const t = (a: string, b: string) => (he ? a : b);
   const publishedAt = Date.parse(job.postedAt || '');
@@ -66,6 +77,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <form action="/api/israel-jobs/open" method="POST" target="_blank" rel="noopener noreferrer"><input type="hidden" name="id" value={job.id} /><input type="hidden" name="q" value={role || job.title} /><input type="hidden" name="city" value={city} /><input type="hidden" name="lang" value={language} /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-sm font-extrabold text-white"><ExternalLink size={16} />{t('פתיחה באתר החברה', 'Open at the employer')}</button></form>
         <p className="text-xs text-[#526b63]">{t('הקישור נפתח בלשונית חדשה, והחיפוש שלכם נשאר כאן.', 'The link opens in a new tab and your search stays here.')}</p>
       </section>
+      {radarMatch.total > 0 && <section id="job-radar-offer" data-job-radar-offer aria-label={t('התראות על משרות חדשות', 'Alerts for new jobs')}><JobRadar language={language} profile={radarProfile} contextOffer matchCounts={radarCounts} /></section>}
       <IndexedJobBrowserHelp language={language} path={publicJob} />
       <ol className="grid gap-3">
         <li className={step}><span className={num}>1</span><div className="grid gap-2"><h2 className="font-black">{t('שמירה למעקב', 'Save to tracking')}</h2><p className="text-sm text-[#526b63]">{t('שמרו את המשרה ברשימת המעקב כדי לחזור אליה ולהחליט על הצעד הבא.', 'Save the job to your tracker so you can return and decide what to do next.')}</p><div><Bookmark className="hidden" /><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl: saveWorkspace }} /></div></div></li>
