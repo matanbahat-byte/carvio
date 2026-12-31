@@ -66,7 +66,8 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   },
   {
     id: "data_analyst", family: "data",
-    core: [["data", "analytics", "bi", "business intelligence", "financial", "product"], ["analyst"]],
+    // "Financial Analyst" is a finance job: it belongs to the accounting family, not here.
+    core: [["data", "analytics", "bi", "business intelligence", "product"], ["analyst"]],
     veto: ["scientist", "engineer", "architect", "manager", "director", "head"],
     related: ["data_science", "finance_accounting"],
   },
@@ -86,7 +87,8 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   {
     id: "hr_management", family: "people",
     core: [PEOPLE_WORDS, ["manager", "management", "director", "head", "lead", "operations"]],
-    veto: ["recruit", "recruiter", "recruiting", "recruitment", "sourcer", "talent acquisition"],
+    // Office and facilities management are different jobs that borrow the word people.
+    veto: ["recruit", "recruiter", "recruiting", "recruitment", "sourcer", "talent acquisition", "office", "facilities"],
     related: ["hr_partner", "recruiter"],
   },
   {
