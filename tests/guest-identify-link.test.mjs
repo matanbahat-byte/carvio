@@ -24,7 +24,8 @@ test("the identify route links only a visitor the browser already holds", async 
   assert.ok(start > -1 && end > start, "identify branch is present");
   const identify = route.slice(start, end);
   assert.match(identify, /verifiedGuestCookie\(config\.secret,request\.cookies\.get\("carvio_guest"\)\?\.value\)/);
-  assert.match(identify, /if\(!visitor\)return reply\(200,\{linked:false,skipped:"no-guest-cookie"\}\)/);
+  // The response is unchanged; the outcome is now logged first, so the guard is read as a block.
+  assert.match(identify, /if\(!visitor\)\{outcome\("no_guest_cookie"\);return reply\(200,\{linked:false,skipped:"no-guest-cookie"\}\);\}/);
   assert.ok(identify.indexOf("skipped:") < identify.indexOf("carvio_collect_guest"), "the no-cookie guard runs before the collector call");
 });
 
