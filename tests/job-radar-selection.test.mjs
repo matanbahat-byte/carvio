@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectRadarJobs } from '../lib/job-radar-selection.ts';
+import { selectRadarJobs, configureRadarEmailFallback } from '../lib/job-radar-selection.ts';
 const now = new Date('2026-11-27T09:00:00Z');
 const board = {provider:'greenhouse',token:'fixture',company:'Fixture only'};
 const job = (id, patch={}) => ({id,title:'Recruitment Manager',location:{name:'Tel Aviv, Israel'},absolute_url:`https://boards.greenhouse.io/fixture/jobs/${id}`,first_published:'2026-11-26T00:00:00Z',...patch});
@@ -188,4 +188,33 @@ test('the new families never outrank or replace a direct match',()=>{
  const result=run([job(3,{title:'Software Engineer',location:{name:'Tel Aviv, Israel'}}),job(4,{title:'Senior Software Engineer',location:{name:'Herzliya, Israel'}})],{subscription:junior});
  assert.equal(result.jobs[0].matchQuality,undefined);
  assert.equal(result.jobs[0].title,'Software Engineer');
+});
+
+test('last resort: with no approved email provider nothing is added, so the old contract holds', () => {
+  const plumber={...base.subscription,preferences:{...base.subscription.preferences,role:'אינסטלטור',city:''}};
+  configureRadarEmailFallback([{id:'greenhouse:acme:900',provider:'greenhouse',company:'Acme',title:'Maintenance Engineer',location:'Tel Aviv, Israel',url:'https://job-boards.greenhouse.io/acme/jobs/900',postedAt:'2026-11-26T00:00:00Z'}]);
+  assert.equal(run([job(1,{title:'Recruitment Manager'})],{subscription:plumber}).jobs.length,0);
+});
+
+test('last resort: an approved provider supplies labelled close jobs from the published index', () => {
+  const plumber={...base.subscription,preferences:{...base.subscription.preferences,role:'אינסטלטור',city:''}};
+  const index=[
+    {id:'greenhouse:acme:900',provider:'greenhouse',company:'Acme',title:'Maintenance Engineer',location:'Tel Aviv, Israel',url:'https://job-boards.greenhouse.io/acme/jobs/900',postedAt:'2026-11-25T00:00:00Z'},
+    {id:'greenhouse:acme:901',provider:'greenhouse',company:'Acme',title:'Installation Technician',location:'Haifa, Israel',url:'https://job-boards.greenhouse.io/acme/jobs/901',postedAt:'2026-11-26T00:00:00Z'},
+    {id:'greenhouse:acme:902',provider:'greenhouse',company:'Acme',title:'Third Role',location:'Israel',url:'https://job-boards.greenhouse.io/acme/jobs/902',postedAt:'2026-11-24T00:00:00Z'},
+    {id:'ashby:acme:903',provider:'ashby',company:'Acme',title:'Not Approved Provider',location:'Tel Aviv, Israel',url:'https://jobs.ashbyhq.com/acme/903',postedAt:'2026-11-26T00:00:00Z'},
+    {id:'greenhouse:acme:904',provider:'greenhouse',company:'Acme',title:'Wrong Country',location:'Berlin, Germany',url:'https://job-boards.greenhouse.io/acme/jobs/904',postedAt:'2026-11-26T00:00:00Z'}
+  ];
+  configureRadarEmailFallback(index);
+  const result=run([job(1,{title:'Recruitment Manager'})],{subscription:plumber,fallbackProviders:['greenhouse']});
+  assert.deepEqual(result.jobs.map(x=>x.id),['greenhouse:acme:901','greenhouse:acme:900']);
+  assert.ok(result.jobs.every(x=>x.matchQuality==='close'));
+  // A job already in the subscriber's history is never resent by the fallback.
+  const sent=[{id:'greenhouse:acme:901',url:'https://job-boards.greenhouse.io/acme/jobs/901'}];
+  const again=run([job(1,{title:'Recruitment Manager'})],{subscription:plumber,fallbackProviders:['greenhouse'],sent});
+  assert.deepEqual(again.jobs.map(x=>x.id),['greenhouse:acme:900','greenhouse:acme:902']);
+  // A direct match never triggers the fallback.
+  const matched=run([job(5,{title:'Recruitment Manager'})],{subscription:base.subscription,fallbackProviders:['greenhouse']});
+  assert.deepEqual(matched.jobs.map(x=>x.id),['greenhouse:fixture:5']);
+  configureRadarEmailFallback([]);
 });
