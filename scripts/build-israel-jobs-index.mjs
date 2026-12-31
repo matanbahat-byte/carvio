@@ -203,7 +203,9 @@ const extra = jobs.filter(j => additionalBoards.includes(j.id.split(':', 2).join
 jobs.length = 0;
 for (const job of [...primary, ...extra]) {
   const keys = [job.id.replace(/^eightfold:nvidia:/, 'workday:nvidia:'), job.url, [job.company,job.title,job.location].map(normalize).join('|')];
-  if (jobs.length >= primary.length && keys.some(key => seen.has(key))) continue;
+  // An employer feed can repeat a URL for a posting listed in two places. The index is keyed by URL,
+  // so the repeat is dropped here rather than aborting the whole refresh at the duplicate check below.
+  if (keys.some(key => seen.has(key))) continue;
   keys.forEach(key => seen.add(key));
   jobs.push(job);
   companies.add(job.company);
