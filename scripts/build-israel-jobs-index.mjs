@@ -31,9 +31,18 @@ if (fourth.baseGeneratedAt === previous.generatedAt && fourth.baseJobCount === p
 // on its own later in the same run; a board that keeps refusing is reported as blocked, not as an outage.
 const startedAt = Date.now();
 const RUN_BUDGET_MS = 22 * 60 * 1000;
-const RETRY_DELAYS_MS = [120000, 300000];
+const RETRY_DELAYS_MS = [120000, 300000, 420000];
 const RETRYABLE = new Set(['timeout', 'network', 'http_5xx', 'incomplete', 'page_limit', 'malformed', 'http_429']);
+// Workday and Eightfold answer a throttled client with a 429 block page, not a JSON error. That is a
+// closed door, not a rate limit to retry in a loop, so it keeps its own reason and is retried at most once.
+const BLOCK_PAGE = /^\s*<(?:!DOCTYPE|html)/i;
+async function throwHttp(res) {
+  const body = await res.text().catch(() => '');
+  if (res.status === 429 && BLOCK_PAGE.test(body)) throw Object.assign(new Error('blocked'), { reason: 'blocked_html', status: 429 });
+  throw httpError(res.status);
+}
 function classify(error) {
+  if (error?.reason) return error.reason;
   if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout';
   if (typeof error?.status === 'number') return error.status === 429 ? 'http_429' : error.status >= 500 ? 'http_5xx' : 'http_' + error.status;
   if (['Incomplete feed', 'Incomplete page', 'Missing postings', 'Missing total', 'Invalid feed'].includes(error?.message)) return 'incomplete';
@@ -47,18 +56,18 @@ function add(list) { for (const job of list) { if (!isIsraelLocation(job.locatio
 
 async function collectPublic(board) {
   const res = await fetch(publicBoardEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
-  if (!res.ok) throw httpError(res.status);
+  if (!res.ok) await throwHttp(res);
   const payload = await res.json();
   return normalizePublicBoardJobs(board, payload).map(job => ({ id: job.id, title: job.title, company: job.company, location: job.location, url: job.url, provider: job.provider, postedAt: job.postedAt }));
 }
 async function collectComeet(board) {
   const res = await fetch(comeetCareersUrl(board), { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
-  if (!res.ok) throw httpError(res.status);
+  if (!res.ok) await throwHttp(res);
   return parseComeetJobs(board, await res.text()).jobs.map(job => ({ ...job, company: board.company }));
 }
 async function collectAshby(board) {
   const res = await fetch(ashbyEndpoint(board), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
-  if (!res.ok) throw httpError(res.status);
+  if (!res.ok) await throwHttp(res);
   return parseAshbyJobs(board, await res.json());
 }
 // Workday career sites: one board at a time, 500 ms between requests, stop a board on throttling (429) so we never hammer an employer.
@@ -66,7 +75,7 @@ async function collectWorkday(board) {
   const out = []; let offset = 0, total = 1, pages = 0;
   while (offset < total && pages < 60) {
     const res = await fetch(workdayEndpoint(board), { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: workdayRequestBody(offset) });
-    if (!res.ok) throw httpError(res.status);
+    if (!res.ok) await throwHttp(res);
     const payload = await res.json(); // Later pages can report zero even when more results exist.
     if (!Array.isArray(payload.jobPostings)) throw new Error('Missing postings');
     if (!offset) {
@@ -76,7 +85,7 @@ async function collectWorkday(board) {
     if (offset + payload.jobPostings.length < total && payload.jobPostings.length < 20) throw new Error('Incomplete page');
     for (const job of parseWorkdayJobs(board, payload)) if (!out.some(j => j.id === job.id)) out.push(job);
     offset += 20; pages++;
-    await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 2000));
   }
   return out;
 }
@@ -86,13 +95,13 @@ async function collectExtra(key) {
   for (let page = 0; ; page++) {
     if (page >= 80) throw Error('Page limit');
     const res = await fetch(endpoint(key, offset), { redirect: 'error', signal: AbortSignal.timeout(20000) });
-    if (!res.ok) throw httpError(res.status);
+    if (!res.ok) await throwHttp(res);
     const { jobs: batch, size, total } = parseFeed(key, await res.json());
     if (!Number.isSafeInteger(total) || total < 0 || (!size && offset < total)) throw Error('Incomplete feed');
     collected.push(...batch);
     offset += size;
     if (offset >= total) break;
-    await new Promise(resolve => setTimeout(resolve, 600));
+    await new Promise(resolve => setTimeout(resolve, 1200));
   }
   return collected;
 }
@@ -126,7 +135,20 @@ async function pool(items, concurrency) {
 await pool(sources.filter(s => s.kind === 'public'), 8);
 await pool(sources.filter(s => s.kind === 'comeet'), 6);
 await pool(sources.filter(s => s.kind === 'ashby'), 4);
-for (const source of sources.filter(s => s.kind === 'workday')) await pool([source], 1);
+// One Workday board at a time, a gap between requests, and a pause for the whole provider after a
+// block page: the same edge serves every tenant, so hammering the next tenant after a block only
+// extends the block.
+const WORKDAY_GAP_MS = 3000;
+const WORKDAY_COOL_DOWN_MS = 180000;
+let workdayBlocked = false;
+for (const source of sources.filter(s => s.kind === 'workday')) {
+  // Out of time: keep the listings this board already has instead of letting them look closed.
+  if (Date.now() - startedAt > RUN_BUDGET_MS * 0.5) { failures.set(source.key, { board: source.key, reason: 'skipped_budget', attempts: 1 }); continue; }
+  if (workdayBlocked) { await new Promise(r => setTimeout(r, WORKDAY_COOL_DOWN_MS)); workdayBlocked = false; }
+  await pool([source], 1);
+  if (failures.get(source.key)?.reason === 'blocked_html') workdayBlocked = true;
+  await new Promise(r => setTimeout(r, WORKDAY_GAP_MS + Math.random() * 1000));
+}
 await pool(sources.filter(s => s.kind === 'extra'), 4);
 
 // Retry only what a retry can fix, one board at a time, inside the run's time budget.
@@ -136,6 +158,8 @@ for (const delay of RETRY_DELAYS_MS) {
     if (!failure || !RETRYABLE.has(failure.reason)) return false;
     // A tenant that answered 429 twice is blocking this collector, not rate limiting a burst.
     if (failure.reason === 'http_429' && failure.attempts >= 2) return false;
+    // A block page is the provider's edge closing the door. Try it once more after a long pause, then stop.
+    if (failure.reason === 'blocked_html' && failure.attempts >= 2) return false;
     return true;
   });
   if (!candidates.length) break;
