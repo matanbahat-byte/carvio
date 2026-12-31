@@ -20,14 +20,16 @@ const QA = '(qa|quality assurance|test|tester|testing|verification|automation)';
 const HW = '(hardware|hw|board design|asic|chip|silicon|rf|analog|mixed signal|physical design|layout|electrical|power|pcb)';
 const PRODUCT = '(product (manager|owner|lead)|product management)';
 const PROJECT = '(project|program) (manager|lead|management)';
-const DATA_ANALYST = '(data|business|bi |bi&|analytics|financial|product) ?(analyst)';
+// "research analyst" is a data analyst title people actually meet; the older pattern missed it.
+const DATA_ANALYST = '(data|business|bi |bi&|analytics|financial|product|research) ?(analyst)';
 const DATA_SCI = '(data scien|scientist|research scientist|applied scientist|machine learning)';
 const HRBP = '(hrbp|hr business partner|people partner|business partner|hr generalist|human resources|people operations|talent partner)';
 const RECRUIT = '(recruit|talent acquisition|sourcer|sourcing)';
 const SUPPLY = '(supply chain|procurement|logistics|planner|planning|demand|inventory|warehouse|buyer|sourcing|operations planner)';
 const CSM = '(customer success|customer experience|technical account)';
 const AE = '(account executive|sales development|business development|sdr|bdr|account manager|revenue)';
-const SALES_MGR = '((sales|revenue) (manager|lead|director|head)|מכירות)';
+// The role word can sit a word or two after the field word ("Sales Program Manager").
+const SALES_MGR = '((sales|revenue).{0,20}(manager|lead|director|head)|מכירות)';
 const OPS_MGR = '(operations (manager|lead|director|head)|מנהל תפעול|מנהלת תפעול)';
 const DESIGN = '(product designer|ux|ui |visual designer|graphic designer|interaction designer|design lead)';
 const FIN = '(accountant|bookkeeper|controller|finance|payroll|billing|audit|חשבונות|חשבונאי)';
