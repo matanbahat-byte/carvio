@@ -12,4 +12,6 @@ export const ISRAEL_WORKDAY_BOARDS: readonly WorkdayBoard[] = [
   { tenant: "altera", host: "wd1", site: "Altera", company: "Altera" },
   { tenant: "abbott", host: "wd5", site: "abbottcareers", company: "Abbott" },
   { tenant: "generalmotors", host: "wd5", site: "Careers_GM", company: "General Motors" },
+  { tenant: "amat", host: "wd1", site: "External", company: "Applied Materials" },
+  { tenant: "motorolasolutions", host: "wd5", site: "Careers", company: "Motorola Solutions" },
 ];
