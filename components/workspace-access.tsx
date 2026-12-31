@@ -6,6 +6,7 @@ import { isEmbeddedAuthBrowser, markBrowserAuthFlow, safeAuthReturnPath } from "
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { LOCAL_WORKSPACE_OWNER_KEY, resolveWorkspaceAccess, type WorkspaceAccess } from "@/lib/workspace-access";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
+import { emitSignupStartedAndFlush } from "@/lib/signup-intent";
 
 /** Mount before Home's local hydration; unmount all sensitive state on auth change. */
 export function WorkspaceAccessGate({ children, publicDiscovery }: { children: ReactNode; publicDiscovery?: ReactNode }) {
@@ -94,6 +95,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
       if (error) throw error;
+      await emitSignupStartedAndFlush("workspace_access");
       setMessage(language === "he" ? "בדקו את תיבת הדואר ופתחו את קישור הכניסה בדפדפן שבו ביקשתם אותו." : "Check your inbox and open the sign-in link in the same browser where you requested it.");
     } catch (error) { setMessage(authErrorMessage(error, language)); }
     finally { setBusy(false); }
@@ -109,6 +111,7 @@ export function WorkspaceAccessGate({ children, publicDiscovery }: { children: R
       const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true } });
       if (error) throw error;
       if (!data.url) throw new Error("Missing sign-in URL");
+      await emitSignupStartedAndFlush("workspace_access");
       window.location.assign(data.url);
     } catch (error) { setMessage(authErrorMessage(error, language)); setBusy(false); }
   }

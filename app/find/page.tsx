@@ -123,7 +123,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        <p className="mt-1 text-xs text-[#526b63]">{t("תפקידים סמוכים שאינם התאמה מדויקת לחיפוש.", "Adjacent roles that are not an exact match for this search.")}</p>
        <ul className="mt-2 grid gap-2">{relatedJobs.map(job => indexedJobCard(job, true))}</ul>
      </section>}
-     {p.demo === undefined && <PublicSearchSignup context={{ role: q, country: profile.country, city: cityFilter, since, language }} />}
+     {p.demo === undefined && <PublicSearchSignup context={{ role: q, country: profile.country, city: cityFilter, since, language, total: matches.total, freshWeek }} />}
    </section>}
    {q && !!matches?.total && radarOffer}
    {q && !!matches?.total && whatsappChannel}
@@ -150,5 +150,4 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
   </div>
  </main>;
 }
-
 

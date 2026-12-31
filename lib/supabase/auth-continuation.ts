@@ -1,3 +1,5 @@
+import { emitSignupStarted, flushSignupStarted } from "../signup-intent.ts";
+
 export type AuthFlow = 'alert-review' | 'search-return' | 'capture-return';
 
 // Keep Auth's existing callback and PKCE exchange. Only fixed workflow/language values
@@ -59,6 +61,11 @@ export function readAuthFlowMarker(cookie: string | null): { flow: AuthFlow | nu
 export function markBrowserAuthFlow(language: 'he' | 'en', flow?: AuthFlow, returnPath?: string | null) {
   const marker = authFlowMarker(language, flow, returnPath);
   document.cookie = `${AUTH_FLOW_COOKIE}=${marker}; Path=/auth/callback; SameSite=Lax; Max-Age=${marker ? 2700 : 0}${location.protocol === 'https:' ? '; Secure' : ''}`;
+  // Every sign-in start goes through here, right before the browser leaves for the identity
+  // provider or the magic link is requested, so this is where the intent is recorded. Signed-in
+  // account switching lands here too; the guest queue drops it, because it only collects guests.
+  emitSignupStarted(flow ? `auth_flow_${flow}` : 'auth_flow');
+  flushSignupStarted();
 }
 
 export function authContinuation(flow: string | null, lang: string | null, result: 'connected' | 'failed' | 'unavailable', returnPath?: string | null) {
