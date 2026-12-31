@@ -140,13 +140,24 @@ await pool(sources.filter(s => s.kind === 'ashby'), 4);
 // extends the block.
 const WORKDAY_GAP_MS = 3000;
 const WORKDAY_COOL_DOWN_MS = 180000;
-let workdayBlocked = false;
-for (const source of sources.filter(s => s.kind === 'workday')) {
+// One pause per provider per run. A second block page means the edge is closed to this runner for now:
+// record the remaining boards as blocked so their listings stay carried, and spend the rest of the
+// budget on providers that still answer.
+const workdaySources = sources.filter(s => s.kind === 'workday');
+let workdayPaused = false;
+for (let i = 0; i < workdaySources.length; i++) {
+  const source = workdaySources[i];
   // Out of time: keep the listings this board already has instead of letting them look closed.
   if (Date.now() - startedAt > RUN_BUDGET_MS * 0.5) { failures.set(source.key, { board: source.key, reason: 'skipped_budget', attempts: 1 }); continue; }
-  if (workdayBlocked) { await new Promise(r => setTimeout(r, WORKDAY_COOL_DOWN_MS)); workdayBlocked = false; }
   await pool([source], 1);
-  if (failures.get(source.key)?.reason === 'blocked_html') workdayBlocked = true;
+  if (failures.get(source.key)?.reason === 'blocked_html') {
+    if (workdayPaused) {
+      for (const rest of workdaySources.slice(i + 1)) if (!failures.has(rest.key)) failures.set(rest.key, { board: rest.key, reason: 'blocked_html', attempts: 1 });
+      break;
+    }
+    workdayPaused = true;
+    await new Promise(r => setTimeout(r, WORKDAY_COOL_DOWN_MS));
+  }
   await new Promise(r => setTimeout(r, WORKDAY_GAP_MS + Math.random() * 1000));
 }
 await pool(sources.filter(s => s.kind === 'extra'), 4);
