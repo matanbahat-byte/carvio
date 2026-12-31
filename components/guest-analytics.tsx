@@ -9,7 +9,7 @@ import {validateSearchStep} from "@/lib/search-funnel-transport";
 import {validateWorkspaceSearch} from "@/lib/workspace-search-transport";
 import {entryTransport} from "@/lib/advanced-entry-transport";
 import {browserAllowsAdvancedSearch,searchTransportProof} from "@/lib/search-analytics-transport";
-import {PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
+import {ANALYTICS_FLUSH_CHANNEL,PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
 export function GuestAnalytics(){
  useEffect(()=>{
   if(process.env.NEXT_PUBLIC_GUEST_ANALYTICS_ENABLED!=="true"||new URLSearchParams(location.search).get("demo")==="1"||navigator.doNotTrack==="1")return;
@@ -35,7 +35,13 @@ export function GuestAnalytics(){
    delivery.enqueue(detail.eventName,properties,detail.eventName==="search_submitted"?(candidate?.eventId||workspace?.eventId):step?.eventId);attempts=0;schedule();
   };
   const pagehide=()=>{if(ready){recordActive();void delivery.flush();}};
-  window.addEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.addEventListener("pagehide",pagehide);
+  // A sign-in intent is emitted right before a full-page redirect to the identity provider, so the
+  // caller asks for the flush and waits for it instead of relying on the pagehide best effort.
+  const onFlush=(event:Event)=>{
+   const done=(event as CustomEvent).detail?.resolve as (()=>void)|undefined;
+   void (async()=>{try{if(ready)recordActive();await delivery.flush();}catch{}finally{done?.();}})();
+  };
+  window.addEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.addEventListener("pagehide",pagehide);window.addEventListener(ANALYTICS_FLUSH_CHANNEL,onFlush);
   const advancedEntry=process.env.NEXT_PUBLIC_CARVIO_ADVANCED_SEARCH_ANALYTICS_ENABLED==="true"&&browserAllowsAdvancedSearch(navigator)?entryTransport({
    search:location.search,pathname:location.pathname,referrer:document.referrer,origin:location.origin,userAgent:navigator.userAgent,
    isAuthContinuation:new URLSearchParams(location.search).get("cloud")==="connected"||new URLSearchParams(location.search).has("auth"),
@@ -106,7 +112,7 @@ export function GuestAnalytics(){
    void supabase.auth.getSession().then(({data,error})=>{if(authRevision===initial&&!error)apply(Boolean(data.session));}).catch(()=>{});
   }else apply(false);
   const listener=supabase?.auth.onAuthStateChange((_event,session)=>{authRevision++;apply(Boolean(session));});
-  return ()=>{disposed=true;if(timer)clearTimeout(timer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);listener?.data.subscription.unsubscribe();
+  return ()=>{disposed=true;if(timer)clearTimeout(timer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);window.removeEventListener(ANALYTICS_FLUSH_CHANNEL,onFlush);listener?.data.subscription.unsubscribe();
    if(activeTimer!==null)window.clearInterval(activeTimer);
    document.removeEventListener("visibilitychange",activeChange);window.removeEventListener("focus",activeChange);window.removeEventListener("blur",activeChange);
    for(const type of interactions)window.removeEventListener(type,activeInput);
@@ -114,4 +120,3 @@ export function GuestAnalytics(){
  },[]);
  return null;
 }
-
