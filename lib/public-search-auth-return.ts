@@ -1,4 +1,8 @@
-export type PublicSearchSignupContext = { role: string; country: string; city?: string; since?: "24h" | "7d"; language: "he" | "en" };
+export type PublicSearchSignupContext = {
+  role: string; country: string; city?: string; since?: "24h" | "7d"; language: "he" | "en";
+  /** Result counts already on screen. Used for the offer's own copy, never for the return path. */
+  total?: number; freshWeek?: number;
+};
 export const PUBLIC_SEARCH_AUTH_RETURN_KEY = "carvio.public-search-auth-return.v1";
 const MAX_AGE = 30 * 60 * 1000;
 const clean = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 80) : "";
