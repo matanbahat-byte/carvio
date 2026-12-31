@@ -26,6 +26,8 @@ test('an empty country explains itself instead of silently blocking the search',
   assert.match(home, /Choose a country to start searching\./);
 });
 
+// This one asserts the locked-workspace markup that ships in #391. It is red on a branch that
+// does not contain #391 and green on the merge ref once #391 is in main: merge #391 first.
 test('the locked workspace keeps a visible guest path to the job search', () => {
   assert.match(gate, /rounded-xl border border-\[#0f766e\] bg-white[\s\S]{0,400}Continue to job search as a guest|rounded-xl border border-\[#0f766e\] bg-white[\s\S]{0,400}המשך לחיפוש משרות כאורח/);
   assert.match(gate, /Searching jobs never needs an account\./);
