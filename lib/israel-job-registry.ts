@@ -128,4 +128,7 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "metropolis", company: "Metropolis", provider: "greenhouse" },
   { token: "tomorrow", company: "Tomorrow.io", provider: "greenhouse" },
   { token: "escribers", company: "eScribers", provider: "greenhouse" },
+  { token: "opswat", company: "OPSWAT", provider: "greenhouse" },
+  { token: "webbing", company: "Webbing", provider: "greenhouse" },
+  { token: "biocatch", company: "BioCatch", provider: "lever" },
 ];
