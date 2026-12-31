@@ -30,7 +30,7 @@ test('every client-allowed legacy event name is allowed by the database constrai
 });
 
 test('the new funnel events pass the client validator and unknown names do not', () => {
-  for (const eventName of ['job_opened', 'signup_cta_viewed', 'signup_cta_clicked', 'signup_started', 'job_unsaved', 'signup_offer_dismissed', 'radar_offer_impression', 'radar_offer_clicked']) {
+  for (const eventName of ['job_opened', 'signup_cta_viewed', 'signup_cta_clicked', 'signup_started', 'job_unsaved', 'signup_offer_dismissed', 'radar_offer_impression', 'radar_offer_clicked', 'employer_return_prompt_shown', 'employer_return_applied_self_reported', 'employer_return_not_yet', 'employer_return_saved']) {
     assert.deepEqual(validateGuestEvent({ id, eventName }), { id, eventName });
   }
   assert.equal(validateGuestEvent({ id, eventName: 'job_clicked_everywhere' }), null);
