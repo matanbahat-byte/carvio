@@ -9,6 +9,8 @@ import { emitProductEvent } from "@/lib/product-analytics";
 import { WelcomeAccountAccess } from "@/components/cloud-account";
 import { JobRadarFirstReport } from "@/components/job-radar-first-report";
 import { radarNextRun, radarNextRunLabel } from "@/lib/job-radar-next";
+import { radarOfferCopy } from "@/lib/radar-offer-copy";
+import { Bell } from "lucide-react";
 
 const SEEN = "carvio.job-radar.offered.v1";
 type Preferences = { role: string; country: string; city: string; workModel: string; seniority: string; employmentType: string };
@@ -19,7 +21,7 @@ export function RadarGuestSignIn({ language, returnSearch }: { language: "he" | 
 }
 const preferences = (p: SearchProfile): Preferences => ({ role: p.role, country: p.country, city: p.location, workModel: p.workModel, seniority: p.seniority, employmentType: p.employmentType });
 
-export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, contextOffer = false, authReview = false, savedJob, onSelectJob }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; contextOffer?: boolean; authReview?: boolean; onSelectJob?:(job:RadarRecentJob)=>void }) {
+export function JobRadar({ language, profile, successfulSearch = false, openSettings = false, contextOffer = false, authReview = false, savedJob, onSelectJob, matchCounts }: { savedJob?: SavedJobCriteria|null; language: "he" | "en"; profile: SearchProfile; successfulSearch?: boolean; openSettings?: boolean; contextOffer?: boolean; authReview?: boolean; onSelectJob?:(job:RadarRecentJob)=>void; matchCounts?:{direct:number;related:number;covered:boolean} }) {
   const he = language === "he";
   const t = (a: string, b: string) => he ? a : b;
   const latest = useRef({ profile, savedJob });
@@ -162,27 +164,39 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     await save(true, { frequency: ONE_CLICK_ALERT_FREQUENCY, method: "one_click" });
   }
 
+  // The offer quotes the real counts of the search that produced it, and never claims a result the
+  // index does not have: an uncovered country gets neutral wording instead of "we found nothing".
+  const offerCopy = radarOfferCopy({ language, role: profile.role, city: profile.location, country: profile.country, direct: matchCounts?.direct ?? 0, related: matchCounts?.related ?? 0, covered: matchCounts?.covered ?? true });
+  const openRadarOffer = () => {
+    if (hasUser) emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" });
+    else emitProductEvent("radar_offer_clicked", { method: offerCopy.state, count: offerCopy.direct });
+    setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false);
+  };
   const contextVisible = contextOffer && ready && !active && contextChoice !== "closed";
   useEffect(() => {
     if (!contextVisible || offered.current || !contextCard.current || !("IntersectionObserver" in window)) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting && document.visibilityState === "visible") {
         offered.current = true;
-        emitProductEvent("job_alert_offer_shown", { method: "first_search" });
+        // A signed-in account keeps the existing names; a guest is counted under the guest offer.
+        if (hasUser) emitProductEvent("job_alert_offer_shown", { method: "first_search" });
+        else emitProductEvent("radar_offer_impression", { method: offerCopy.state, count: offerCopy.direct });
         observer.disconnect();
       }
     }, { threshold: 0.5 });
     observer.observe(contextCard.current);
     return () => observer.disconnect();
-  }, [contextVisible]);
+  }, [contextVisible, hasUser, offerCopy.state, offerCopy.direct]);
   if (contextOffer && !contextVisible && !(contextChoice === "open" && message)) return null;
-  if (contextOffer && contextChoice !== "open") return <section ref={contextCard} data-post-search-alert className="mx-auto my-4 grid max-w-5xl gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]" aria-label={t("התראות אחרי חיפוש", "Alerts after search")}>
-    <h2 className="break-words font-extrabold">{profile.role.trim() ? <>{t("רוצה לדעת כשנפתחת משרת", "Want to know when a new")} <bdi>{profile.role}</bdi> {t("חדשה בישראל?", "job opens in Israel?")}</> : t("רוצה לדעת כשנפתחות משרות חדשות?", "Want to know when new jobs open?")}</h2>
-    <p>{t("CARVIO ימשיך לחפש עבורך גם כשאתם לא באתר. המייל נשלח רק אחרי שתאשרו אותו, ואפשר להפסיק בכל רגע.", "CARVIO keeps looking for you while you are away. We only email you after you confirm, and you can stop any time.")}</p>
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className="min-h-11 rounded-xl bg-teal-700 px-3 font-bold text-white" onClick={() => { emitProductEvent("job_alert_join_clicked", { method: "edit_preferences" }); setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false); }}>{t("עדכנו אותי במשרות חדשות", "Send me new jobs")}</button>
-      <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { dismissOffer(); setContextChoice("closed"); }}>{t("סגירה", "Dismiss")}</button>
+  if (contextOffer && contextChoice !== "open") return <section ref={contextCard} data-post-search-alert data-radar-offer={offerCopy.state} data-radar-offer-count={offerCopy.direct} className="mx-auto my-4 grid max-w-5xl gap-2 rounded-2xl border border-teal-300 bg-[#f0fdfa] p-4 text-[#134e4a] sm:p-5" aria-label={t("התראות אחרי חיפוש", "Alerts after search")}>
+    <h2 className="flex items-start gap-2 break-words text-lg font-extrabold"><Bell aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-[#0f766e]" /><span>{offerCopy.headline}</span></h2>
+    <p>{offerCopy.ask}</p>
+    {criteriaSource !== "none" && <p data-radar-offer-criteria className="w-fit max-w-full break-words rounded-lg bg-white/80 px-3 py-2 text-sm font-bold"><bdi>{draft.role || profile.role}</bdi>{draft.city || profile.location ? <> · <bdi>{draft.city || profile.location}</bdi></> : null}{(draft.country || profile.country) ? <> · <bdi>{he && (draft.country || profile.country).trim().toLowerCase() === "israel" ? "ישראל" : draft.country || profile.country}</bdi></> : null}</p>}
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="min-h-11 rounded-xl bg-[#0f766e] px-4 font-bold text-white" onClick={openRadarOffer}>{offerCopy.cta}</button>
+      <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { dismissOffer(); setContextChoice("closed"); }}>{t("לא תודה", "No thanks")}</button>
     </div>
+    <p className="text-xs leading-5 text-[#526b63]">{offerCopy.support}</p>
   </section>;
   if (contextOffer && active && message) return <p role="status" data-post-search-alert-saved className="mx-auto my-4 max-w-5xl rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]">{message}</p>;
   const firstReport = ready && hasUser && hasPreferences && active && !editing && !historyError && recent.length === 0;
