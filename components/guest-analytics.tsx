@@ -94,6 +94,13 @@ export function GuestAnalytics(){
    })();
    return true;
   };
+  // One row per visitor per UTC day, written by the server, so a returning signed-in account is
+  // countable in the days after signup. Fired only when this load is not the sign-in itself: the
+  // linking call already writes the completion row.
+  const signedVisit=()=>{
+   if(process.env.NEXT_PUBLIC_GUEST_IDENTIFY_ENABLED!=="true"||process.env.NEXT_PUBLIC_CARVIO_SIGNED_VISIT_ENABLED!=="true")return;
+   void fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"signed_visit"}),keepalive:true}).catch(()=>{});
+  };
   const apply=(signedIn:boolean)=>{
    if(disposed)return;const entering=mode!=="guest";
    // A full-page return from the auth callback (Google OAuth or an email link) mounts already
@@ -104,7 +111,7 @@ export function GuestAnalytics(){
    if(ready&&entering){
     if(advancedEntry)try{readActivity();}catch{clock=null;activeSession=null;}
     delivery.enqueue("guest_visit",advancedEntry?{entry:advancedEntry}:{},activeSession||undefined);schedule();
-   } else if(signedIn){clock=null;activeSession=null;try{storage.removeItem(activeKey);}catch{}}
+   } else if(signedIn){clock=null;activeSession=null;try{storage.removeItem(activeKey);}catch{}if(!linking)signedVisit();}
 
   };
   const initial=authRevision;
