@@ -42,7 +42,10 @@ export async function POST(request:NextRequest){
  // #191 follow-up: link the guest visit to the account that just signed in, so a signup can be
  // attributed to the channel that produced it. Off until CARVIO_GUEST_IDENTIFY_ENABLED is set.
  if(Object.hasOwn(input,"action")){
-  if(input.action!=="identify")return reply(400);
+  // identify links the visitor to the account that just signed in; signed_visit records that a
+  // signed-in account came back on a later day. Both are server-side rows, never client events.
+  const action=input.action;
+  if(action!=="identify"&&action!=="signed_visit")return reply(400);
   if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true")return reply(404);
   if(Object.keys(input).length!==1)return reply(400);
   try{
@@ -60,7 +63,7 @@ export async function POST(request:NextRequest){
    if(!visitor)return reply(200,{linked:false,skipped:"no-guest-cookie"});
    const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
    const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
-    p_guest:visitor.id,p_action:"identify",p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
+    p_guest:visitor.id,p_action:action,p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
     ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
    }, userToken);
    if(!upstream.ok)return reply(503);
@@ -135,4 +138,3 @@ export async function POST(request:NextRequest){
   return response;
  }catch{return reply(503);}
 }
-
