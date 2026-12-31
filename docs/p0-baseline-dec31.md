@@ -126,9 +126,20 @@ to save to signup, cannot be computed end to end from that table today.
 - `returned_from_employer` exists as `search_return_observed` and is recorded (3 events on 30 Dec).
 - `application_confirmed` is deliberately absent: a click to an employer site is not an
   application, and nothing in the product confirms one today.
-- Unique UTM content per LinkedIn comment: `utm_content` is stored today, through the exact
-  allowlist in `lib/analytics-campaigns.ts` and `advanced_campaign_labels`, and surfaces per day in
-  `daily_traffic_summary.tagged_content`. But LinkedIn has exactly two allowed content values,
-  `comment` and `post`, so every comment shares one label and no comment can be told from another.
-  Per-comment attribution needs one allowlist row per comment; that is a data change, not a schema
-  change.
+- Unique UTM content per LinkedIn comment: the tagged link path works end to end on the current
+  domain. `lib/analytics-campaigns.ts` holds the exact allowed tuples, `advanced_campaign_labels`
+  holds them as rows, and a tagged visit lands in `advanced_visit_facts.campaign_key`: 10 visits on
+  30 Dec, 6 on `linkedin/organic_social/carvio_p0/comment` (campaign key 1) and 4 on `.../post`
+  (key 2), none of them test rows. What does not exist is uniqueness per comment: those are the
+  only two LinkedIn content values allowed, so every comment shares one label and no comment can be
+  told from another. Per-comment attribution needs one allowlist row per comment; that is a data
+  change, not a schema change.
+- The per-day tagged columns in `daily_traffic_summary` (`tagged_source`, `tagged_medium`,
+  `tagged_campaign`, `tagged_content`) are never populated: 0 of its 59 rows carry a value. Per-day
+  tagged reporting has to read `advanced_visit_facts` instead.
+- The daily aggregate tables stop at 29 Dec: `daily_traffic_summary`, `conversion_funnel`,
+  `user_retention_metrics` and `daily_growth_summary` all have 29 Dec as their last report day, so
+  30 Dec has no daily aggregate row at all. Those tables are filled by the external 22:00 report
+  process, not by anything in this repository, and no `cron.job` entry refreshes them; the three
+  cron jobs that exist only dispatch Job Radar and prune trust rows. That is a real hole in the
+  daily report and it is not caused by anything in this change.
