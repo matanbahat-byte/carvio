@@ -63,6 +63,34 @@ sf_metric as (
     count(*) filter (where d between current_date - 7 and current_date - 1 and direct_count = 0 and related_count > 0),
     count(*) filter (where d between current_date - 14 and current_date - 8 and direct_count = 0 and related_count > 0) from sf
 ),
+av as (
+  -- Email verification is a fact in auth, not a client event: the confirmed timestamp is the
+  -- moment the person clicked the link, so it is the honest source for the funnel's email stage.
+  select (email_confirmed_at at time zone 'Asia/Jerusalem')::date as d
+  from auth.users where email_confirmed_at is not null
+),
+av_metric as (
+  select 'email_verified' as metric,
+    count(*) filter (where d = current_date) today,
+    count(*) filter (where d = current_date - 1) yesterday,
+    count(*) filter (where d between current_date - 7 and current_date - 1) last7,
+    count(*) filter (where d between current_date - 14 and current_date - 8) prev7
+  from av
+),
+rs as (
+  -- A Radar subscription is a consent row, not an event. enabled + consented_at is the moment the
+  -- person agreed, which is what the funnel's subscription stage means.
+  select (consented_at at time zone 'Asia/Jerusalem')::date as d
+  from public.job_radar_preferences where consented_at is not null and enabled
+),
+rs_metric as (
+  select 'radar_subscriptions' as metric,
+    count(*) filter (where d = current_date) today,
+    count(*) filter (where d = current_date - 1) yesterday,
+    count(*) filter (where d between current_date - 7 and current_date - 1) last7,
+    count(*) filter (where d between current_date - 14 and current_date - 8) prev7
+  from rs
+),
 radar as (
   select 'radar_enabled_now' as metric,
     (select count(*) from public.job_radar_preferences where enabled) today,
@@ -79,7 +107,11 @@ rows as (
   union all
   select 'search', metric, today, yesterday, last7, prev7 from sf_metric
   union all
+  select 'account', metric, today, yesterday, last7, prev7 from av_metric
+  union all
   select 'radar', metric, today, yesterday, last7, prev7 from radar
+  union all
+  select 'radar', metric, today, yesterday, last7, prev7 from rs_metric
 )
 select section, metric, coalesce(today,0) as today, coalesce(yesterday,0) as yesterday,
        coalesce(last7,0) as last7, coalesce(prev7,0) as prev7
