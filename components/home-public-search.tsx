@@ -20,6 +20,7 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
   const t = (a: string, b: string) => he ? a : b;
   const [inventory, setInventory] = useState<JobInventorySummary | null>(null);
   const [needCountry, setNeedCountry] = useState(false);
+  const [needRole, setNeedRole] = useState(false);
   const place = useRef<HTMLSelectElement>(null);
   const countryTouched = useRef(false);
   const suggestions = useId();
@@ -37,14 +38,16 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
     <PublicSearchForm surface="home" className="p0-search-form" countries={{}} cities={cities} hasExplicitSearch={false} resumeLabel={t('המשך החיפוש האחרון', 'Continue your last search')}>
       <input type="hidden" name="lang" value={language} />
       <label className="p0-role">{t('איזה תפקיד אתם מחפשים?', 'What role are you looking for?')}
-        <input name="q" type="search" list={suggestions} required maxLength={80} autoComplete="off" placeholder={t('למשל: מנהל מוצר', 'e.g. Product Manager')} />
+        <input name="q" type="search" list={suggestions} required maxLength={80} autoComplete="off" placeholder={t('למשל: מנהל מוצר', 'e.g. Product Manager')} className={needRole ? 'border-[#a3271f]' : undefined} aria-invalid={needRole || undefined} aria-describedby={needRole ? 'home-role-error' : undefined} onChange={() => { if (needRole) setNeedRole(false); }} onInvalid={event => { event.preventDefault(); setNeedRole(true); }} />
+        {needRole && <span id="home-role-error" role="alert" className="mt-1 block text-[.78rem] font-[650] leading-[1.3] text-[#a3271f]">{t('כתבו תפקיד כדי להתחיל לחפש.', 'Type a role to start searching.')}</span>}
       </label>
       <datalist id={suggestions}>{roleSuggestions.flatMap(([en, local]) => [en, local]).map(role => <option key={role} value={role} />)}</datalist>
       <label>{t('מדינה', 'Country')}
-        <select ref={place} name="country" required defaultValue={he ? 'Israel' : ''} onInvalid={() => setNeedCountry(true)} onChange={() => { countryTouched.current = true; setNeedCountry(false); }}>
+        <select ref={place} name="country" required defaultValue={he ? 'Israel' : ''} className={needCountry ? 'border-[#a3271f]' : undefined} aria-invalid={needCountry || undefined} aria-describedby={needCountry ? 'home-country-error' : undefined} onInvalid={event => { event.preventDefault(); setNeedCountry(true); }} onChange={() => { countryTouched.current = true; setNeedCountry(false); }}>
           <option value="">{t('בחרו מדינה', 'Choose')}</option>
           {countryOptions.map(country => <option key={country} value={country}>{countryLabel(country, language).replace(/^[\u{1F1E6}-\u{1F1FF}]{2} /u, "")}</option>)}
         </select>
+        {needCountry && <span id="home-country-error" role="alert" className="mt-1 block text-[.78rem] font-[650] leading-[1.3] text-[#a3271f]">{t('בחרו מדינה כדי להתחיל לחפש.', 'Choose a country to start searching.')}</span>}
       </label>
       <label>{t('עיר (לא חובה)', 'City (optional)')}
         <input name="city" list={citySuggestions} maxLength={80} autoComplete="off" placeholder={t('למשל: תל אביב', 'e.g. Tel Aviv')} />
@@ -53,7 +56,6 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
       <button className="welcome-search-primary" type="submit" data-landing-action="search"><Search size={19} aria-hidden="true" />{t('חיפוש משרות', 'Search jobs')}</button>
     </PublicSearchForm>
     <p className="p0-search-note">{t('אפשר לחפש בלי הרשמה.', 'No account needed to search.')}</p>
-    {needCountry && <p className="p0-search-note text-[#a3271f] font-[650]" role="alert">{t('בחרו מדינה כדי להתחיל לחפש.', 'Choose a country to start searching.')}</p>}
     <HomeProductDemo language={language} />
     {inventory && <p className="p0-index-note" data-home-inventory>
       {t(`${inventory.jobs.toLocaleString(locale)} משרות מ-${inventory.companies.toLocaleString(locale)} חברות במאגר הישראלי`, `${inventory.jobs.toLocaleString(locale)} jobs from ${inventory.companies.toLocaleString(locale)} companies in the Israel index`)}
