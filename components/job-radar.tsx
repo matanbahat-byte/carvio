@@ -10,6 +10,7 @@ import { WelcomeAccountAccess } from "@/components/cloud-account";
 import { JobRadarFirstReport } from "@/components/job-radar-first-report";
 import { radarNextRun, radarNextRunLabel } from "@/lib/job-radar-next";
 import { radarOfferCopy } from "@/lib/radar-offer-copy";
+import { readAlertOffer, shouldOfferAlert, alertOfferDeclinedValue, ALERT_OFFER_KEY } from "@/lib/alert-offer-guard";
 import { Bell } from "lucide-react";
 
 const SEEN = "carvio.job-radar.offered.v1";
@@ -155,7 +156,13 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     finally { if(version===generation.current)setBusy(false); }
   }
 
-  function dismissOffer() { emitProductEvent("job_alert_offer_dismissed", { method: "maybe_later" }); setOffer(false); }
+  function dismissOffer() {
+    emitProductEvent("job_alert_offer_dismissed", { method: "maybe_later" });
+    // Remember it on this device: the button used to change component state only, so the next
+    // search asked the same person again.
+    try { window.localStorage.setItem(ALERT_OFFER_KEY, alertOfferDeclinedValue()); setOfferSuppressed(true); } catch { /* the offer simply stays visible */ }
+    setOffer(false);
+  }
 
   async function joinFromOffer() {
     if (!hasUser) { emitProductEvent("job_alert_join_clicked", { method: "sign_in_required" }); if (draft.role.trim() && draft.country.trim()) { try { localStorage.setItem(ALERT_PENDING_KEY, JSON.stringify({ role: draft.role, country: draft.country, city: draft.city, frequency: ONE_CLICK_ALERT_FREQUENCY })); setMessage(t("שמרנו את הבחירה במכשיר הזה. התחברו עם מייל מאומת כדי לאשר, ונחזיר אתכם לאישור.", "We saved your choice on this device. Sign in with a verified email to confirm, and we will bring you back to confirm.")); } catch { /* Sign-in still works; the form is just not prefilled. */ } } setEditing(true); return; }
@@ -172,7 +179,14 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
     else emitProductEvent("radar_offer_clicked", { method: offerCopy.state, count: offerCopy.direct });
     setContextChoice("open"); setDraft(preferences(profile)); setEditing(true); setAgreed(false);
   };
-  const contextVisible = contextOffer && ready && !active && contextChoice !== "closed";
+  // A person who already said "no thanks" is left alone for a while; the manage-alerts control
+  // stays available for anyone who changes their mind.
+  const [offerSuppressed, setOfferSuppressed] = useState(false);
+  useEffect(() => {
+    if (!contextOffer) return;
+    try { setOfferSuppressed(!shouldOfferAlert(readAlertOffer(window.localStorage))); } catch { /* offer stays visible */ }
+  }, [contextOffer]);
+  const contextVisible = contextOffer && ready && !active && !offerSuppressed && contextChoice !== "closed";
   useEffect(() => {
     if (!contextVisible || offered.current || !contextCard.current || !("IntersectionObserver" in window)) return;
     const observer = new IntersectionObserver(([entry]) => {
