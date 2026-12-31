@@ -149,3 +149,5 @@ export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedOb
  },[submittedAt, resultsKind,proof,indexedObserved]);
  return returnedAt ? <ReturnPrompt openedAt={returnedAt} onDone={()=>setReturnedAt(null)} /> : null;
 }
+
+// Preview verification branch: no behaviour change.
