@@ -59,3 +59,14 @@ test('the existing twelve tag sets are untouched', () => {
     ['linkedin', 'organic_social', '7min_reset', 'carousel'],
   ]);
 });
+
+test('each LinkedIn comment has its own label, and an unlisted number is rejected', () => {
+  const first = allowlistedCampaign('?utm_source=linkedin&utm_medium=organic_social&utm_campaign=carvio_p0&utm_content=comment_01');
+  const second = allowlistedCampaign('?utm_source=linkedin&utm_medium=organic_social&utm_campaign=carvio_p0&utm_content=comment_02');
+  assert.equal(first?.content, 'comment_01');
+  assert.equal(second?.content, 'comment_02');
+  assert.notEqual(first?.content, second?.content);
+  assert.equal(allowlistedCampaign('?utm_source=linkedin&utm_medium=organic_social&utm_campaign=carvio_p0&utm_content=comment')?.content, 'comment');
+  assert.equal(allowlistedCampaign('?utm_source=linkedin&utm_medium=organic_social&utm_campaign=carvio_p0&utm_content=comment_99'), null);
+  assert.equal(allowlistedCampaign('?utm_source=linkedin&utm_medium=organic_social&utm_campaign=carvio_p0&utm_content=comment_free_text'), null);
+});
