@@ -42,9 +42,9 @@ function ReturnPrompt({ openedAt, onDone }: { openedAt: number; onDone: () => vo
  };
  return (
   <div ref={card} data-employer-return-prompt dir={hebrew ? "rtl" : "ltr"}
-   className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg sm:inset-x-auto sm:end-4 sm:bottom-4 sm:w-80">
+   className="relative mx-auto mt-3 flex w-full max-w-5xl flex-wrap items-center gap-2 rounded-xl border border-teal-200 bg-white/95 px-3 py-2 shadow-sm">
    <p className="text-sm font-medium text-neutral-900">{hebrew ? "הגשת מועמדות למשרה?" : "Did you apply?"}</p>
-   <div className="mt-2 flex flex-wrap gap-2">
+   <div className="flex flex-wrap gap-2 ms-auto">
     <button type="button" data-employer-return-applied onClick={() => answer("employer_return_applied_self_reported")}
      className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white">
      {hebrew ? "כן, הגשתי" : "Yes, I applied"}
@@ -59,7 +59,7 @@ function ReturnPrompt({ openedAt, onDone }: { openedAt: number; onDone: () => vo
     </button>
    </div>
    <button type="button" onClick={onDone} aria-label={hebrew ? "סגירה" : "Dismiss"}
-    className="absolute end-2 top-2 text-neutral-400 hover:text-neutral-700">×</button>
+    className="ms-1 rounded-lg px-1.5 py-0.5 text-neutral-400 hover:text-neutral-700">×</button>
   </div>
  );
 }
@@ -149,5 +149,3 @@ export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedOb
  },[submittedAt, resultsKind,proof,indexedObserved]);
  return returnedAt ? <ReturnPrompt openedAt={returnedAt} onDone={()=>setReturnedAt(null)} /> : null;
 }
-
-// Preview verification branch: no behaviour change.
