@@ -21,7 +21,8 @@ test('the home search form submits to /find as the home surface', () => {
 });
 
 test('an empty country explains itself instead of silently blocking the search', () => {
-  assert.match(home, /onInvalid=\{\(\) => setNeedCountry\(true\)\}/);
+  // preventDefault suppresses the browser's own bubble, which speaks the browser's language.
+  assert.match(home, /onInvalid=\{event => \{ event\.preventDefault\(\); setNeedCountry\(true\); \}\}/);
   assert.match(home, /role="alert"[\s\S]{0,160}בחרו מדינה כדי להתחיל לחפש/);
   assert.match(home, /Choose a country to start searching\./);
 });
