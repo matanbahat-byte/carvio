@@ -98,7 +98,7 @@ export function GuestAnalytics(){
   // countable in the days after signup. Fired only when this load is not the sign-in itself: the
   // linking call already writes the completion row.
   const signedVisit=()=>{
-   if(process.env.NEXT_PUBLIC_GUEST_IDENTIFY_ENABLED!=="true")return;
+   if(process.env.NEXT_PUBLIC_GUEST_IDENTIFY_ENABLED!=="true"||process.env.NEXT_PUBLIC_CARVIO_SIGNED_VISIT_ENABLED!=="true")return;
    void fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"signed_visit"}),keepalive:true}).catch(()=>{});
   };
   const apply=(signedIn:boolean)=>{
