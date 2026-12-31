@@ -55,9 +55,10 @@ export const RADAR_FILL_TARGET = 3;
 // Last-resort tier (owner steering 2026-12-31): a due subscriber still gets an email that day even when the
 // Radar boards hold nothing for their role, because a silent skip costs more than an inexact suggestion.
 // The extra jobs come from the published site index, and only from providers the owner has approved for
-// email. That list is deliberately empty here: widening the email source is the owner's decision, not a
-// code default, so this tier stays inert until he names the providers.
-export const RADAR_EMAIL_FALLBACK_PROVIDERS: readonly string[] = [];
+// email. Owner-approved 2026-12-31 ("Job Radar: when there is no match, complete jobs from Greenhouse and
+// Lever, so every subscriber gets an email"): greenhouse and lever. The other index providers stay out
+// until they are named, and the email renderer cannot link them yet either.
+export const RADAR_EMAIL_FALLBACK_PROVIDERS: readonly string[] = ['greenhouse','lever'];
 export const RADAR_LAST_RESORT_TARGET = 2;
 let emailFallbackJobs: readonly PublicJob[] = [];
 export function configureRadarEmailFallback(jobs: readonly PublicJob[] | null | undefined): void {
@@ -409,7 +410,16 @@ export function selectRadarJobs(input: {
         if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
         fallback.push({ ...job, matchQuality: 'close' });
       }
-      fallback.sort((a,b) => Date.parse(b.postedAt!) - Date.parse(a.postedAt!) || a.id.localeCompare(b.id));
+      // Rank by the same bilingual role families the close pass uses, then by recency. A title that carries
+      // no family term still gets through, because the owner's rule is that a due subscriber always gets an
+      // email; the ranking only decides which eligible jobs come first.
+      const fallbackTerms = p.role.split(/[,;]/).map(part => part.trim()).filter(Boolean)
+        .flatMap(role => CLOSE_ROLE_FAMILIES[normalized(role)] || []);
+      const relevance = (job: PublicJob) => {
+        const title = job.title.toLowerCase();
+        return fallbackTerms.filter(term => title.includes(term)).length;
+      };
+      fallback.sort((a,b) => relevance(b) - relevance(a) || Date.parse(b.postedAt!) - Date.parse(a.postedAt!) || a.id.localeCompare(b.id));
       for (const job of fallback) {
         const key = radarJobUrlKey(job.url);
         if (ids.has(job.id) || urls.has(key)) continue;
