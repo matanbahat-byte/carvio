@@ -5,7 +5,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {createRadarWorker} from '../lib/job-radar-worker.ts';
 import {runRadarBatch} from '../lib/job-radar-runner.ts';
-import {radarDueToday,radarWindowState,radarJerusalemDate} from '../lib/job-radar-schedule.ts';
+import {radarDueToday,radarWindowState,radarJerusalemDate,radarLaterDispatchTickRemains} from '../lib/job-radar-schedule.ts';
 import {assessRadarWatchdog} from '../lib/job-radar-watchdog.ts';
 import {classifyRadarRun} from '../lib/job-radar-run-outcome.ts';
 const PROD_URL='https://uvaurzhmziscgfqbgopt.supabase.co';
@@ -49,7 +49,7 @@ if(watchdog){
 // Dry run never instantiates Gmail transport, never refreshes OAuth and never publishes catalog rows.
 const worker=dryRun?createRadarWorker(client):createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress});
 const summary=await runRadarBatch({userIds:ids,dispatch:id=>worker.dispatch(id,dryRun?'dry-run':'live'),maxSends:Number(process.env.RADAR_MAX_SENDS_PER_RUN)||25,throttleMs:Number(process.env.RADAR_THROTTLE_MS)||3000});
-const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,summary});
+const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,laterTickRemains:radarLaterDispatchTickRemains(now),summary});
 // No recipient, account ID, subject, body or token is logged.
 console.log(JSON.stringify({mode:dryRun?'dry-run':'live',eligible:ids.length,dueToday,windowState,outcome,...summary}));
 if(outcome==='send_failed')process.exit(1);
