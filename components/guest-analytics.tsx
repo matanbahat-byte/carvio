@@ -10,6 +10,7 @@ import {validateWorkspaceSearch} from "@/lib/workspace-search-transport";
 import {entryTransport} from "@/lib/advanced-entry-transport";
 import {browserAllowsAdvancedSearch,searchTransportProof} from "@/lib/search-analytics-transport";
 import {ANALYTICS_FLUSH_CHANNEL,PRODUCT_EVENT_CHANNEL} from "@/lib/product-analytics";
+import {GUEST_IDENTIFY_KEY,guestIdentifyDelayMs,guestIdentifyOutcome,readGuestIdentifyBudget,recordGuestIdentifyAttempt,shouldRetryGuestIdentify,type GuestIdentifyBudget,type GuestIdentifyOutcome} from "@/lib/guest-identify-retry";
 export function GuestAnalytics(){
  useEffect(()=>{
   if(process.env.NEXT_PUBLIC_GUEST_ANALYTICS_ENABLED!=="true"||new URLSearchParams(location.search).get("demo")==="1"||navigator.doNotTrack==="1")return;
@@ -82,15 +83,32 @@ export function GuestAnalytics(){
    for(const type of interactions)window.addEventListener(type,activeInput,{passive:true});
   }
   let authRevision=0;
+  let identifyTimer:ReturnType<typeof setTimeout>|undefined;
   const identify=()=>{
    // Send what is still pending first, then ask the server to link this visitor to the account that
    // just signed in. Best effort: a failure never blocks sign-in, and pending events are discarded
    // afterwards exactly as they are today.
    if(process.env.NEXT_PUBLIC_GUEST_IDENTIFY_ENABLED!=="true")return false;
+   // A call that lands before the session or the visitor cookie is ready is lost for good, and the
+   // signup keeps no channel. The budget lets the next signed-in loads try again, and stops as soon
+   // as the server answers definitively.
+   let budget:GuestIdentifyBudget;
+   try{budget=readGuestIdentifyBudget(window.localStorage);}catch{budget={attempts:0,at:0,done:false};}
+   if(!shouldRetryGuestIdentify(budget))return false;
    void (async()=>{
     try{await delivery.flush();}catch{}
-    try{await fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"identify"}),keepalive:true});}catch{}
-    delivery.setEnabled(false,true);
+    let outcome:GuestIdentifyOutcome="retry";
+    try{
+     const response=await fetch("/api/guest-events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"identify"}),keepalive:true});
+     outcome=guestIdentifyOutcome({ok:response.ok,status:response.status,body:await response.json().catch(()=>null)});
+    }catch{outcome="retry";}
+    let next:GuestIdentifyBudget;
+    try{
+     next=recordGuestIdentifyAttempt(budget,outcome);
+     window.localStorage.setItem(GUEST_IDENTIFY_KEY,JSON.stringify(next));
+    }catch{next=recordGuestIdentifyAttempt(budget,"final");}
+    if(outcome==="retry"&&shouldRetryGuestIdentify(next)&&!disposed)identifyTimer=setTimeout(()=>{identifyTimer=undefined;identify();},guestIdentifyDelayMs(next.attempts));
+    else delivery.setEnabled(false,true);
    })();
    return true;
   };
@@ -107,6 +125,10 @@ export function GuestAnalytics(){
    // signed in with mode still "pending", so a guest-to-signed transition never happens; link
    // on that first signed-in mount too. The route ignores the call when no guest cookie exists.
    const linking=signedIn&&(mode==="guest"||mode==="pending")&&identify();
+   // A browser that signed in elsewhere comes back with no guest cookie at all, and a call that ran
+   // before the cookie was readable has already failed. Both are retried here, on the first signed-in
+   // loads only, until the budget runs out.
+   if(signedIn&&!linking)identify();
    mode=signedIn?"signed":"guest";ready=!signedIn;delivery.setEnabled(ready,signedIn&&!linking);
    if(ready&&entering){
     if(advancedEntry)try{readActivity();}catch{clock=null;activeSession=null;}
@@ -119,7 +141,7 @@ export function GuestAnalytics(){
    void supabase.auth.getSession().then(({data,error})=>{if(authRevision===initial&&!error)apply(Boolean(data.session));}).catch(()=>{});
   }else apply(false);
   const listener=supabase?.auth.onAuthStateChange((_event,session)=>{authRevision++;apply(Boolean(session));});
-  return ()=>{disposed=true;if(timer)clearTimeout(timer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);window.removeEventListener(ANALYTICS_FLUSH_CHANNEL,onFlush);listener?.data.subscription.unsubscribe();
+  return ()=>{disposed=true;if(timer)clearTimeout(timer);if(identifyTimer)clearTimeout(identifyTimer);window.removeEventListener(PRODUCT_EVENT_CHANNEL,onEvent);window.removeEventListener("pagehide",pagehide);window.removeEventListener(ANALYTICS_FLUSH_CHANNEL,onFlush);listener?.data.subscription.unsubscribe();
    if(activeTimer!==null)window.clearInterval(activeTimer);
    document.removeEventListener("visibilitychange",activeChange);window.removeEventListener("focus",activeChange);window.removeEventListener("blur",activeChange);
    for(const type of interactions)window.removeEventListener(type,activeInput);
