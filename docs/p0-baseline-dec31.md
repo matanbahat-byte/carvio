@@ -137,9 +137,11 @@ to save to signup, cannot be computed end to end from that table today.
 - The per-day tagged columns in `daily_traffic_summary` (`tagged_source`, `tagged_medium`,
   `tagged_campaign`, `tagged_content`) are never populated: 0 of its 59 rows carry a value. Per-day
   tagged reporting has to read `advanced_visit_facts` instead.
-- The daily aggregate tables stop at 29 Dec: `daily_traffic_summary`, `conversion_funnel`,
-  `user_retention_metrics` and `daily_growth_summary` all have 29 Dec as their last report day, so
-  30 Dec has no daily aggregate row at all. Those tables are filled by the external 22:00 report
-  process, not by anything in this repository, and no `cron.job` entry refreshes them; the three
-  cron jobs that exist only dispatch Job Radar and prune trust rows. That is a real hole in the
-  daily report and it is not caused by anything in this change.
+- Every aggregate the report reads is a **view**, not a table, and each view emits only days that
+  are marked in `carvio_telemetry.advanced_coverage`. That table holds 29 Dec only, marked by hand
+  (streams entry, search, funnel), so 30 Dec produces no rows anywhere even though all of its facts
+  are present: 111 visit facts, 23 search facts and 58 funnel facts for that day. Nothing was lost,
+  and the external 22:00 report is not the writer of these views; the missing piece is the coverage
+  mark itself. `supabase/migrations/20261231180000_daily_coverage_marking.sql` adds a guarded
+  function that marks a completed day for the three streams with a real fact source, and
+  deliberately schedules nothing.
