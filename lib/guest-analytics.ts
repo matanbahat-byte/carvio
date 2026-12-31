@@ -6,7 +6,7 @@ import { searchTransportProof } from "./search-analytics-transport.ts";
 
 // Reuses PR #145's strict event boundary; only coarse funnel fields survive.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const events = new Set(["guest_visit","search_submitted","search_opened_by_source","return_visit","search_return_observed","job_link_pasted","job_link_review_started","opportunity_saved","first_meaningful_action","career_tool_opened","landing_cta_clicked","guest_activity_heartbeat","search_started","search_results_viewed","job_opened","signup_cta_viewed","signup_cta_clicked","signup_started","job_unsaved","signup_offer_dismissed","radar_offer_impression","radar_offer_clicked"]);
+const events = new Set(["guest_visit","search_submitted","search_opened_by_source","return_visit","search_return_observed","job_link_pasted","job_link_review_started","opportunity_saved","first_meaningful_action","career_tool_opened","landing_cta_clicked","guest_activity_heartbeat","search_started","search_results_viewed","job_opened","signup_cta_viewed","signup_cta_clicked","signup_started","job_unsaved","signup_offer_dismissed","radar_offer_impression","radar_offer_clicked","employer_return_prompt_shown","employer_return_applied_self_reported","employer_return_not_yet","employer_return_saved"]);
 const sources = new Set(["linkedin","indeed","google","company","company-careers"]);
 const methods = new Set(["public_search","visibility_after_source_click","cv","outreach","interview","job_saved","standard","broadened","google","email_link","job_link_field"]);
 export function validateGuestEvent(input: unknown) {
