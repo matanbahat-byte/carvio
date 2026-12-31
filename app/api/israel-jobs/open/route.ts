@@ -10,7 +10,33 @@ import { ashbyEndpoint, parseAshbyJobs } from '@/lib/ashby-jobs';
 import { comeetCareersUrl, parseComeetJobs } from '@/lib/comeet-jobs';
 import { israelJobsIndex } from '@/lib/israel-jobs-data';
 import { normalizePublicBoardJobs, publicBoardEndpoint } from '@/lib/free-job-sources';
+import { guestGateway, guestGatewayRpc } from '@/lib/guest-gateway';
+import { guestRateKey, verifiedGuestCookie } from '@/lib/guest-cookie';
+import { countryFromEdge } from '@/lib/country-activity';
 export const maxDuration = 15;
+
+/**
+ * Records the employer exit, then redirects.
+ *
+ * The row is written by the collector, server-side, so it survives the navigation and does not
+ * depend on JavaScript. It is best effort in the strict sense: a collector that is slow, refused or
+ * misconfigured must never delay or break the redirect a visitor asked for.
+ */
+async function redirectToEmployer(request: Request, url: string, headers: Record<string, string>) {
+  const config = guestGateway();
+  const visitor = config ? verifiedGuestCookie(config.secret, request.headers.get('cookie')?.match(/(?:^|;\s*)carvio_guest=([^;]+)/)?.[1]) : null;
+  if (config && visitor) {
+    const ip = request.headers.get('x-vercel-forwarded-for') || 'unknown';
+    const geoEnabled = process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED === 'true';
+    try {
+      await guestGatewayRpc(config, geoEnabled ? 'carvio_collect_guest_country' : 'carvio_collect_guest', {
+        p_guest: visitor.id, p_action: 'employer_open', p_events: [], p_ip: guestRateKey(config.secret, ip), p_test: config.isTest, p_expected: null,
+        ...(geoEnabled ? { p_country: countryFromEdge(request.headers, process.env.VERCEL_ENV) } : {}),
+      });
+    } catch { /* Measurement never blocks the redirect. */ }
+  }
+  return new Response(null, { status: 303, headers: { ...headers, Location: url } });
+}
 // Opens an indexed job only after the employer board still lists it. The destination always comes
 // from the live board response, never from browser input or the stored snapshot.
 export async function POST(request: Request) {
@@ -24,7 +50,7 @@ export async function POST(request: Request) {
   const known = israelJobsIndex.jobs.find(j => j.id === id);
   if (known && additionalBoards.includes(id.split(':', 2).join(':'))) {
     try {
-      if (await verifyFeedJob(known)) return new Response(null, { status: 303, headers: { ...headers, Location: known.url } });
+      if (await verifyFeedJob(known)) return redirectToEmployer(request, known.url, headers);
       return html(he, back, 410, he ? 'המשרה אינה זמינה להגשה' : 'Posting unavailable', he ? 'חזרו למשרות דומות.' : 'Return to similar jobs.', headers);
     } catch {
       return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה' : 'Unable to verify posting', he ? 'אפשר לבדוק באתר המעסיק אם המשרה עדיין פתוחה.' : 'Check availability on the employer’s website.', headers, known.url);
@@ -38,7 +64,7 @@ export async function POST(request: Request) {
       const response = await fetch(endpoint, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
       if (!response.ok && response.status !== 404) throw new Error('Unavailable');
       if (response.ok && matchesWorkdayPosting(wd, known, await response.json())) {
-        return new Response(null, { status: 303, headers: { ...headers, Location: known.url } });
+        return redirectToEmployer(request, known.url, headers);
       }
       return html(he, back, 410, he ? 'המשרה אינה זמינה להגשה' : 'Posting unavailable', he ? 'חזרו למשרות דומות.' : 'Return to similar jobs.', headers);
     } catch {
@@ -51,7 +77,7 @@ export async function POST(request: Request) {
       const res = await fetch(comeetCareersUrl(comeet), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CARVIO job index)' } });
       if (!res.ok) throw new Error('unavailable');
       const live = parseComeetJobs(comeet, await res.text()).jobs.find(j => j.id === id);
-      if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+      if (live) return redirectToEmployer(request, live.url, headers);
       return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
     } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
   }
@@ -61,7 +87,7 @@ export async function POST(request: Request) {
       const res = await fetch(ashbyEndpoint(ashby), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
       if (!res.ok) throw new Error('unavailable');
       const live = parseAshbyJobs(ashby, await res.json()).find(j => j.id === id);
-      if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+      if (live) return redirectToEmployer(request, live.url, headers);
       return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
     } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
   }
@@ -71,7 +97,7 @@ export async function POST(request: Request) {
     const res = await fetch(publicBoardEndpoint(board), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error('unavailable');
     const live = normalizePublicBoardJobs(board, await res.json()).find(j => j.id === id);
-    if (live) return new Response(null, { status: 303, headers: { ...headers, Location: live.url } });
+    if (live) return redirectToEmployer(request, live.url, headers);
     return html(he, back, 410, he ? 'המשרה כבר לא מופיעה באתר החברה' : 'This job is no longer listed by the employer', he ? 'אולי נסגרה. חזרו לתוצאות כדי לראות משרות דומות.' : 'It may have closed. Go back to the results for similar jobs.', headers);
   } catch { return html(he, back, 503, he ? 'לא הצלחנו לבדוק את המשרה כרגע' : 'We could not check this job right now', he ? 'נסו שוב בעוד רגע.' : 'Try again in a moment.', headers); }
 }
