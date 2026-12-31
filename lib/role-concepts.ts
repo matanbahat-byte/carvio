@@ -325,6 +325,46 @@ export function resolveRoleIntent(query: string): RoleIntent {
   return intent;
 }
 
+/**
+ * Business-function words that change the job when they sit in front of a generic role:
+ * "Billing Operations Manager" is not an Operations Manager, "Product Marketing Manager"
+ * is not a Marketing Manager. The list is deliberately short: a word that is part of the
+ * role's own vocabulary (growth for marketing, supply for supply chain) is not here.
+ */
+const DOMAIN_PREFIXES = new Set([
+  "billing", "product", "demand", "venue", "revenue", "partner", "growth",
+  "material", "retention",
+]);
+
+/**
+ * The qualifier the title adds, when the query itself is the bare role and the title puts a
+ * business-function word in front of it. Returns null when the query already carries a
+ * qualifier of its own ("Product Marketing Manager"), so a specific search keeps its matches.
+ */
+function domainPrefix(intent: RoleIntent, titleTokens: readonly string[], concept: RoleConcept): string | null {
+  // An abbreviation carries no words of its own: "HRBP" is "HR Business Partner".
+  if (intent.tokens.length === 1 && intent.query.trim().length <= 5) return null;
+  const core = new Set<string>();
+  for (const group of concept.core) {
+    for (const entry of group) {
+      const normalized = normalizeRoleText(entry);
+      if (normalized && !normalized.includes(" ")) core.add(stemToken(normalized));
+    }
+  }
+  // The query must be the bare role, with no qualifier of its own.
+  const bareQuery = intent.tokens.every(token => core.has(stemToken(token)) || LEVEL_TOKENS[token]);
+  if (!bareQuery) return null;
+  const asked = new Set(intent.tokens.map(stemToken));
+  for (const token of titleTokens) {
+    if (token.length < 4) continue;
+    if (LEVEL_TOKENS[token]) continue;
+    const stem = stemToken(token);
+    if (asked.has(stem) || core.has(stem)) continue;
+    if (DOMAIN_PREFIXES.has(stem)) return token;
+  }
+  return null;
+}
+
 export type TitleMatch = { direct: boolean; related: boolean; reason: string | null; strength: number; vetoTier?: 1 | 2 };
 
 const NO_MATCH: TitleMatch = { direct: false, related: false, reason: null, strength: 0 };
@@ -373,6 +413,10 @@ export function matchTitleToIntent(intent: RoleIntent, title: string, view?: Tit
       const wanted = intent.tokens.filter(token => !LEVEL_TOKENS[token] || LEVEL_KEEP.has(token));
       if (!hebrewQuery && !abbreviation && !wanted.every(token => tokens.some(titleToken => tokenMatches(titleToken, token)))) return NO_MATCH;
     }
+    // A generic query and a title that puts a business-function word in front of the role
+    // name a different job: related, with the reason shown on the card.
+    const prefix = domainPrefix(intent, tokens, concept);
+    if (prefix) return { direct: false, related: true, reason: "word", strength: 1, vetoTier: concept.vetoRelatedTier };
     const exact = normalizedTitle === normalizedQuery || tokensContainPhrase(tokens, intent.tokens.filter(token => !LEVEL_TOKENS[token] || LEVEL_KEEP.has(token)));
     return { direct: true, related: false, reason: null, strength: exact ? 3 : 2 };
   }
