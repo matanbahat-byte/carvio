@@ -72,7 +72,7 @@ rows as (
   select 'guest' section, event_name metric, today, yesterday, last7, prev7 from ev_metric
    where event_name in ('guest_visit','return_visit','search_submitted','job_opened','opportunity_saved',
      'first_meaningful_action','signup_cta_viewed','signup_cta_clicked','signup_started','signup_completed',
-     'signed_visit','employer_site_opened','job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked')
+     'signed_visit','employer_site_opened','job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked','employer_return_prompt_shown','employer_return_applied_self_reported','employer_return_not_yet','employer_return_saved')
   union all
   select 'account', event_name, today, yesterday, last7, prev7 from pe_metric
    where event_name in ('job_alert_offer_shown','job_alert_join_clicked','job_alert_consent_saved','opportunity_saved','application_created')
