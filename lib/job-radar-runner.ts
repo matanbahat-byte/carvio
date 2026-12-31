@@ -6,12 +6,12 @@ export type RunnerOptions = {
   maxSends?: number;            // hard cap on accepted sends per run (default 25, never above 100)
   throttleMs?: number;          // pause after each send attempt (default 3000, never below 1000)
   maxConsecutiveFailures?: number;
-  maxRunMs?: number;            // wall-clock budget per run (default 120000, never below 5000)
+  maxRunMs?: number;            // wall-clock budget per run (default 180000, never below 5000)
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 };
 export const RUNNER_SEND_CAP_MAX = 100;
-export const RUNNER_TIME_BUDGET_DEFAULT_MS = 120000;
+export const RUNNER_TIME_BUDGET_DEFAULT_MS = 180000;
 const FATAL = new Set(['wrong_sender', 'gmail_oauth_missing', 'gmail_oauth_failed', 'gmail_identity_unavailable', 'unsubscribe_required', 'live_disabled']);
 export async function runRadarBatch(options: RunnerOptions) {
   const maxSends = Math.min(Math.max(Math.floor(options.maxSends ?? 25), 1), RUNNER_SEND_CAP_MAX);
