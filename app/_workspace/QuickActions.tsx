@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { CalendarPlus, CheckCircle2, ChevronDown, ChevronRight, Clock3, Cloud, Search } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronRight, Clock3, Search } from "lucide-react";
 
-import { Field, Modal, renderFirstSaveInvite } from "./SharedViews";
+import { Field, Modal } from "./SharedViews";
 import { emptyApplication, formatDate } from "./WorkspaceModel";
 import type { WorkspaceProps } from "./useWorkspace";
 
@@ -41,14 +41,9 @@ export function FirstSavedApplication({ workspace, firstSaveInvite }: FirstSaved
     firstUseSaved && <section data-first-use-saved className="mx-auto my-4 grid max-w-xl gap-3 rounded-2xl border border-teal-200 bg-[#f0fdfa] p-4 text-[#134e4a]">
         <div role="status" className="grid gap-1"><strong className="text-lg">{cloudAccountStatus.email ? (language === "he" ? "המשרה נשמרה למעקב" : "Job saved to tracking") : (language === "he" ? "המשרה נשמרה במכשיר הזה" : "Job saved on this device")}</strong><span className="break-words"><bdi>{firstUseSaved.role}</bdi> · <bdi>{firstUseSaved.company}</bdi></span><span data-testid="capture-saved-status" className="text-sm">{statusLabel(firstUseSaved.status)}</span></div>
         <button type="button" className="primary-button min-h-11 w-fit rounded-xl" onClick={() => { setActiveView("applications"); setWorkspaceApplicationId(firstUseSaved.id); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "למשרה ששמרתי" : "Open the job I saved"}</button>
-        {firstSaveInvite && cloudAccountStatus.configured && <details data-post-save-signup className="group min-w-0">
-          <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-xl border border-teal-700 bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 [&::-webkit-details-marker]:hidden">
-            <Cloud aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>{language === "he" ? "פתיחת חשבון חינם לסנכרון המשרה" : "Create a free account to sync"}</span>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
-          </summary>
-          {renderFirstSaveInvite(workspace, true)}
-        </details>}
+        {/* The offer itself decides between the inline card and the quiet sync line, and it never
+            appears for a signed-in visitor or twice for the same browser. */}
+        {firstSaveInvite}
         <details className="min-h-11"><summary className="cursor-pointer py-3 text-sm underline underline-offset-2">{language === "he" ? "כלים למשרה ששמרתי" : "Tools for this job"}</summary>
           <div className="flex flex-wrap gap-2" data-testid="capture-career-tools">
             <button type="button" className="min-h-11 rounded-xl border border-teal-700 px-3" onClick={() => { openCvSupport(firstUseSaved, true); setFirstUseSaved(null); setFirstSaveInviteId(null); }}>{language === "he" ? "התאמת קורות חיים" : "Match CV"}</button>
