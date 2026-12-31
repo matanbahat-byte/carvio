@@ -201,12 +201,18 @@ const seen = new Set();
 const primary = jobs.filter(j => !additionalBoards.includes(j.id.split(':', 2).join(':')));
 const extra = jobs.filter(j => additionalBoards.includes(j.id.split(':', 2).join(':')));
 jobs.length = 0;
+const extraSet = new Set(extra);
+const seenPostings = new Set();
 for (const job of [...primary, ...extra]) {
-  const keys = [job.id.replace(/^eightfold:nvidia:/, 'workday:nvidia:'), job.url, [job.company,job.title,job.location].map(normalize).join('|')];
-  // An employer feed can repeat a URL for a posting listed in two places. The index is keyed by URL,
-  // so the repeat is dropped here rather than aborting the whole refresh at the duplicate check below.
-  if (keys.some(key => seen.has(key))) continue;
-  keys.forEach(key => seen.add(key));
+  const identity = [job.id.replace(/^eightfold:nvidia:/, 'workday:nvidia:'), job.url];
+  const posting = [job.company,job.title,job.location].map(normalize).join('|');
+  // An employer feed can repeat a URL for one posting listed in two places. The index is keyed by URL, so
+  // the repeat is dropped here instead of aborting the whole refresh at the duplicate check below.
+  if (identity.some(key => seen.has(key))) continue;
+  // An extra feed yields to anything already collected; two board postings may share a title and a city.
+  if (extraSet.has(job) && seenPostings.has(posting)) continue;
+  identity.forEach(key => seen.add(key));
+  seenPostings.add(posting);
   jobs.push(job);
   companies.add(job.company);
 }
