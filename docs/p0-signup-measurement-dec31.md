@@ -61,3 +61,20 @@ an account with no stated benefit. It stays a quiet inline disclosure; nothing i
 ## Rollback
 
 Revert the pull request. Nothing here touches the database, a cron, a flag or an existing event name.
+
+Pull request: #378. Branch: `dev/carvio-dec31-signup-measurement`.
+
+## Update, 31 Dec: the two stages that needed a schema change (#379)
+
+`signup_completed` and `signed_visit` are now in the collector, written server-side only:
+
+- `signup_completed` — one row per visitor, on the identify call that links it to an account created
+  after its first visit.
+- `signed_visit` — one row per visitor per UTC day, from an authenticated page load. D1/D7 are read as
+  `signed_visit` on day +1 and day +7 after each `signup_completed`.
+
+Collection is gated by `CARVIO_SIGNED_VISIT_ENABLED` and `NEXT_PUBLIC_CARVIO_SIGNED_VISIT_ENABLED`,
+both off until deliberately set. The migration is `20261231090000_signed_visit_and_signup_completed.sql`;
+rollback is in its header comment. The privacy page's Measurement section says what this collects:
+whether an account returns in the days after signing up, from a random browser identifier, day level
+only.
