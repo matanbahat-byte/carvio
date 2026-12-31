@@ -193,7 +193,7 @@ test('the new families never outrank or replace a direct match',()=>{
 test('last resort: with no approved email provider nothing is added, so the old contract holds', () => {
   const plumber={...base.subscription,preferences:{...base.subscription.preferences,role:'אינסטלטור',city:''}};
   configureRadarEmailFallback([{id:'greenhouse:acme:900',provider:'greenhouse',company:'Acme',title:'Maintenance Engineer',location:'Tel Aviv, Israel',url:'https://job-boards.greenhouse.io/acme/jobs/900',postedAt:'2026-11-26T00:00:00Z'}]);
-  assert.equal(run([job(1,{title:'Recruitment Manager'})],{subscription:plumber}).jobs.length,0);
+  assert.equal(run([job(1,{title:'Recruitment Manager'})],{subscription:plumber,fallbackProviders:[]}).jobs.length,0);
 });
 
 test('last resort: an approved provider supplies labelled close jobs from the published index', () => {
