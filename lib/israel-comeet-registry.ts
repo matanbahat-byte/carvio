@@ -366,4 +366,5 @@ export const ISRAEL_COMEET_BOARDS: readonly (ComeetBoard & { company: string })[
   { slug: "flo_optics", uid: "EA.00E", company: "Flo-Optics" },
   { slug: "jdc", uid: "f3.004", company: "JDC" },
   { slug: "morning", uid: "67.000", company: "Morning" },
+  { slug: "mccann", uid: "33.00C", company: "McCann" },
 ];
