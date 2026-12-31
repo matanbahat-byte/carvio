@@ -129,4 +129,12 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "escribers", company: "eScribers", provider: "greenhouse" },
   { token: "opswat", company: "OPSWAT", provider: "greenhouse" },
   { token: "biocatch", company: "BioCatch", provider: "lever" },
+  { token: "guardz", company: "Guardz", provider: "greenhouse" },
+  { token: "rws", company: "RWS", provider: "lever" },
+  { token: "Sauce", company: "Sauce", provider: "lever" },
+  { token: "braze", company: "Braze", provider: "greenhouse" },
+  { token: "mediaforceltd", company: "Mediaforce", provider: "greenhouse" },
+  { token: "webbing", company: "Webbing", provider: "greenhouse" },
+  { token: "worldquant", company: "WorldQuant", provider: "greenhouse" },
+  { token: "getwingapp", company: "Wing", provider: "lever" },
 ];
