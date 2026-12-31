@@ -11640,3 +11640,15 @@ html[data-carvio-theme="light"] .insight-donut-core,
 .hebrew-offer { display: flex; align-items: center; justify-content: center; gap: .5rem; width: min(22rem, 100%); margin: .25rem auto 0; padding: .4rem .6rem; border: 1px solid #bddfd6; border-radius: 999px; background: #eaf7f2; }
 .hebrew-offer-link { color: #0f665b; font-size: .87rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .hebrew-offer-close { border: 0; background: transparent; color: #315952; font-size: 1rem; line-height: 1; padding: .1rem .2rem; cursor: pointer; }
+
+/* Phones: lead with the headline and the search box, then the climbing hero.
+   Desktop keeps the illustration between the signup button and the headline. */
+@media (max-width: 767px) {
+  .carvio-welcome .welcome-copy > * { order: 6; }
+  .carvio-welcome .welcome-copy > h1 { order: 1; }
+  .carvio-welcome .welcome-copy > .welcome-value-line { order: 2; }
+  .carvio-welcome .welcome-copy > .p0-search-hero { order: 3; }
+  .carvio-welcome .welcome-copy > .hero-climb { order: 4; }
+  .carvio-welcome .welcome-copy > .p0-cv-entry { order: 5; }
+  .carvio-welcome .p0-search-error { color: #a3271f; font-weight: 650; }
+}
