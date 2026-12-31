@@ -62,4 +62,9 @@ export const ISRAEL_ASHBY_BOARDS: readonly AshbyBoard[] = [
   { token: "camunda", company: "Camunda" },
   { token: "hypercore", company: "Hypercore" },
   { token: "Aquant", company: "Aquant" },
+  { token: "Irregular", company: "Irregular" },
+  { token: "universalagi", company: "Universal AGI" },
+  { token: "Omnea", company: "Omnea" },
+  { token: "ora", company: "Ora" },
+  { token: "Snowflake", company: "Snowflake" },
 ];
