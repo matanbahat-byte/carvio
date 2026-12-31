@@ -1,12 +1,70 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { emitProductEvent } from "@/lib/product-analytics";
 import { PUBLIC_SEARCH_RECEIPT, readPublicSearchReceiptDetails } from "@/lib/public-search-measurement";
 
 import { browserAllowsAdvancedSearch } from "@/lib/search-analytics-transport";
 
 // Only coarse events cross the existing analytics bridge. URLs and criteria stay out.
+
+// The four return-prompt events are gated: they are rejected by the collector until
+// migration 20261231140000_p04_measurement_events.sql is applied, so emission waits for
+// this flag. The prompt itself is not gated; a click before the flag is simply not counted.
+const returnPromptEvents = process.env.NEXT_PUBLIC_CARVIO_P04_RETURN_PROMPT === "true";
+
+function ReturnPrompt({ openedAt, onDone }: { openedAt: number; onDone: () => void }) {
+ const card = useRef<HTMLDivElement | null>(null);
+ const [seen, setSeen] = useState(false);
+ const hebrew = typeof document !== "undefined" && document.documentElement.lang === "he";
+ const elapsed = () => Math.max(0, Math.round((Date.now() - openedAt) / 1000));
+ useEffect(() => {
+  const node = card.current;
+  if (!node || seen) return;
+  if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+  // Shown means actually in view, not merely rendered.
+  const observer = new IntersectionObserver(entries => {
+   if (!entries.some(entry => entry.isIntersecting)) return;
+   setSeen(true);
+   observer.disconnect();
+  });
+  observer.observe(node);
+  return () => observer.disconnect();
+ }, [seen]);
+ useEffect(() => {
+  if (!seen || !returnPromptEvents) return;
+  try { emitProductEvent("employer_return_prompt_shown", { elapsedSeconds: elapsed() }); } catch { /* Analytics is optional. */ }
+ }, [seen]);
+ const answer = (eventName: string) => {
+  if (returnPromptEvents) {
+   try { emitProductEvent(eventName, { elapsedSeconds: elapsed() }); } catch { /* Analytics is optional. */ }
+  }
+  onDone();
+ };
+ return (
+  <div ref={card} data-employer-return-prompt dir={hebrew ? "rtl" : "ltr"}
+   className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg sm:inset-x-auto sm:end-4 sm:bottom-4 sm:w-80">
+   <p className="text-sm font-medium text-neutral-900">{hebrew ? "הגשת מועמדות למשרה?" : "Did you apply?"}</p>
+   <div className="mt-2 flex flex-wrap gap-2">
+    <button type="button" data-employer-return-applied onClick={() => answer("employer_return_applied_self_reported")}
+     className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white">
+     {hebrew ? "כן, הגשתי" : "Yes, I applied"}
+    </button>
+    <button type="button" data-employer-return-not-yet onClick={() => answer("employer_return_not_yet")}
+     className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-800">
+     {hebrew ? "עוד לא" : "Not yet"}
+    </button>
+    <button type="button" data-employer-return-saved onClick={() => answer("employer_return_saved")}
+     className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-800">
+     {hebrew ? "שמרתי למועד אחר" : "Saved for later"}
+    </button>
+   </div>
+   <button type="button" onClick={onDone} aria-label={hebrew ? "סגירה" : "Dismiss"}
+    className="absolute end-2 top-2 text-neutral-400 hover:text-neutral-700">×</button>
+  </div>
+ );
+}
 export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedObserved=false}:{submittedAt: string; proof?:string|null; indexedObserved?:boolean; resultsKind: "indexed" | "external_only"}) {
+ const [returnedAt,setReturnedAt]=useState<number|null>(null);
  useEffect(()=>{
   const store=window.sessionStorage;
   let searchId:string|null=null,resultEventId:string|null=null;
@@ -81,11 +139,13 @@ export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedOb
     if(document.visibilityState==="visible"&&pending==="hidden"){
      store.removeItem("carvio.journey-outbound");
      emitProductEvent("search_return_observed",{method:"visibility_after_source_click"});
+     // Same return, one prompt: the visitor came back from an employer site.
+     setReturnedAt(Date.now());
     }
    }catch{}
   };
   document.addEventListener("click",click);document.addEventListener("visibilitychange",visibility);
   return ()=>{resultsObserver?.disconnect();cardsObserver?.disconnect();document.removeEventListener("visibilitychange",resultsViewed);window.clearTimeout(timer);document.removeEventListener("click",click);document.removeEventListener("visibilitychange",visibility);};
  },[submittedAt, resultsKind,proof,indexedObserved]);
- return null;
+ return returnedAt ? <ReturnPrompt openedAt={returnedAt} onDone={()=>setReturnedAt(null)} /> : null;
 }
