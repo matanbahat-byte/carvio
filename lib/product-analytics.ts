@@ -4,6 +4,7 @@ import { searchTransportProof, type SearchTransportProof } from "./search-analyt
 import { validAcquisitionProperty } from "./acquisition-attribution.ts";
 
 export const PRODUCT_EVENT_CHANNEL = "carvio:product-event";
+export const ANALYTICS_FLUSH_CHANNEL = "carvio:analytics-flush";
 
 export type AnalyticsProperty = string | number | boolean;
 export type AnalyticsProperties = Record<string, AnalyticsProperty>;
@@ -85,4 +86,25 @@ export function emitProductEvent(eventName: string, properties: Record<string, u
   window.dispatchEvent(new CustomEvent(PRODUCT_EVENT_CHANNEL, {
     detail: { eventName, properties: sanitizeAnalyticsProperties(properties), ...(searchProof?{searchProof}:{}),...(workspaceSearch?{workspaceSearch}:{}),...(searchStep?{searchStep}:{}) },
   }));
+}
+
+/**
+ * Ask the guest delivery queue to send what is pending now.
+ *
+ * A sign-in intent is emitted immediately before a full-page redirect to the identity provider
+ * (Google OAuth) or a magic-link round trip. The queue's own flush is scheduled, and its
+ * pagehide flush is best effort, so the last batch - the signup itself - could be lost. Awaiting
+ * this before the redirect makes the intent durable, and it never delays the visitor for longer
+ * than the timeout.
+ */
+export function flushAnalytics(timeoutMs = 600): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => { if (!settled) { settled = true; resolve(); } };
+    try {
+      window.dispatchEvent(new CustomEvent(ANALYTICS_FLUSH_CHANNEL, { detail: { resolve: done } }));
+    } catch { done(); return; }
+    setTimeout(done, timeoutMs);
+  });
 }
