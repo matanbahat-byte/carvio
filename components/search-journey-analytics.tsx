@@ -14,26 +14,24 @@ const returnPromptEvents = process.env.NEXT_PUBLIC_CARVIO_P04_RETURN_PROMPT === 
 
 function ReturnPrompt({ openedAt, onDone }: { openedAt: number; onDone: () => void }) {
  const card = useRef<HTMLDivElement | null>(null);
- const [seen, setSeen] = useState(false);
+ const shown = useRef(false);
  const hebrew = typeof document !== "undefined" && document.documentElement.lang === "he";
  const elapsed = () => Math.max(0, Math.round((Date.now() - openedAt) / 1000));
  useEffect(() => {
   const node = card.current;
-  if (!node || seen) return;
-  if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+  if (!node || shown.current) return;
+  if (typeof IntersectionObserver === "undefined") { shown.current = true; return; }
   // Shown means actually in view, not merely rendered.
   const observer = new IntersectionObserver(entries => {
-   if (!entries.some(entry => entry.isIntersecting)) return;
-   setSeen(true);
+   if (shown.current || !entries.some(entry => entry.isIntersecting)) return;
+   shown.current = true;
    observer.disconnect();
+   if (!returnPromptEvents) return;
+   try { emitProductEvent("employer_return_prompt_shown", { elapsedSeconds: Math.max(0, Math.round((Date.now() - openedAt) / 1000)) }); } catch { /* Analytics is optional. */ }
   });
   observer.observe(node);
   return () => observer.disconnect();
- }, [seen]);
- useEffect(() => {
-  if (!seen || !returnPromptEvents) return;
-  try { emitProductEvent("employer_return_prompt_shown", { elapsedSeconds: elapsed() }); } catch { /* Analytics is optional. */ }
- }, [seen]);
+ }, [openedAt]);
  const answer = (eventName: string) => {
   if (returnPromptEvents) {
    try { emitProductEvent(eventName, { elapsedSeconds: elapsed() }); } catch { /* Analytics is optional. */ }
@@ -63,6 +61,7 @@ function ReturnPrompt({ openedAt, onDone }: { openedAt: number; onDone: () => vo
   </div>
  );
 }
+
 export function SearchJourneyAnalytics({submittedAt, resultsKind,proof,indexedObserved=false}:{submittedAt: string; proof?:string|null; indexedObserved?:boolean; resultsKind: "indexed" | "external_only"}) {
  const [returnedAt,setReturnedAt]=useState<number|null>(null);
  useEffect(()=>{
