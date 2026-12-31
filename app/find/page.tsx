@@ -23,6 +23,7 @@ import { FunnelJobLink } from "@/components/funnel-job-link";
 import Link from "next/link";
 import { ShareSearchButton } from "@/components/share-search-button";
 import { PublicSearchForm } from "@/components/public-search-form";
+import { suggestRolesForQuery } from "@/lib/role-intent-suggestions";
 import { PublicSearchSignup } from "@/components/public-search-signup";
 import { BriefcaseBusiness, MapPin, Search, Sparkles, ExternalLink, CheckCircle2, ArrowLeft } from "lucide-react";
 import { publicSearchSharePath, emptySearchProfile, jobSearchSources, providerCountry, suggestedRoleAlternatives, verifiedCompanySearchUrl as officialSearchUrl } from "@/lib/job-search";
@@ -134,6 +135,12 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
      <p role="status" data-match-count="0" data-company-count="0" data-direct-count="0" className="font-bold text-[#134e4a]">{t('לא נמצאו משרות תואמות במאגר.', 'No matching jobs in the index.')}</p>
      <p className="mt-1 text-sm text-[#526b63]">{t('נסו שם תפקיד קצר יותר, תפקיד קרוב או חיפוש בלי עיר.', 'Try a shorter job title, a related role, or search without a city.')}</p>
      <Link href={`/find?${new URLSearchParams({ lang: language, q, country, ...(city ? { city } : {}), ...(since ? { since } : {}), edit: '1' })}#edit-search`} className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline">{t('עריכת החיפוש', 'Edit your search')}</Link>
+   </section>}
+   {roleSuggestions.length > 0 && <section id="find-related-roles" data-find-related-roles aria-label={t("תפקידים קרובים", "Related roles")} className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6">
+     <p role="status" className="text-sm font-bold text-[#134e4a]">{t("אין משרות בשם הזה, אבל יש תפקידים קרובים במאגר:", "No jobs by that name, but these roles do exist in the index:")}</p>
+     <ul className="mt-2 flex flex-wrap gap-2">
+       {roleSuggestions.map(item => <li key={item.term}><Link data-related-role={item.term} href={`/find?${new URLSearchParams({ lang: language, q: item.term, country, ...(city ? { city } : {}), ...(since ? { since } : {}) })}`} className="inline-flex min-h-11 items-center rounded-full border border-[#b9e5dc] bg-[#f4fdfb] px-4 text-sm font-bold text-[#0f766e]">{item.term} <span className="ms-1 text-xs font-normal text-[#526b63]">{item.total}</span></Link></li>)}
+     </ul>
    </section>}
    {widerSearchUrl && <section id="find-results" data-find-wider-location aria-label={t("הרחבת המיקום", "Broaden location")} className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6"><p role="status" data-match-count="0" data-company-count="0" data-direct-count="0" className="break-words text-sm text-[#134e4a]">{t("לא נמצאו משרות במאגר באזור שבחרתם. יש תוצאות במקומות אחרים בישראל.", "No indexed jobs match your chosen area. There are results elsewhere in Israel.")}</p><Link href={widerSearchUrl} className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline underline-offset-4">{t("חיפוש בכל ישראל", "Search all of Israel")}</Link></section>}
    {q && !matches?.total && !!routes.length && radarOffer}
