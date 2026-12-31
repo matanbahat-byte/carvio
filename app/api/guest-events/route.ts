@@ -47,6 +47,8 @@ export async function POST(request:NextRequest){
   const action=input.action;
   if(action!=="identify"&&action!=="signed_visit")return reply(400);
   if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true")return reply(404);
+  // Its own switch, off by default: the migration existing is not consent to start collecting.
+  if(action==="signed_visit"&&process.env.CARVIO_SIGNED_VISIT_ENABLED!=="true")return reply(404);
   if(Object.keys(input).length!==1)return reply(400);
   try{
    const client=await createServerSupabaseClient();
