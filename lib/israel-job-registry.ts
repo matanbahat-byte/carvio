@@ -110,7 +110,6 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "instacart", company: "Instacart", provider: "greenhouse" },
   { token: "veeva", company: "Veeva Systems", provider: "lever" },
   { token: "zoox", company: "Zoox", provider: "lever" },
-  { token: "webbing", company: "Webbing", provider: "greenhouse" },
   { token: "nascompany", company: "Nas Company", provider: "greenhouse" },
   { token: "axon", company: "Axon", provider: "greenhouse" },
   { token: "ashleydigital", company: "Ashley Digital", provider: "greenhouse" },
@@ -129,6 +128,5 @@ export const ISRAEL_JOB_BOARDS: readonly PublicBoard[] = [
   { token: "tomorrow", company: "Tomorrow.io", provider: "greenhouse" },
   { token: "escribers", company: "eScribers", provider: "greenhouse" },
   { token: "opswat", company: "OPSWAT", provider: "greenhouse" },
-  { token: "webbing", company: "Webbing", provider: "greenhouse" },
   { token: "biocatch", company: "BioCatch", provider: "lever" },
 ];
