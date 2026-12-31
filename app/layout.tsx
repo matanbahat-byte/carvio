@@ -16,6 +16,11 @@ const description =
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://carviojobs.com"),
+  // Every route canonicalises to itself on the canonical host. Pages that need a different
+  // canonical (the Israel-jobs landing pages, the filtered variants) already set their own.
+  // Without this the served home page carried no canonical at all, while carvio-pi.vercel.app
+  // kept answering 200 with the same content right after the domain move.
+  alternates: { canonical: "./" },
   title,
   description,
   openGraph: {
