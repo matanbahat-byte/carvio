@@ -10,6 +10,14 @@
 --   radar_offer_impression - the Job Radar offer shown to a guest, at the point it is visible
 --   radar_offer_clicked    - the guest pressed the Radar CTA
 --
+-- The employer return prompt (P0.1): shown after a visitor comes back from the employer site, and
+-- answered with one of three names, so the answer needs no property bag:
+--   employer_return_prompt_shown             - the prompt was actually visible
+--   employer_return_applied_self_reported    - the visitor said they applied (self-reported, never proof)
+--   employer_return_not_yet                  - the visitor said not yet
+--   employer_return_saved                    - the visitor asked to keep it for later
+-- The return itself is already recorded as search_return_observed; do not add a second name for it.
+--
 -- Signed-in users keep their existing product_events names (job_alert_offer_shown,
 -- job_alert_join_clicked, job_alert_consent_saved), so nothing is counted twice.
 --
@@ -44,7 +52,8 @@ alter table carvio_telemetry.events add constraint allowed_guest_events check (e
   'career_tool_opened','landing_cta_clicked',
   'job_opened','signup_cta_viewed','signup_cta_clicked','signup_started',
   'signup_completed','signed_visit','employer_site_opened',
-  'job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked'
+  'job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked',
+  'employer_return_prompt_shown','employer_return_applied_self_reported','employer_return_not_yet','employer_return_saved'
 ));
 
 CREATE OR REPLACE FUNCTION carvio_telemetry.collect(p_key text, p_guest uuid, p_action text, p_events jsonb, p_ip text, p_test boolean, p_expected uuid)
@@ -81,7 +90,7 @@ AS $function$
                                   foreach e in array array(select value from jsonb_array_elements(p_events)) loop
                                     -- Defense in depth behind the server validator, not an arbitrary JSON ingestion function.
                                       if e->>'id' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-                                         or e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened','landing_cta_clicked','job_opened','signup_cta_viewed','signup_cta_clicked','signup_started','job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked')
+                                         or e->>'eventName' not in ('guest_visit','search_submitted','search_opened_by_source','return_visit','search_return_observed','job_link_pasted','job_link_review_started','opportunity_saved','first_meaningful_action','career_tool_opened','landing_cta_clicked','job_opened','signup_cta_viewed','signup_cta_clicked','signup_started','job_unsaved','signup_offer_dismissed','radar_offer_impression','radar_offer_clicked','employer_return_prompt_shown','employer_return_applied_self_reported','employer_return_not_yet','employer_return_saved')
                                             or (e->>'eventName'='search_opened_by_source' and coalesce(e->>'sourceType','') not in ('linkedin','indeed','google','company','company-careers')) then raise invalid_parameter_value; end if;
                                               if e->>'eventName'='return_visit' then continue; end if; -- Returns are determined by server time, never by client claims.
                                                 row_id:=(e->>'id')::uuid;
