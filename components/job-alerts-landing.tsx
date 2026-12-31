@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { markBrowserAuthFlow } from "@/lib/supabase/auth-continuation";
 import { authErrorMessage } from "@/lib/supabase/auth-feedback";
@@ -21,13 +21,24 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
   const field = "min-h-11 w-full min-w-0 rounded-xl border border-teal-700/40 bg-white px-3 text-[#134e4a]";
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    try { localStorage.setItem(ALERT_PENDING_KEY, JSON.stringify({ role, country, city, frequency })); } catch { /* Sign-in can still continue; the form is simply not prefilled. */ }
     const supabase = isSupabaseConfigured() ? createClient() : null;
-    if (!supabase || !email.trim()) { window.location.assign(`/?workspace=1&findLang=${language}`); return; }
+    // The email is the step that turns alerts on: it is where the confirmation link goes. Without it
+    // there is nothing to send, so say that here instead of navigating to the signed-out workspace
+    // (which is where this form used to land a guest who had just asked for alerts).
+    if (supabase && !email.trim()) {
+      setEmailError(t("כדי להפעיל התראות צריך מייל לאישור. כתבו אותו כאן ואשלח קישור.", "Alerts need an email to confirm. Type it here and I will send the link."));
+      emailRef.current?.focus();
+      return;
+    }
+    setEmailError("");
+    try { localStorage.setItem(ALERT_PENDING_KEY, JSON.stringify({ role, country, city, frequency })); } catch { /* Sign-in can still continue; the form is simply not prefilled. */ }
+    if (!supabase) { window.location.assign(`/?workspace=1&findLang=${language}`); return; }
     setBusy(true); setError("");
     emitProductEvent("landing_cta_clicked", { method: "job_alerts_inline_email" });
     try {
@@ -50,7 +61,8 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
           <label className="grid min-w-0 gap-1 text-sm font-bold">{t("מדינה", "Country")}<input className={field} required maxLength={120} value={country} onChange={e => setCountryEdit(e.target.value)} /></label>
           <label className="grid min-w-0 gap-1 text-sm font-bold">{t("עיר (לא חובה)", "City (optional)")}<input className={field} maxLength={120} value={city} onChange={e => setCity(e.target.value)} /></label>
         </div>
-        <label className="grid min-w-0 gap-1 text-sm font-bold">{t("המייל שלכם", "Your email")}<input className={field} type="email" autoComplete="email" inputMode="email" maxLength={200} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold">{t("המייל שלכם", "Your email")}<input ref={emailRef} className={field} type="email" autoComplete="email" inputMode="email" maxLength={200} dir="ltr" value={email} onChange={e => { setEmail(e.target.value); if (emailError) setEmailError(""); }} placeholder="name@example.com" aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? "job-alert-email-error" : undefined} /></label>
+        {emailError && <p id="job-alert-email-error" role="alert" className="text-sm font-bold text-[#a3271f]">{emailError}</p>}
         <fieldset className="flex flex-wrap gap-3">
           <legend className="mb-2 text-sm font-bold">{t("כמה פעמים לקבל משרות?", "How often?")}</legend>
           {([7, 1] as AlertFrequency[]).map(value => (
@@ -60,7 +72,7 @@ export function JobAlertsLanding({ language }: { language: "he" | "en" }) {
           ))}
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="min-h-12 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white shadow-lg transition hover:bg-teal-800">{busy ? t("שולחים...", "Sending...") : email.trim() ? t("שלחו לי קישור לאישור", "Email me a confirmation link") : t("להמשיך להפעלת ההתראות", "Continue to turn on alerts")}</button>
+          <button type="submit" className="min-h-12 rounded-2xl bg-teal-700 px-6 py-3 font-extrabold text-white shadow-lg transition hover:bg-teal-800">{busy ? t("שולחים...", "Sending...") : t("שלחו לי קישור לאישור", "Email me a confirmation link")}</button>
           <small className="text-[#526b63]">{t("נדרש חשבון עם מייל מאומת. שליחת המיילים עדיין בפיילוט מוגבל: ההעדפות נשמרות, אבל מייל יישלח רק אחרי האישור שלכם וכשהשליחה תופעל עבור החשבון שלכם.", "Needs an account with a verified email. Email sending is still a limited pilot: your choice is saved, but an email goes out only after you confirm and once sending is turned on for your account.")}</small>
         </div>
         {sentTo && <p role="status" className="rounded-xl bg-white/80 p-3 text-sm font-bold text-teal-800">{t("שלחנו קישור אל ", "We sent a link to ")}<span dir="ltr">{sentTo}</span>{t(". פתחו אותו באותו דפדפן, ואז תאשרו את ההתראות. בדקו גם בספאם.", ". Open it in this same browser, then confirm your alerts. Check spam too.")}</p>}
