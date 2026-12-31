@@ -5,8 +5,10 @@
 import {createClient} from '@supabase/supabase-js';
 import {createRadarWorker} from '../lib/job-radar-worker.ts';
 import {runRadarBatch} from '../lib/job-radar-runner.ts';
-import {radarDueToday,radarWindowState,radarJerusalemDate} from '../lib/job-radar-schedule.ts';
+import {radarDueToday,radarWindowState,radarJerusalemDate,radarLaterDispatchTickRemains} from '../lib/job-radar-schedule.ts';
 import {assessRadarWatchdog} from '../lib/job-radar-watchdog.ts';
+import {configureRadarEmailFallback} from '../lib/job-radar-selection.ts';
+import {readFileSync} from 'node:fs';
 import {classifyRadarRun} from '../lib/job-radar-run-outcome.ts';
 const PROD_URL='https://uvaurzhmziscgfqbgopt.supabase.co';
 const dryRun=process.argv.includes('--dry-run');
@@ -21,6 +23,12 @@ const {RADAR_SUPABASE_URL:url,RADAR_SUPABASE_SERVICE_ROLE_KEY:key,RADAR_GMAIL_CL
 if(url!==PROD_URL||!key)blocked('production_database_credentials_required');
 if(!dryRun&&!watchdog&&(!clientId||!clientSecret||!refreshToken))blocked('gmail_oauth_missing');
 const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+// Last-resort email fallback reads the published site index from the repo checkout. Which providers may be
+// emailed is an owner decision held in RADAR_EMAIL_FALLBACK_PROVIDERS; until he names them this tier is inert.
+try {
+  const index=JSON.parse(readFileSync(new URL('../data/israel-jobs-index.json',import.meta.url),'utf8'));
+  configureRadarEmailFallback((Array.isArray(index?.jobs)?index.jobs:[]).map(j=>({id:String(j.id),provider:String(j.provider),company:String(j.company),title:String(j.title),location:String(j.location),url:String(j.url),postedAt:j.postedAt??null})));
+} catch { configureRadarEmailFallback([]); }
 // Watchdog is read-only: it reads preferences and dispatch rows, never touches Gmail, OAuth or the catalog, and sends nothing.
 const prefs=[];
 for(let offset=0;offset<2000;offset+=100){
@@ -49,7 +57,7 @@ if(watchdog){
 // Dry run never instantiates Gmail transport, never refreshes OAuth and never publishes catalog rows.
 const worker=dryRun?createRadarWorker(client):createRadarWorker(client,{credentials:{clientId,clientSecret,refreshToken},liveEnabled:true,postalAddress});
 const summary=await runRadarBatch({userIds:ids,dispatch:id=>worker.dispatch(id,dryRun?'dry-run':'live'),maxSends:Number(process.env.RADAR_MAX_SENDS_PER_RUN)||25,throttleMs:Number(process.env.RADAR_THROTTLE_MS)||3000});
-const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,summary});
+const outcome=classifyRadarRun({eligible:ids.length,dueToday,windowState,laterTickRemains:radarLaterDispatchTickRemains(now),summary});
 // No recipient, account ID, subject, body or token is logged.
 console.log(JSON.stringify({mode:dryRun?'dry-run':'live',eligible:ids.length,dueToday,windowState,outcome,...summary}));
 if(outcome==='send_failed')process.exit(1);
