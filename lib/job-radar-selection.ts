@@ -52,6 +52,17 @@ export const RADAR_DIRECT_WINDOW_DAYS = 14;
 export const RADAR_FILL_WINDOW_DAYS = 45;
 export const RADAR_DEEP_FILL_WINDOW_DAYS = 120;
 export const RADAR_FILL_TARGET = 3;
+// Last-resort tier (owner steering 2026-12-31): a due subscriber still gets an email that day even when the
+// Radar boards hold nothing for their role, because a silent skip costs more than an inexact suggestion.
+// The extra jobs come from the published site index, and only from providers the owner has approved for
+// email. That list is deliberately empty here: widening the email source is the owner's decision, not a
+// code default, so this tier stays inert until he names the providers.
+export const RADAR_EMAIL_FALLBACK_PROVIDERS: readonly string[] = [];
+export const RADAR_LAST_RESORT_TARGET = 2;
+let emailFallbackJobs: readonly PublicJob[] = [];
+export function configureRadarEmailFallback(jobs: readonly PublicJob[] | null | undefined): void {
+  emailFallbackJobs = Array.isArray(jobs) ? jobs : [];
+}
 export const RADAR_MAX_JOBS = 5;
 const RADAR_RELEASE_CANDIDATE_LIMIT = 8;
 
@@ -293,6 +304,7 @@ export function selectRadarJobs(input: {
   sent: readonly SentRadarJob[] | null; // null means history unavailable: do not risk resends
   now: Date;
   approvedBoards?: readonly ApprovedRadarBoard[];
+  fallbackProviders?: readonly string[];
   forReleaseVerification?: boolean;
 }): { jobs: SelectedRadarJob[]; blockers: string[] } {
   const { subscription, now } = input;
@@ -378,6 +390,30 @@ export function selectRadarJobs(input: {
         const key = radarJobUrlKey(job.url);
         if (ids.has(job.id) || urls.has(key)) continue;
         if (jobs.length >= RADAR_FILL_TARGET) break;
+        ids.add(job.id); urls.add(key); jobs.push(job);
+      }
+    }
+  }
+  if (!jobs.length) {
+    // Last resort over the published index. Country, freshness, dedupe and the provider allowlist all
+    // apply, and every card is labelled a close match so the email never presents it as exact.
+    const allowed = new Set(input.fallbackProviders ?? RADAR_EMAIL_FALLBACK_PROVIDERS);
+    if (allowed.size) {
+      const fallback: SelectedRadarJob[] = [];
+      for (const job of emailFallbackJobs) {
+        if (!allowed.has(job.provider)) continue;
+        if (ids.has(job.id) || urls.has(radarJobUrlKey(job.url))) continue;
+        if (!locationMatches(job, p)) continue;
+        const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
+        const days = (now.getTime() - posted) / 86_400_000;
+        if (!Number.isFinite(days) || days < 0 || days > RADAR_DEEP_FILL_WINDOW_DAYS) continue;
+        fallback.push({ ...job, matchQuality: 'close' });
+      }
+      fallback.sort((a,b) => Date.parse(b.postedAt!) - Date.parse(a.postedAt!) || a.id.localeCompare(b.id));
+      for (const job of fallback) {
+        const key = radarJobUrlKey(job.url);
+        if (ids.has(job.id) || urls.has(key)) continue;
+        if (jobs.length >= RADAR_LAST_RESORT_TARGET) break;
         ids.add(job.id); urls.add(key); jobs.push(job);
       }
     }
