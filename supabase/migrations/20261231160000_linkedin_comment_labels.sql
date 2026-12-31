@@ -35,7 +35,7 @@ insert into carvio_telemetry.advanced_campaign_labels(campaign_key, tagged_sourc
   (49, 'linkedin', 'organic_social', 'carvio_p0', 'comment_17'),
   (50, 'linkedin', 'organic_social', 'carvio_p0', 'comment_18'),
   (51, 'linkedin', 'organic_social', 'carvio_p0', 'comment_19'),
-  (52, 'linkedin', 'organic_social', 'carvio_p0', 'comment_20'),
+  (52, 'linkedin', 'organic_social', 'carvio_p0', 'comment_20')
 on conflict (campaign_key) do nothing;
 
 commit;
