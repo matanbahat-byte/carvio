@@ -354,8 +354,13 @@ function domainPrefix(intent: RoleIntent, titleTokens: readonly string[], concep
   // The query must be the bare role, with no qualifier of its own.
   const bareQuery = intent.tokens.every(token => core.has(stemToken(token)) || LEVEL_TOKENS[token]);
   if (!bareQuery) return null;
+  // Only a word in front of the role head qualifies the job: "Product Marketing Manager"
+  // is not a Marketing Manager, but "Product Manager, Growth" is still a Product Manager.
+  const head = intent.tokens[intent.tokens.length - 1];
+  const headAt = titleTokens.findIndex(token => tokenMatches(token, head));
+  if (headAt < 0) return null;
   const asked = new Set(intent.tokens.map(stemToken));
-  for (const token of titleTokens) {
+  for (const token of titleTokens.slice(0, headAt)) {
     if (token.length < 4) continue;
     if (LEVEL_TOKENS[token]) continue;
     const stem = stemToken(token);
