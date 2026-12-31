@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, BarChart3, BriefcaseBusiness, CalendarPlus, CalendarClock, CheckCircle2, Copy, Cloud, Download, House, Languages, Menu, Pencil, Plus, Search, Settings, Users2, X, Wrench } from "lucide-react";
 import { AUTH_RETURN_KEY } from "@/lib/auth-return";
 import { WelcomeAccountAccess } from "@/components/cloud-account";
+import { FirstSaveOffer } from "@/components/first-save-offer";
 
 import { APPLICATIONS_KEY, AppView, Application, ApplicationStatus, Language, SEARCH_PROFILE_KEY, TrafficLight, applicationCalendarEvent, downloadICS, formatDate, googleCalendarUrl, outlookCalendarUrl, priorities, trafficLightMeta, trafficLights, workspaceStorage } from "./WorkspaceModel";
 import type { WorkspaceProps } from "./useWorkspace";
@@ -293,13 +294,25 @@ export function renderFirstSaveInvite(workspace: RenderFirstSaveInviteProps["wor
     searchProfile,
     setFirstSaveInviteId,
   } = workspace;
-  return firstSaveInviteId&&!cloudAccountStatus.email?<section className={`${postSave ? "mt-3 bg-white" : "my-4 bg-[#f0fdfa]"} rounded-2xl border border-teal-200 p-4 text-[#134e4a]`} aria-label={language==="he"?"שמירה וחזרה מכל מכשיר":"Save and return from any device"}>
+  if (!firstSaveInviteId || cloudAccountStatus.email) return null;
+  const saved = applications.find((item) => item.id === firstSaveInviteId) || null;
+  // The save and the place to return to are written before the browser leaves for the identity
+  // provider, so a sign-in that fails still leaves the job saved on this device.
+  const preserveReturn = () => {
+    try {
+      workspaceStorage().setItem(APPLICATIONS_KEY, JSON.stringify(applications));
+      workspaceStorage().setItem(SEARCH_PROFILE_KEY, JSON.stringify(searchProfile));
+      if (workspaceStorage().getItem(APPLICATIONS_KEY) !== JSON.stringify(applications)) return false;
+      localStorage.setItem(AUTH_RETURN_KEY, JSON.stringify({ applicationId: firstSaveInviteId, language, expiresAt: Date.now() + 86400000 }));
+      return true;
+    } catch { return false; }
+  };
+  const quiet = <section className={`${postSave ? "mt-3 bg-white" : "my-4 bg-[#f0fdfa]"} rounded-2xl border border-teal-200 p-4 text-[#134e4a]`} aria-label={language==="he"?"שמירה וחזרה מכל מכשיר":"Save and return from any device"}>
     <h3 className="font-bold">{postSave ? (language === "he" ? "לחזור למשרה מכל מכשיר" : "Access this job on any device") : saveInviteCount>=2?(language==="he"?"2 מועמדויות שמורות רק בטלפון הזה. לשמור אותן בחשבון?":"2 applications are saved only on this device. Save them to an account?"):(language==="he"?"המשרה נשמרה במכשיר הזה. רוצה לחזור אליה מכל מכשיר?":"Your job is saved on this device. Want to return from any device?")}</h3>
     <p className={postSave ? "mt-1 text-sm" : undefined}>{postSave ? (language === "he" ? "התחברו כדי לסנכרן את המשרה ולחזור אליה גם ממכשיר אחר. בלי חשבון היא נשארת בדפדפן הזה." : "Sign in to sync this job and open it from another device. Without an account, it stays in this browser.") : (language==="he"?"התחברו כדי לסנכרן את המשרה. בלי חשבון, היא והמשרות שכבר שמרתם נשארות בדפדפן הזה.":"Sign in to sync this job. Without an account, your saved jobs stay in this browser.")}</p>
-    <WelcomeAccountAccess language={language} onContinueLocal={()=>setFirstSaveInviteId(null)} onBeforeSignIn={()=>{
-      try{workspaceStorage().setItem(APPLICATIONS_KEY,JSON.stringify(applications));workspaceStorage().setItem(SEARCH_PROFILE_KEY,JSON.stringify(searchProfile));if(workspaceStorage().getItem(APPLICATIONS_KEY)!==JSON.stringify(applications))return false;localStorage.setItem(AUTH_RETURN_KEY,JSON.stringify({applicationId:firstSaveInviteId,language,expiresAt:Date.now()+86400000}));return true;}catch{return false;}
-    }}/>
-  </section>:null;
+    <WelcomeAccountAccess language={language} onContinueLocal={()=>setFirstSaveInviteId(null)} onBeforeSignIn={preserveReturn}/>
+  </section>;
+  return <FirstSaveOffer language={language} role={saved?.role || ""} company={saved?.company || ""} signedIn={Boolean(cloudAccountStatus.email)} configured={cloudAccountStatus.configured} quiet={quiet} onBeforeSignIn={preserveReturn}/>;
 }
 
 type RenderMobileNavigationProps = WorkspaceProps<
