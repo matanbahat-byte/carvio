@@ -44,7 +44,7 @@ export function PublicSearchSignup({ context }: { context: PublicSearchSignupCon
     : "";
   return <details data-public-search-signup open={open} onToggle={e => { const next = e.currentTarget.open; setOpen(next); if (next) emitProductEvent("signup_cta_clicked", { screen: "find_offer" }); }} className="mt-4 w-fit max-w-full text-teal-950">
     <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center rounded-full border border-teal-200 bg-white px-4 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
-      <bdi>{he ? `שמירת החיפוש: ${role}` : `Save this search: ${role}`}</bdi>
+      {he ? "שמירת החיפוש · " : "Save this search: "}<bdi>{role}</bdi>
     </summary>
     {open && <div className="mt-2 max-w-xl rounded-xl border border-teal-200 bg-white px-4 pb-4 pt-3">
       {kept && <p data-signup-offer-value className="text-sm font-bold text-[#134e4a]"><bdi>{kept}</bdi>{place && <> · <bdi>{place}</bdi></>}</p>}
