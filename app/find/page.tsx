@@ -89,7 +89,16 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  }
  const freshWeek = matches && matches.total && !since ? searchPublicIsraelJobs(publicIsraelJobsIndex, { role: q, city: cityFilter, limit: 1, since: "7d" }).total : 0;
  const widerMatches = matches && !matches.total && city ? searchPublicIsraelJobs(publicIsraelJobsIndex, { role: q, limit: 1, since }).total : 0;
- const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel", ...(since ? { since } : {}) })}` : "";
+ const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel", ...(since ? { since } : {}) })}` : ""; // A query that names an attribute rather than a title ("משרה ראשונה", "משרות היברידיות") can
+ // never match the index, which holds titles. Offer the title words it really does hold, keeping
+ // only the ones that return jobs here and now, so nothing is invented and no chip is a dead end.
+ const roleSuggestions = q && matches && !matches.total
+   ? suggestRolesForQuery(q)
+       .map(term => ({ term, total: searchPublicIsraelJobs(publicIsraelJobsIndex, { role: term, city: cityFilter, limit: 1, since }).total }))
+       .filter(item => item.total > 0)
+       .slice(0, 4)
+   : [];
+
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
