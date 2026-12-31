@@ -79,7 +79,10 @@ export const ROLE_CONCEPTS: readonly RoleConcept[] = [
   },
   {
     id: "hr_partner", family: "people",
-    core: [["hrbp", "business partner", "people partner", "generalist", "partner"], PEOPLE_WORDS.concat(["talent"])],
+    // "partner" on its own is any partnership role, and "talent" alone is learning and
+    // development: "Talent Development & Culture Partner" is not an HR business partner.
+    // A bare "Talent Partner" is still caught by the phrase below.
+    core: [["hrbp", "business partner", "people partner", "generalist"], PEOPLE_WORDS],
     phrases: ["hrbp", "hr business partner", "people partner", "people business partner", "hr generalist", "human resources generalist", "talent partner"],
     veto: ["recruit", "recruiter", "recruiting", "recruitment", "sourcer", "talent acquisition"],
     related: ["hr_management", "recruiter"],
