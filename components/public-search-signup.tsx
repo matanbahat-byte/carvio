@@ -21,7 +21,9 @@ export function PublicSearchSignup({ context }: { context: PublicSearchSignupCon
   const viewed = useRef(false);
   const he = context.language === "he";
   const role = context.role.trim();
-  const place = [context.city, context.country].filter(Boolean).join(" · ");
+  // The index covers Israel only; show the country in the page language instead of its stored value.
+  const countryLabel = he && context.country.trim().toLowerCase() === "israel" ? "ישראל" : context.country;
+  const place = [context.city, countryLabel].filter(Boolean).join(" · ");
   const total = Number.isFinite(context.total) ? Number(context.total) : 0;
   const fresh = Number.isFinite(context.freshWeek) ? Number(context.freshWeek) : 0;
   useEffect(() => {
@@ -44,14 +46,14 @@ export function PublicSearchSignup({ context }: { context: PublicSearchSignupCon
     : "";
   return <details data-public-search-signup open={open} onToggle={e => { const next = e.currentTarget.open; setOpen(next); if (next) emitProductEvent("signup_cta_clicked", { screen: "find_offer" }); }} className="mt-4 w-fit max-w-full text-teal-950">
     <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center rounded-full border border-teal-200 bg-white px-4 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
-      {he ? "שמירת החיפוש · " : "Save this search: "}<bdi>{role}</bdi>
+      <span className="flex flex-wrap items-baseline gap-1"><span>{he ? "שמירת החיפוש" : "Save this search:"}</span><bdi>{role}</bdi></span>
     </summary>
     {open && <div className="mt-2 max-w-xl rounded-xl border border-teal-200 bg-white px-4 pb-4 pt-3">
       {kept && <p data-signup-offer-value className="text-sm font-bold text-[#134e4a]"><bdi>{kept}</bdi>{place && <> · <bdi>{place}</bdi></>}</p>}
       <ul className="mb-3 mt-2 space-y-1 text-sm leading-6 text-[#18223c]">
-        <li>{he ? "החיפוש נשמר, והכניסה הבאה נפתחת בדיוק כאן" : "The search is kept, and your next visit opens right here"}</li>
-        <li>{he ? "שמירת משרות וקורות חיים מותאמים לכל משרה" : "Save jobs and tailor your CV to each one"}</li>
-        <li>{he ? "עדכון כשנפתחות משרות חדשות שמתאימות לחיפוש" : "A note when new jobs match this search"}</li>
+        <li>{he ? "הכניסה מחזירה אתכם לחיפוש הזה" : "Signing in brings you back to this search"}</li>
+        <li>{he ? "משרות שמורות וקורות חיים מותאמים נשמרים בחשבון ומסתנכרנים בין מכשירים" : "Saved jobs and tailored CVs live in your account and sync across devices"}</li>
+        <li>{he ? "התראות על משרות חדשות אפשר להפעיל אחרי הכניסה" : "Alerts for new matches can be switched on after you sign in"}</li>
       </ul>
       <WelcomeAccountAccess language={context.language} onBeforeSignIn={() => {
         emitSignupStarted("find_offer");
