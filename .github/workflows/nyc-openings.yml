@@ -1,0 +1,26 @@
+name: NYC area vacancies
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: nyc-inventory
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/nyc-inventory.mjs
+      - run: node --test tests/nyc-inventory.test.mjs
+      - run: |
+          git config user.name 'carvio-index-bot'
+          git config user.email 'carvio-index-bot@users.noreply.github.com'
+          git add data/nyc-openings.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Refresh NYC and northern NJ job listings'
+          git push
