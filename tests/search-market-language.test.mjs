@@ -32,3 +32,11 @@ test('the external-source note tells the reader to check the location on the des
   assert.match(page, /Check that the location shown on the destination matches the one you asked for/);
   assert.match(page, /בדקו שהמיקום שמופיע באתר היעד הוא המיקום שביקשתם/);
 });
+
+test('the LinkedIn source tells the reader what to do when AI search hides the filters', () => {
+  const profile = { ...emptySearchProfile, role: 'Software Engineer', filterRole: 'Software Engineer', country: 'United States', location: 'New Jersey' };
+  const en = jobSearchSources(profile, 'en').find(source => source.id === 'linkedin');
+  const he = jobSearchSources(profile, 'he').find(source => source.id === 'linkedin');
+  assert.match(en.description, /AI-powered job search/);
+  assert.match(he.description, /מבוסס AI/);
+});
