@@ -6,6 +6,7 @@ import { SampleApplicationsBoard } from "@/components/sample-applications-board"
 import { HeroClimb } from "@/components/hero-climb";
 import { HebrewOffer } from "@/components/hebrew-offer";
 import { HomePublicSearch } from "@/components/home-public-search";
+import "@/components/home-desktop-layout.css";
 import { WorkspaceWhatsAppChannelBanner } from "@/components/whatsapp-channel-banner";
 import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { ProfessionDirectory } from "@/components/profession-directory";

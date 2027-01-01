@@ -46,33 +46,41 @@ export async function POST(request:NextRequest){
   // signed-in account came back on a later day. Both are server-side rows, never client events.
   const action=input.action;
   if(action!=="identify"&&action!=="signed_visit")return reply(400);
-  if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true")return reply(404);
+  // Every outcome of this branch is logged, because until now a failed link left no trace at all:
+  // the route answered {linked:false} or 403 and wrote nothing, which is why a signup could go
+  // unattributed for days without anyone noticing. Outcome words only, never an address or an id.
+  const outcome=(name:string,extra:Record<string,unknown>={})=>{
+   try{console.log(JSON.stringify({event:"carvio.guest_identify",action,outcome:name,...extra}));}catch{/* logging never blocks */} 
+  };
+  if(process.env.CARVIO_GUEST_IDENTIFY_ENABLED!=="true"){outcome("disabled");return reply(404);}
   // Its own switch, off by default: the migration existing is not consent to start collecting.
   if(action==="signed_visit"&&process.env.CARVIO_SIGNED_VISIT_ENABLED!=="true")return reply(404);
   if(Object.keys(input).length!==1)return reply(400);
   try{
    const client=await createServerSupabaseClient();
    const {data:{user},error}=await client.auth.getUser();
-   if(error||!user||user.is_anonymous)return reply(403);
+   if(error||!user||user.is_anonymous){outcome("not_signed_in");return reply(403);}
    // The collector compares auth.uid() with p_expected, so this call must carry the person's own
    // access token; the anon key would leave auth.uid() null and the link would never happen.
    const {data:{session}}=await client.auth.getSession();
    const userToken=session?.user?.id===user.id?session.access_token:null;
-   if(!userToken)return reply(403);
+   if(!userToken){outcome("no_user_token");return reply(403);}
    // Only a visitor the browser already holds can be linked. Without this guard a signed-in
    // person who never visited as a guest would create a visitor row on their first page load.
    const visitor=verifiedGuestCookie(config.secret,request.cookies.get("carvio_guest")?.value);
-   if(!visitor)return reply(200,{linked:false,skipped:"no-guest-cookie"});
+   if(!visitor){outcome("no_guest_cookie");return reply(200,{linked:false,skipped:"no-guest-cookie"});}
    const geoEnabled=process.env.NEXT_PUBLIC_COUNTRY_ACTIVITY_ENABLED==="true";
    const upstream=await guestGatewayRpc(config, geoEnabled ? "carvio_collect_guest_country" : "carvio_collect_guest", {
     p_guest:visitor.id,p_action:action,p_events:[],p_ip:guestRateKey(config.secret,ip),p_test:config.isTest,p_expected:user.id,
     ...(geoEnabled ? {p_country:countryFromEdge(request.headers,process.env.VERCEL_ENV)} : {}),
    }, userToken);
-   if(!upstream.ok)return reply(503);
+   if(!upstream.ok){outcome("collector_refused");return reply(503);}
    const result=await upstream.json();
    // Echo the collector's own outcome: accepted counts stored events and says nothing about the link,
    // while rotate means the visitor row belongs to another identity or a test row and was not linked.
-   const response=reply(result.limited?429:200,{linked:!result.rotate&&!result.limited,collector:result});
+   const linked=!result.rotate&&!result.limited;
+   outcome(linked?"linked":result.rotate?"rotate":"limited");
+   const response=reply(result.limited?429:200,{linked,collector:result});
    response.cookies.set("carvio_guest",visitor.value,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:60*60*24*180});
    return response;
   }catch{return reply(503);}

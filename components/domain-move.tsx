@@ -17,6 +17,16 @@ export function DomainMove(){
    return;
   }
   if(!isLegacyHost(location.hostname))return;
+  // The old host still answers 200 with the same pages, so keep it out of the index while the
+  // client-side move keeps working for people who arrive there with saved data. A server redirect
+  // would drop the localStorage carry-over, so the page stays and the meta tag does the work.
+  try{
+   if(!document.querySelector('meta[name="robots"][data-legacy-host]')){
+    const meta=document.createElement("meta");
+    meta.name="robots";meta.content="noindex, follow";meta.setAttribute("data-legacy-host","1");
+    document.head.appendChild(meta);
+   }
+  }catch{}
   let moved:null|string=null;
   try{moved=storage.getItem(MOVE_STATE_KEY);}catch{}
   // Only a guest who chose to stay is left alone; anyone else back on the old host is offered the move again.

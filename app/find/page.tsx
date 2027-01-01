@@ -23,6 +23,9 @@ import { FunnelJobLink } from "@/components/funnel-job-link";
 import Link from "next/link";
 import { ShareSearchButton } from "@/components/share-search-button";
 import { PublicSearchForm } from "@/components/public-search-form";
+import { QUICK_SEARCHES } from "@/lib/popular-searches";
+import { roleOptionValues, topIndexTitles } from "@/lib/role-suggestions";
+import { suggestRolesForQuery } from "@/lib/role-intent-suggestions";
 import { PublicSearchSignup } from "@/components/public-search-signup";
 import { BriefcaseBusiness, MapPin, Search, Sparkles, ExternalLink, CheckCircle2, ArrowLeft } from "lucide-react";
 import { publicSearchSharePath, emptySearchProfile, jobSearchSources, providerCountry, suggestedRoleAlternatives, verifiedCompanySearchUrl as officialSearchUrl } from "@/lib/job-search";
@@ -38,6 +41,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
  const description = he ? 'חפשו לפי תפקיד ומיקום. עיינו במשרות ממאגר CARVIO או עברו לחיפוש באתרי הדרושים.' : 'Search by role and location. Browse the CARVIO job index or continue on external job sites.';
  return { title, description, ...(p.q || p.city || p.country || p.demo ? { robots: { index: false, follow: true } } : { alternates: jobsAlternates('/find', language) }) };
 }
+
+// Suggestions for the job-title field: the terms people actually search, plus the titles the
+// index holds most often. Computed once per server instance, not per request.
+const roleOptions = roleOptionValues(topIndexTitles(publicIsraelJobsIndex.jobs.map(job => job.title)));
 
 export default async function FindJobs({searchParams}:{searchParams:Promise<FindSearchParams>}) {
  const p=await searchParams;
@@ -88,7 +95,16 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  }
  const freshWeek = matches && matches.total && !since ? searchPublicIsraelJobs(publicIsraelJobsIndex, { role: q, city: cityFilter, limit: 1, since: "7d" }).total : 0;
  const widerMatches = matches && !matches.total && city ? searchPublicIsraelJobs(publicIsraelJobsIndex, { role: q, limit: 1, since }).total : 0;
- const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel", ...(since ? { since } : {}) })}` : "";
+ const widerSearchUrl = widerMatches ? `/find?${new URLSearchParams({ lang: language, q, country: "Israel", ...(since ? { since } : {}) })}` : ""; // A query that names an attribute rather than a title ("משרה ראשונה", "משרות היברידיות") can
+ // never match the index, which holds titles. Offer the title words it really does hold, keeping
+ // only the ones that return jobs here and now, so nothing is invented and no chip is a dead end.
+ const roleSuggestions = q && matches && !matches.total
+   ? suggestRolesForQuery(q)
+       .map(term => ({ term, total: searchPublicIsraelJobs(publicIsraelJobsIndex, { role: term, city: cityFilter, limit: 1, since }).total }))
+       .filter(item => item.total > 0)
+       .slice(0, 4)
+   : [];
+
  const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
  const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
@@ -135,17 +151,23 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
      <p className="mt-1 text-sm text-[#526b63]">{t('נסו שם תפקיד קצר יותר, תפקיד קרוב או חיפוש בלי עיר.', 'Try a shorter job title, a related role, or search without a city.')}</p>
      <Link href={`/find?${new URLSearchParams({ lang: language, q, country, ...(city ? { city } : {}), ...(since ? { since } : {}), edit: '1' })}#edit-search`} className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline">{t('עריכת החיפוש', 'Edit your search')}</Link>
    </section>}
+   {roleSuggestions.length > 0 && <section id="find-related-roles" data-find-related-roles aria-label={t("תפקידים קרובים", "Related roles")} className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6">
+     <p role="status" className="text-sm font-bold text-[#134e4a]">{t("אין משרות בשם הזה, אבל יש תפקידים קרובים במאגר:", "No jobs by that name, but these roles do exist in the index:")}</p>
+     <ul className="mt-2 flex flex-wrap gap-2">
+       {roleSuggestions.map(item => <li key={item.term}><Link data-related-role={item.term} href={`/find?${new URLSearchParams({ lang: language, q: item.term, country, ...(city ? { city } : {}), ...(since ? { since } : {}) })}`} className="inline-flex min-h-11 items-center rounded-full border border-[#b9e5dc] bg-[#f4fdfb] px-4 text-sm font-bold text-[#0f766e]">{item.term} <span className="ms-1 text-xs font-normal text-[#526b63]">{item.total}</span></Link></li>)}
+     </ul>
+   </section>}
    {widerSearchUrl && <section id="find-results" data-find-wider-location aria-label={t("הרחבת המיקום", "Broaden location")} className="mx-auto mt-5 max-w-5xl rounded-2xl border border-teal-100 bg-white p-4 sm:p-6"><p role="status" data-match-count="0" data-company-count="0" data-direct-count="0" className="break-words text-sm text-[#134e4a]">{t("לא נמצאו משרות במאגר באזור שבחרתם. יש תוצאות במקומות אחרים בישראל.", "No indexed jobs match your chosen area. There are results elsewhere in Israel.")}</p><Link href={widerSearchUrl} className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline underline-offset-4">{t("חיפוש בכל ישראל", "Search all of Israel")}</Link></section>}
    {q && !matches?.total && !!routes.length && radarOffer}
    {q && !matches?.total && whatsappChannel}
    {!q && <h1 className="my-8 text-center text-3xl font-bold">{t("חיפוש משרות", "Search jobs")}</h1>}
    <details id="edit-search" open={!q || p.edit === "1"} className="relative mx-auto mt-5 max-w-5xl rounded-2xl border border-white/90 bg-white/90 p-4 sm:p-7"><summary className="cursor-pointer py-2 text-sm font-bold text-[#0f766e]">{q ? t("עריכת החיפוש", "Edit search") : t("פרטי החיפוש", "Search details")}</summary><section aria-label={t("חיפוש משרות", "Search jobs")}><div className="mb-5 flex items-center justify-between gap-3"><span className="text-sm font-black tracking-wide text-[#0f766e]">✳ {t("הצעד הבא בקריירה", "FIND YOUR NEXT MOVE")}</span><span className="rounded-full bg-[#e9fbf5] px-3 py-1.5 text-xs font-bold text-[#0f766e]">{t("פשוט מתחילים", "Start here")}</span></div><PublicSearchForm hasExplicitSearch={p.q !== undefined || p.country !== undefined || p.city !== undefined} resumeLabel={t("המשך החיפוש האחרון", "Continue your last search")} countries={countries} cities={cities} className="grid items-end gap-3 md:grid-cols-[1.35fr_1fr_1fr_auto]">
     <input type="hidden" name="lang" value={language} />
-    <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("איזו משרה מחפשים?", "Job title")}<span className="relative block"><BriefcaseBusiness size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><input required name="q" defaultValue={q} placeholder={t("למשל: בדיקות תוכנה או QA", "e.g. QA or office coordinator")} maxLength={80} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"/></span></label>
+    <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("איזו משרה מחפשים?", "Job title")}<span className="relative block"><BriefcaseBusiness size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><input required name="q" list="find-role-options" type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={q} placeholder={t("למשל: בדיקות תוכנה או QA", "e.g. QA or office coordinator")} maxLength={80} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"/><datalist id="find-role-options">{roleOptions.map(option => <option key={option} value={option} />)}</datalist></span></label>
     <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("מדינה", "Country")}<span className="relative block"><MapPin size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><select required name="country" defaultValue={providerCountry(country) || (!q && he ? "Israel" : "")} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"><option value="" disabled>{t("בחרו מדינה","Choose a country")}</option>{country && !countryOptions.includes(providerCountry(country)) && <option value={providerCountry(country)}>{country}</option>}{countryOptions.map(name=><option key={name} value={name}>{countryLabel(name,language)}</option>)}</select></span></label>
-    <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("עיר ", "City ")}<span className="font-normal text-[#526b63]">{t("(לא חובה)", "(optional)")}</span><span className="relative block"><MapPin size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><input name="city" defaultValue={city} placeholder={t("הקלד עיר", "Enter city")} maxLength={80} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"/></span></label>
+    <label className="grid gap-2 text-sm font-bold text-[#293451]">{t("עיר ", "City ")}<span className="font-normal text-[#526b63]">{t("(לא חובה)", "(optional)")}</span><span className="relative block"><MapPin size={19} aria-hidden="true" className="absolute end-4 top-1/2 -translate-y-1/2 text-[#0f766e]"/><input name="city" type="text" inputMode="text" enterKeyHint="search" autoComplete="off" autoCapitalize="words" spellCheck={false} defaultValue={city} placeholder={t("הקלד עיר", "Enter city")} maxLength={80} className="w-full rounded-2xl border-2 border-[#e6e8f3] bg-[#f0fdfa] py-4 ps-3 pe-11 font-normal outline-none transition focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-teal-100"/></span></label>
     <button type="submit" className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#0f766e] to-[#0f766e] px-7 py-4 font-extrabold text-white shadow-[0_12px_28px_rgba(15,118,110,0.3)] transition duration-200 hover:-translate-y-1 hover:shadow-xl"><Search size={19}/>{t(" חיפוש משרות", " Search jobs")}</button>
-   </PublicSearchForm><div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ccfbf1] pt-4 text-xs text-[#526b63]"><CheckCircle2 size={15} className="text-[#16aa99]"/>{t(" ללא הרשמה כדי לחפש ", " No account needed to search ")}<span>•</span>{t(" חיפוש בעברית ובאנגלית ", " Search in Hebrew and English ")}<span>•</span>{t(" קישורים למקורות חיצוניים", " Links to external sources")}</div></section></details>
+   </PublicSearchForm>{!q && <div data-quick-searches className="mt-3"><p className="text-xs font-bold text-[#526b63]">{t("אפשר להתחיל מכאן", "Start from here")}</p><ul className="mt-1 flex flex-wrap gap-2">{QUICK_SEARCHES.map(item => <li key={item.term}><Link data-quick-search={item.term} href={`/find?${new URLSearchParams({ lang: language, q: item.term, country: country || "Israel" })}`} className="inline-flex min-h-11 items-center rounded-full border border-[#b9e5dc] bg-[#f4fdfb] px-4 text-sm font-bold text-[#0f766e]">{he ? item.he : item.en}</Link></li>)}</ul></div>}<div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ccfbf1] pt-4 text-xs text-[#526b63]"><CheckCircle2 size={15} className="text-[#16aa99]"/>{t(" ללא הרשמה כדי לחפש ", " No account needed to search ")}<span>•</span>{t(" חיפוש בעברית ובאנגלית ", " Search in Hebrew and English ")}<span>•</span>{t(" קישורים למקורות חיצוניים", " Links to external sources")}</div></section></details>
    {!q && <div className="mx-auto mt-5 max-w-5xl">{pasteJob}</div>}
    {!q && <JobRadar language={language} profile={profile} />}
    <footer className="mx-auto mt-12 max-w-5xl border-t border-[#ccfbf1] pt-5 text-center text-xs leading-6 text-[#526b63]">{t("CARVIO · זמינות המשרות נקבעת באתרי המקור", "CARVIO · Job availability is determined by the source sites")}</footer>
