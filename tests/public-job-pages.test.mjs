@@ -18,9 +18,14 @@ test('the sitemap lists jobs with their own lastmod and both languages', () => {
   assert.match(sitemap, /israel-jobs\/job\//, 'the job path is built once');
 });
 
-test('a job that left the pool gets its own gone page, not the generic one', () => {
-  const gone = read('app/israel-jobs/job/not-found.tsx');
-  assert.match(gone, /no longer open/, 'English copy is present');
-  assert.match(gone, /כבר לא פתוחה/, 'Hebrew copy is present');
-  assert.match(gone, /JOBS_HUB/, 'it points back at the open jobs');
+test('a job that left the pool answers 404 with the site page that says a job may be gone', () => {
+  // The page calls notFound(), and the site-wide 404 already tells the person the job may no
+  // longer be listed and offers the open jobs. A segment-level gone page did not render in this
+  // Next version (verified in the browser), so the copy lives where it actually reaches people.
+  const page = read('app/israel-jobs/job/[id]/page.tsx');
+  assert.match(page, /notFound\(\)/, 'an unknown id is a 404, not an empty page');
+  const root = read('app/not-found.tsx');
+  assert.match(root, /no longer be listed/, 'English copy names the case');
+  assert.match(root, /כבר לא מופיעה/, 'Hebrew copy names the case');
+  assert.match(root, /\/israel-jobs/, 'and it links to the open jobs');
 });
