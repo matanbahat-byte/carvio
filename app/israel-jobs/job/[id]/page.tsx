@@ -71,12 +71,11 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <div className="mt-3"><FollowCompany company={job.company} language={language} /></div>
         <dl data-job-facts className="mt-3 grid gap-x-4 gap-y-1 text-sm text-[#526b63] sm:grid-cols-2">
           {job.location && <div><dt className="inline font-bold">{t('מיקום: ', 'Location: ')}</dt><dd className="inline"><bdi>{job.location}</bdi></dd></div>}
-          {Number.isFinite(publishedAt) && <div><dt className="inline font-bold">{t('פורסמה: ', 'Posted: ')}</dt><dd className="inline">{dateFormat.format(publishedAt)}</dd></div>}
+          {Number.isFinite(publishedAt) && <div><dt className="inline font-bold">{t('פורסמה: ', 'Posted: ')}</dt><dd className="inline"><time dateTime={job.postedAt!}>{dateFormat.format(publishedAt)}</time></dd></div>}
           {job.provider && <div><dt className="inline font-bold">{t('מקור המשרה: ', 'Source: ')}</dt><dd className="inline">{SOURCE_LABELS[job.provider] ?? job.provider}</dd></div>}
           <div><dt className="inline font-bold">{t('סריקת המאגר: ', 'Index snapshot: ')}</dt><dd className="inline">{dateFormat.format(Date.parse(israelJobsIndex.generatedAt))}</dd></div>
         </dl>
         {role && <p data-job-why className="mt-2 text-sm text-[#526b63]">{t(`המשרה הופיעה בחיפוש "${role}"${city ? ` ב${city}` : ''}.`, `This job appeared in the "${role}" search${city ? ` in ${city}` : ''}.`)}</p>}
-              {Number.isFinite(publishedAt) && <p className="mt-3 text-sm text-[#526b63]">{t('פורסם:', 'Posted:')} <time dateTime={job.postedAt!}>{dateFormat.format(publishedAt)}</time></p>}
       </header>
       <section id="original-listing" className="grid gap-3 rounded-2xl border border-[#ccfbf1] bg-white p-5" aria-labelledby="listing-details-heading">
         <h2 id="listing-details-heading" className="font-black">{t('פרטי המשרה', 'Job details')}</h2>
