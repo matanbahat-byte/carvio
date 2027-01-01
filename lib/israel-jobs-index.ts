@@ -2,7 +2,7 @@
 // Pure functions only: the data is passed in, so tests and the builder script need no network or JSON import.
 import { countEmployers, employerKey } from './public-job-inventory.ts';
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
-import { anchorStems, matchTitleToIntent, resolveRoleIntent, titleView, type RoleIntent } from './role-concepts.ts';
+import { anchorStems, intentRequiredTokens, matchTitleToIntent, resolveRoleIntent, stemToken, titleView, tokenizeRole, type RoleIntent } from './role-concepts.ts';
 
 export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday' | 'smart' | 'amazon' | 'eightfold' | 'workable'; postedAt: string | null; firstSeenAt?: string | null; verifiedAt?: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
@@ -35,7 +35,7 @@ export type IndexCriteria = { role: string; city?: string; limit?: number; since
 const SINCE_MS: Record<IndexSince, number> = { '24h': 24 * 3600e3, '7d': 7 * 24 * 3600e3 };
 // Freshness date: the employer's own posting date when the board has one, otherwise the first time our index saw the job.
 export const jobFreshAt = (job: IndexedJob): number => Date.parse(job.postedAt || job.firstSeenAt || '') || 0;
-export type IndexMatch = IndexedJob & { tier: 1 | 2; direct: boolean; reason?: string | null; strength?: number; fresh?: number };
+export type IndexMatch = IndexedJob & { tier: 1 | 2; direct: boolean; exact?: boolean; reason?: string | null; strength?: number; fresh?: number };
 
 // Hebrew and English legal-family role names, local to this index (Job Radar's own search is untouched).
 const LEGAL_FAMILIES: { match: string[]; terms: string[] }[] = [
@@ -169,11 +169,32 @@ function candidateJobs(jobs: readonly IndexedJob[], matchers: Matcher[]) {
   return candidates;
 }
 
-export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; jobs: IndexMatch[] } {
+/**
+ * The line between an exact answer and a related one, kept separate from the recall contract.
+ * A concept query ("Backend Developer") answers with the whole family it belongs to, and the total
+ * has to keep doing that; this only names which of those titles carry the words the person typed.
+ * Hebrew titles are written with different words than the query ("בדיקות תוכנה" is "בודק תוכנה" on
+ * the job), so there a literal word check would call every Hebrew match related and the concept's
+ * own direct match stays the exact line.
+ */
+function exactTitleCheck(role: string): ((job: IndexMatch) => boolean) | null {
+  const query = role.trim();
+  if (!query) return null;
+  const required = intentRequiredTokens(resolveRoleIntent(query));
+  if (!required.length || /[\u0590-\u05FF]/.test(query)) return job => job.direct;
+  return job => {
+    if (!job.direct) return false;
+    const words = new Set(tokenizeRole(job.title).map(stemToken));
+    return required.every(token => words.has(token));
+  };
+}
+
+export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; exactTotal: number; jobs: IndexMatch[] } {
   const role = criteria.role.trim();
   const roles = criteria.commaSeparatedRoles ? [...new Set(role.split(/[,，]/u).map(part => part.trim()).filter(part => norm(part)))] : role ? [role] : [];
-  if (!roles.length && (role || !criteria.since)) return { total: 0, companies: 0, directTotal: 0, jobs: [] };
+  if (!roles.length && (role || !criteria.since)) return { total: 0, companies: 0, directTotal: 0, exactTotal: 0, jobs: [] };
   const matchRoles = roles.map(role => buildMatcher(role, criteria.exact === true));
+  const exactCheck = exactTitleCheck(role);
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const city = criteria.city?.trim() || '';
   const cityTerms = city ? (CITY_GROUPS.find(group => group.some(alias => norm(alias) === norm(city))) || [city]).map(norm).filter(Boolean) : [];
@@ -187,7 +208,11 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
       if (candidate && (!match || candidate.tier < match.tier || (candidate.tier === match.tier && (candidate.direct && !match.direct || candidate.direct === match.direct && candidate.strength > match.strength)))) match = candidate;
       if (match?.tier === 1 && match.direct && match.strength >= 3) break;
     }
-    if (match && !(criteria.exact && match.tier === 2)) found.push({ ...job, tier: match.tier, direct: match.direct, reason: match.reason, strength: match.strength, fresh: jobFreshAt(job) });
+    if (match && !(criteria.exact && match.tier === 2)) {
+      const entry: IndexMatch = { ...job, tier: match.tier, direct: match.direct, reason: match.reason, strength: match.strength, fresh: jobFreshAt(job) };
+      entry.exact = exactCheck ? exactCheck(entry) : true;
+      found.push(entry);
+    }
   }
   // Professional fit first, freshness as the tie-breaker inside the same fit.
   // Parsing every date inside the comparator dominated the slow tail; the value is
@@ -231,7 +256,7 @@ export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria
   const limit = Math.min(criteria.exact ? 5000 : 50, Math.max(1, criteria.limit ?? 12));
   const lastPageOffset = Math.floor(Math.max(0, listing.length - 1) / limit) * limit;
   const offset = Math.min(lastPageOffset, Math.max(0, criteria.offset ?? 0));
-  return { total: listing.length, companies: countEmployers(listing), directTotal: listing.filter(j => j.direct).length, jobs: ranked.slice(offset, offset + limit) };
+  return { total: listing.length, companies: countEmployers(listing), directTotal: listing.filter(j => j.direct).length, exactTotal: listing.filter(j => j.exact).length, jobs: ranked.slice(offset, offset + limit) };
 }
 
 /**
