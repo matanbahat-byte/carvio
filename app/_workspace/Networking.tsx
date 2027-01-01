@@ -3,6 +3,7 @@ import { ArrowUpRight, CalendarPlus, CalendarClock, ChevronDown, Clock3, Link as
 
 import { EmptyState } from "./SharedViews";
 import { ContactMeetingFilter, ContactSort, TrafficLight, daysPast, downloadICS, formatDate, isPast, openGoogleCalendar } from "./WorkspaceModel";
+import { mailtoHref, outreachMessage, outreachSubject, whatsappHref } from "@/lib/outreach-links";
 import type { WorkspaceProps } from "./useWorkspace";
 
 type NetworkingProps = WorkspaceProps<
@@ -27,6 +28,7 @@ type NetworkingProps = WorkspaceProps<
   | "setContactSort"
   | "setExpandedContactId"
   | "setNotice"
+  | "userProfile"
   | "setShowContactFilters"
   | "showContactFilters"
   | "visibleContacts"
@@ -55,6 +57,7 @@ export function Networking({ workspace }: NetworkingProps) {
     setContactSort,
     setExpandedContactId,
     setNotice,
+    userProfile,
     setShowContactFilters,
     showContactFilters,
     visibleContacts,
@@ -147,7 +150,13 @@ export function Networking({ workspace }: NetworkingProps) {
                           <div className="application-detail-actions">
                             <button className="text-button text-cyan-300" onClick={() => openOutreachForContact(contact)} type="button"><MessagesSquare className="h-4 w-4" />{language === "he" ? "כתיבת הודעה" : "Write message"}</button>
                             <button className="text-button" onClick={() => openEditContact(contact)} type="button"><Pencil className="h-4 w-4" />{language === "he" ? "עריכה" : "Edit"}</button>
-                            {contact.email && <a className="text-button text-cyan-300" href={`mailto:${contact.email}`}><Mail className="h-4 w-4" />{language === "he" ? "מייל" : "Email"}</a>}
+                            {contact.email && (() => {
+                              // The composer opens with the note already written: the person edits a
+                              // real message instead of starting from an empty window.
+                              const message = outreachMessage({ name: contact.name, company: contact.company, role: contact.role, senderName: userProfile.name, language });
+                              return <a className="text-button text-cyan-300" data-prefilled-email href={mailtoHref({ email: contact.email, subject: outreachSubject({ company: contact.company, role: contact.role, language }), body: message.body })}><Mail className="h-4 w-4" />{language === "he" ? "מייל" : "Email"}</a>;
+                            })()}
+                            {contact.phone && <a className="text-button text-emerald-300" data-prefilled-whatsapp href={whatsappHref({ phone: contact.phone, text: outreachMessage({ name: contact.name, company: contact.company, role: contact.role, senderName: userProfile.name, language }).body })} rel="noreferrer" target="_blank"><MessagesSquare className="h-4 w-4" />WhatsApp</a>}
                             {contact.phone && <a className="text-button text-emerald-300" href={`tel:${contact.phone}`}><Phone className="h-4 w-4" />{language === "he" ? "שיחה" : "Call"}</a>}
                             {contact.linkedInUrl && <a className="text-button text-sky-300" href={contact.linkedInUrl} rel="noreferrer" target="_blank"><LinkIcon className="h-4 w-4" />LinkedIn</a>}
                             <button className="text-button text-teal-700" onClick={() => { if (contact.eventDateTime) downloadICS(`${contact.eventType} with ${contact.name}`, contact.eventDateTime, contact.notes || contact.nextAction, contact.company); else { openEditContact(contact); setNotice(language === "he" ? "הוסיפו תאריך ושעה כדי להפעיל את היומן." : "Add a date and time to enable calendar export."); } }} type="button"><CalendarPlus className="h-4 w-4" />{language === "he" ? "הוספה ליומן" : "Add to calendar"}</button>
