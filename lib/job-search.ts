@@ -209,8 +209,17 @@ export function selectedRoleAlternatives(profile: Pick<SearchProfile, "role" | "
     .filter(term => { const key = term.toLocaleLowerCase(); if (!term || seen.has(key)) return false; seen.add(key); return true; }).slice(0, 4);
 }
 
+const HEBREW_SCRIPT = /[\u0590-\u05FF]/;
+
+/** A search aimed at another market must not carry Hebrew role terms: they only match Hebrew
+ *  postings, so they narrow the result set to nothing instead of widening it. Israel keeps both,
+ *  because Israeli boards carry Hebrew and English titles side by side. */
+export function roleTermsForMarket(terms: string[], country: string) {
+  return providerCountry(country) === "Israel" ? terms : terms.filter(term => !HEBREW_SCRIPT.test(term));
+}
+
 function searchRoleTerms(profile: SearchProfile) {
-  return [...new Set([...linkedInRoleTerms(profile.role), ...selectedRoleAlternatives(profile)])];
+  return roleTermsForMarket([...new Set([...linkedInRoleTerms(profile.role), ...selectedRoleAlternatives(profile)])], profile.country);
 }
 
 export function linkedInKeywordQuery(profile: SearchProfile) {

@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptySearchProfile, jobSearchSources, roleTermsForMarket } from '../lib/job-search.ts';
+
+const HEBREW = /[\u0590-\u05FF]/;
+
+test('a search aimed at another market never carries Hebrew role terms', () => {
+  const terms = ['Software Engineer', 'Software Developer', 'מפתח תוכנה', 'מפתחת תוכנה'];
+  assert.deepEqual(roleTermsForMarket(terms, 'United States'), ['Software Engineer', 'Software Developer']);
+  assert.deepEqual(roleTermsForMarket(terms, 'Israel'), terms, 'Israel keeps both scripts');
+});
+
+test('the LinkedIn, Indeed and Google queries for a US search are Hebrew-free end to end', () => {
+  const profile = { ...emptySearchProfile, role: 'Software Engineer', filterRole: 'Software Engineer', country: 'United States', location: 'New Jersey',
+    alternativeRoles: 'Software Developer, מפתח תוכנה, מפתחת תוכנה' };
+  for (const source of jobSearchSources(profile, 'en')) {
+    assert.ok(!HEBREW.test(source.query), `${source.id} query carries Hebrew: ${source.query}`);
+    assert.ok(!HEBREW.test(decodeURIComponent(source.url)), `${source.id} URL carries Hebrew: ${source.url}`);
+  }
+});
+
+test('the same search in Israel still sends the Hebrew terms', () => {
+  const profile = { ...emptySearchProfile, role: 'Software Engineer', filterRole: 'Software Engineer', country: 'Israel', location: 'Tel Aviv',
+    alternativeRoles: 'מפתח תוכנה' };
+  const linkedin = jobSearchSources(profile, 'he').find(source => source.id === 'linkedin');
+  assert.ok(HEBREW.test(linkedin.query), 'Israel must keep its Hebrew terms');
+});
