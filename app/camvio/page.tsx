@@ -58,7 +58,8 @@ export default function CamvioHome() {
       </section>
       {counts && (
         <p className="mt-3 text-xs text-slate-500">
-          Employer feeds checked {checkedDate} · {counts.nyc.toLocaleString('en-US')} roles in New York, {counts.nj.toLocaleString('en-US')} in New Jersey ·
+          Employer feeds checked {checkedDate} · {counts.nyc.toLocaleString('en-US')} roles list a New York location,{' '}
+          {counts.nj.toLocaleString('en-US')} list New Jersey, and a role that lists both is counted in each ·
           Counts come from direct employer career pages, not from aggregator listings.
         </p>
       )}
