@@ -54,7 +54,39 @@ function familyTerms(role: string): string[] {
 }
 // Only standalone student queries expand to the Student title token in this public index.
 // Keep domain-specific searches (e.g. software student) and external provider URLs unchanged.
-const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'משרת סטודנט', 'משרת סטודנטית']);
+const HEBREW_STUDENT_QUERIES = new Set(['סטודנט', 'סטודנטית', 'סטודנטים', 'סטודנטיות', 'משרת סטודנט', 'משרת סטודנטית', 'משרות סטודנט', 'משרות סטודנטית', 'עבודות סטודנט']);
+// Hebrew puts the word for "jobs" in front of the role: "משרות סטודנט" is the ordinary way to
+// say "student jobs" and means the same search as "סטודנט". The word carries no role, so it is
+// dropped before the role is read. A query that is only a job word is left alone and stays empty.
+const HEBREW_JOB_WORDS = new Set(['משרה', 'משרות', 'משרת', 'עבודה', 'עבודות', 'דרוש', 'דרושה', 'דרושים', 'מחפש', 'מחפשת']);
+// Work-model words are not roles and the index carries no work-model field, so the only honest
+// answer is the listings whose own title says it. Without this a Hebrew work-model search
+// ("משרות היברידיות") returned nothing at all.
+const WORK_MODEL_QUERIES: Record<string, string> = {
+  'היברידי': 'hybrid', 'היברידית': 'hybrid', 'היברידיות': 'hybrid', 'היברידים': 'hybrid', 'היבריד': 'hybrid',
+  'חלקי': 'part time', 'חלקית': 'part time', 'חלקיות': 'part time', 'משרה חלקית': 'part time',
+  'מהבית': 'remote', 'מרחוק': 'remote', 'רימוט': 'remote', 'רימוטי': 'remote', 'רימוטית': 'remote',
+};
+/** Drops a leading Hebrew "jobs" word so "משרות סטודנט" searches what "סטודנט" searches. */
+export function stripJobWords(role: string): string {
+  const words = role.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return role.trim();
+  const kept = words.filter(word => !HEBREW_JOB_WORDS.has(norm(word)));
+  return kept.length && kept.length < words.length ? kept.join(' ') : role.trim();
+}
+/** The role the engine searches for a query, after the Hebrew job word and work-model mapping. */
+export function searchRoleFor(role: string): string {
+  const workModel = workModelTerm(role);
+  if (workModel) return workModel;
+  return stripJobWords(role);
+}
+/** The work-model term a query names, when the query is about one instead of about a role. */
+export function workModelTerm(role: string): string | null {
+  const wholePhrase = norm(role.trim());
+  if (WORK_MODEL_QUERIES[wholePhrase]) return WORK_MODEL_QUERIES[wholePhrase];
+  const stripped = norm(stripJobWords(role));
+  return WORK_MODEL_QUERIES[stripped] ?? null;
+}
 const LOGISTICS_ROLES = ['logistics manager', 'מנהל לוגיסטיקה', 'מנהלת לוגיסטיקה'];
 const LOGISTICS_RELATED = ['head of supply chain', 'director of supply chain', 'supply chain manager', 'logistics specialist', 'logistics & shipping coordinator', 'logistics shipping coordinator'];
 const CYBER_ROLES = ['cyber security', 'cybersecurity', 'סייבר', 'אבטחת סייבר'];
@@ -190,10 +222,13 @@ function exactTitleCheck(role: string): ((job: IndexMatch) => boolean) | null {
 }
 
 export function searchIsraelJobs(index: IsraelJobsIndex, criteria: IndexCriteria): { total: number; companies: number; directTotal: number; exactTotal: number; jobs: IndexMatch[] } {
-  const role = criteria.role.trim();
+  const role = searchRoleFor(criteria.role);
+  const workModel = workModelTerm(criteria.role);
   const roles = criteria.commaSeparatedRoles ? [...new Set(role.split(/[,，]/u).map(part => part.trim()).filter(part => norm(part)))] : role ? [role] : [];
   if (!roles.length && (role || !criteria.since)) return { total: 0, companies: 0, directTotal: 0, exactTotal: 0, jobs: [] };
-  const matchRoles = roles.map(role => buildMatcher(role, criteria.exact === true));
+  const matchRoles = workModel
+    ? [{ match: (job: IndexedJob): RoleMatch => (norm(`${job.title} ${job.location}`).includes(workModel) ? { tier: 1, direct: true, reason: null, strength: 2 } : null), anchors: null }]
+    : roles.map(role => buildMatcher(role, criteria.exact === true));
   const exactCheck = exactTitleCheck(role);
   const cutoff = criteria.since ? (criteria.now ?? Date.parse(index.generatedAt)) - SINCE_MS[criteria.since] : 0;
   const city = criteria.city?.trim() || '';

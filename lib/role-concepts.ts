@@ -86,7 +86,7 @@ const HEBREW_WORDS: Record<string, string[]> = {
   גיוס: ["recruiting"], מגייס: ["recruiter"], מגייסת: ["recruiter"], גיוסית: ["recruiting"],
   משאבי: ["human"], אנוש: ["resources"], אנשים: ["people"], כוח: ["workforce"],
   לקוחות: ["customer"], לקוח: ["customer"], שירות: ["service"], תמיכה: ["support"], נציג: ["representative"], נציגת: ["representative"],
-  סטודנט: ["student"], סטודנטית: ["student"], מתמחה: ["intern"], מתמחית: ["intern"], התמחות: ["internship"],
+  סטודנט: ["student"], סטודנטית: ["student"], סטודנטים: ["student"], סטודנטיות: ["student"], מתמחה: ["intern"], מתמחית: ["intern"], התמחות: ["internship"],
   בכיר: ["senior"], בכירה: ["senior"], זוטר: ["junior"], זוטרה: ["junior"], מוביל: ["lead"], מובילה: ["lead"],
   צוות: ["team"], ראש: ["head"], דירקטור: ["director"], דירקטורית: ["director"], סמנכ: ["vp"], סמנכל: ["vp"],
   מעצב: ["designer"], מעצבת: ["designer"], עיצוב: ["design"], גרפי: ["graphic"], גרפית: ["graphic"],
@@ -110,7 +110,7 @@ function hebrewWithPrefix(token: string): string[] | undefined {
 }
 
 const LEVEL_TOKENS: Record<string, SeniorityLevel> = {
-  student: "student", students: "student", סטודנט: "student", סטודנטית: "student", "סטודנט/ית": "student",
+  student: "student", students: "student", סטודנט: "student", סטודנטית: "student", סטודנטים: "student", סטודנטיות: "student", "סטודנט/ית": "student",
   intern: "intern", internship: "intern", מתמחה: "intern", מתמחית: "intern",
   junior: "junior", jr: "junior", graduate: "junior", entry: "junior", זוטר: "junior", זוטרה: "junior",
   senior: "senior", sr: "senior", בכיר: "senior", בכירה: "senior",
