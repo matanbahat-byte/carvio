@@ -105,12 +105,16 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        .slice(0, 4)
    : [];
 
- const directJobs = matches?.jobs.filter(job => job.direct) ?? [];
- const relatedJobs = matches?.jobs.filter(job => !job.direct) ?? [];
+ // "Backend Developer" is not the whole software family: the first list is the titles that carry
+ // the words the person typed, the second is everything the search still returns. Nothing is
+ // removed from the result, so the recall contract is unchanged; only the line between the two is named.
+ const exactJobs = matches?.jobs.filter(job => job.exact ?? job.direct) ?? [];
+ const relatedJobs = matches?.jobs.filter(job => !(job.exact ?? job.direct)) ?? [];
+ const splitCounts = !!matches && matches.exactTotal > 0 && matches.exactTotal < matches.total && /\s/.test((matchedQuery || q || '').trim());
  const indexedJobCard = (job: NonNullable<typeof matches>["jobs"][number], related: boolean) => <li key={job.id} data-find-indexed-job {...(related ? { "data-find-related-job": "" } : {})} className="min-w-0 rounded-xl border border-teal-200 p-3">
        <FunnelJobLink href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></FunnelJobLink>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
-       {related ? <p data-find-related-reason className="mb-2 text-xs font-bold text-[#6b5310]">{relatedReasonText(job.reason ?? null, language)}</p> : <p data-find-direct-badge className="mb-2 text-xs font-bold text-[#0f766e]">{t('התאמה ישירה', 'Direct match')}</p>}
+       {related ? <p data-find-related-reason className="mb-2 text-xs font-bold text-[#6b5310]">{relatedReasonText(job.reason ?? null, language)}</p> : <p data-find-direct-badge className="mb-2 text-xs font-bold text-[#0f766e]">{t('מדויק', 'Exact')}</p>}
        <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} jobId={job.id} language={language} /></div>
      </li>;
  const indexParams = new URLSearchParams({ lang: language, q, country: "Israel", ...(cityFilter ? { city: cityFilter } : {}), ...(since ? { since } : {}) });
@@ -128,14 +132,19 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
      <p className="mt-1 text-xs text-[#526b63]">{t("מאתרי הקריירה של החברות. בדקו זמינות באתר המקור לפני ההגשה.", "From employer career sites. Check availability at the source before applying.")}</p>
      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
        <div>
-         <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`נמצאו ${matches.total} משרות ב־${matches.companies} חברות`, `${matches.total} jobs found at ${matches.companies} companies`)}</p>
-         <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.directTotal} ישירות · ${matches.total - matches.directTotal} קרובות`, `${matches.directTotal} direct · ${matches.total - matches.directTotal} related`)}</p>
+         {splitCounts ? <>
+           <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-exact-count={matches.exactTotal} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`${matches.exactTotal.toLocaleString('en-US')} מדויקות, ${(matches.total - matches.exactTotal).toLocaleString('en-US')} קשורות`, `${matches.exactTotal.toLocaleString('en-US')} exact, ${(matches.total - matches.exactTotal).toLocaleString('en-US')} related`)}</p>
+           <p className="mt-0.5 text-sm text-[#526b63]">{t(`סה״כ ${matches.total} משרות ב־${matches.companies} חברות. המדויקות נושאות את מה שחיפשתם; הקשורות הן תפקידים סמוכים מאותה משפחה.`, `${matches.total} jobs in total at ${matches.companies} companies. Exact means the title carries what you typed; related means the same family of roles.`)}</p>
+         </> : <>
+           <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`נמצאו ${matches.total} משרות ב־${matches.companies} חברות`, `${matches.total} jobs found at ${matches.companies} companies`)}</p>
+           <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.directTotal} ישירות · ${matches.total - matches.directTotal} קרובות`, `${matches.directTotal} direct · ${matches.total - matches.directTotal} related`)}</p>
+         </>}
           {freshWeek > 0 && freshWeek < matches.total && <p data-fresh-week={freshWeek} className="mt-0.5 text-sm text-[#526b63]">{t(`${freshWeek} מהן חדשות מהשבוע האחרון`, `${freshWeek} of them are new in the last week`)}</p>}
          {matches.directTotal === 0 && <p data-find-no-direct role="status" className="mt-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-sm text-[#6b5310]">{t(`אין משרות בשם המדויק ״${matchedQuery || q}״ במאגר. אלה תפקידים סמוכים, ולצד כל אחת מהן מופיע ההסבר.`, `No job is titled exactly “${matchedQuery || q}”. These are adjacent roles; each one says why.`)}</p>}
        </div>
        <a data-find-all-results href={`/israel-jobs?${indexParams}#index-results`} className="inline-flex min-h-11 items-center rounded-lg bg-[#0f766e] px-4 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{t(`לצפייה בכל ${matches.total} המשרות`, `View all ${matches.total} jobs`)}</a>
      </div>
-     {directJobs.length > 0 && <ul className="mt-3 grid gap-2">{directJobs.map(job => indexedJobCard(job, false))}</ul>}
+     {exactJobs.length > 0 && <ul className="mt-3 grid gap-2" data-find-exact-jobs>{exactJobs.map(job => indexedJobCard(job, false))}</ul>}
      {relatedJobs.length > 0 && <section data-find-related aria-label={t("תפקידים קרובים", "Related roles")} className="mt-4">
        <h2 className="text-base font-black text-[#0f766e]">{t("תפקידים קרובים", "Related roles")}</h2>
        <p className="mt-1 text-xs text-[#526b63]">{t("תפקידים סמוכים שאינם התאמה מדויקת לחיפוש.", "Adjacent roles that are not an exact match for this search.")}</p>
