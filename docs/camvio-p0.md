@@ -68,3 +68,24 @@ Rules the module enforces in code and in tests:
 - Every URL is https, on the expected host, and carries no Hebrew characters.
 
 Not done: salary. The inventory has no salary field, so CAMVIO shows no annual USD figure rather than inventing one. Capturing salary at ingest is a separate piece of work.
+
+## Staging QA pass, 2027-01-01 23:41 IST
+
+Run against the live staging site (`https://carvio-camvio.netlify.app`), default student view, one query per scenario from the brief's §15 list. "Senior hits" counts senior/director/principal titles that leaked into the results.
+
+| # | Scenario | Query | Results | Senior hits |
+| --- | --- | --- | --- | --- |
+| 1 | Computer Science student, NYU | degree=computer-science, area=NYC | 268 | 0 |
+| 2 | Marketing student, Baruch | degree=marketing, area=NYC | 149 | 0 |
+| 3 | Finance student, Columbia | degree=finance, area=NYC | 98 | 0 |
+| 4 | Engineering student, Rutgers | degree=engineering, area=NJ | 23 | 0 |
+| 5 | Psychology student, Fordham | degree=psychology, area=NYC | 134 | 0 |
+| 6 | Graduate, no experience | level=B, area=NYC | 267 | 0 |
+| 7 | Candidate with two years | level=D, area=NYC | 168 | 0 |
+| 9 | Internships only | level=A, area=NYC | 335 | 0 |
+| 10 | New Jersey search, no degree | area=NJ | 103 | 0 |
+| - | Baseline, no filters | area=NYC | 869 | 0 |
+
+The classes add up: 335 + 267 + 99 + 168 = 869, so nothing is double counted and nothing falls between the classes.
+
+Not covered by this pass: scenario 8 (international student needing sponsorship) has no filter to test, because the inventory has no sponsorship field. That stays a declared gap, not a passing test.
