@@ -5,7 +5,8 @@ import { Fragment } from "react";
 import { ArrowUpRight, BriefcaseBusiness, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Clock3, Plus, Search, SlidersHorizontal, WandSparkles } from "lucide-react";
 
 import { EmptyState } from "./SharedViews";
-import { ApplicationMeetingFilter, ApplicationSort, ApplicationStatus, ApplicationViewMode, applicationStatuses, daysPast, formatDate, isClosedApplicationStatus, isPast, statusStyles, trafficLightMeta } from "./WorkspaceModel";
+import { ApplicationMeetingFilter, ApplicationSort, ApplicationStatus, ApplicationViewMode, applicationStatuses, daysPast, formatDate, isClosedApplicationStatus, isPast, isSubmittedApplicationStatus, statusStyles, trafficLightMeta } from "./WorkspaceModel";
+import { SILENCE_REMINDER_DAYS, silenceDays } from "@/lib/silence-clock";
 import type { WorkspaceProps } from "./useWorkspace";
 
 type ApplicationsProps = WorkspaceProps<
@@ -29,6 +30,7 @@ type ApplicationsProps = WorkspaceProps<
   | "language"
   | "markRecommendationHelpful"
   | "openNewApplication"
+  | "openOutreachForApplication"
   | "openQuickAdd"
   | "openRecommendationExplanation"
   | "recordActionEvent"
@@ -74,6 +76,7 @@ export function Applications({ workspace }: ApplicationsProps) {
     language,
     markRecommendationHelpful,
     openNewApplication,
+    openOutreachForApplication,
     openQuickAdd,
     openRecommendationExplanation,
     recordActionEvent,
@@ -96,6 +99,16 @@ export function Applications({ workspace }: ApplicationsProps) {
     updateApplicationStatus,
     visibleApplications,
   } = workspace;
+
+  // The silence line is the same on the mobile card and in the table row: one number and one action.
+  const silenceLine = (application: (typeof visibleApplications)[number]) => {
+    const days = silenceDays(application);
+    if (days === null || days < SILENCE_REMINDER_DAYS || isClosedApplicationStatus(application.status) || !isSubmittedApplicationStatus(application.status)) return null;
+    return <p data-application-silence={days} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, margin: "0 0 6px", fontSize: 12, fontWeight: 700, color: "#0f766e" }}>
+      <span>{language === "he" ? `יום ${days} בלי תשובה` : `Day ${days} with no reply`}</span>
+      <button type="button" data-send-reminder onClick={() => openOutreachForApplication(application)} style={{ minHeight: 32, padding: "0 10px", borderRadius: 999, border: "1px solid #99f6e4", background: "#f0fdfa", fontSize: 12, fontWeight: 700, color: "#0f766e", cursor: "pointer" }}>{language === "he" ? "שלח תזכורת" : "Send a reminder"}</button>
+    </p>;
+  };
   return (
     <section className={`calm-view applications-v2 ${activeView !== "applications" ? "calm-view-hidden" : ""}`}>
           <InsightsTeaser compact language={language} data={analytics.conversionFunnel} onOpen={() => switchView("more")} />
@@ -177,6 +190,7 @@ export function Applications({ workspace }: ApplicationsProps) {
                       </div>
                       <div className="mobile-record-meta"><span className={statusStyles[application.status]}>{statusLabel(application.status)}</span><span>{application.eventDateTime ? `📅 ${formatDate(language, application.eventDateTime, true)}` : (application.nextStepDue ? `⏱ ${formatDate(language, application.nextStepDue)}` : (language === "he" ? "ללא מועד" : "No date"))}</span></div>
                       <p className="mobile-record-next"><small>{language === "he" ? "הצעד הבא" : "Next move"}</small><strong>{application.nextStep || (language === "he" ? "לא הוגדר" : "Not set")}</strong></p>
+                      {silenceLine(application)}
                       <div className="mobile-record-actions">
                         <button className="mobile-workspace-trigger" onClick={() => setWorkspaceApplicationId(application.id)} type="button"><BriefcaseBusiness className="h-4 w-4" />{language === "he" ? "פתיחת המועמדות" : "Open application"}<ArrowUpRight className="h-4 w-4" /></button>
                       </div>
@@ -207,7 +221,7 @@ export function Applications({ workspace }: ApplicationsProps) {
                                     {applicationStatuses.filter((status) => status !== "Follow-up due" || application.status === status).map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
                                   </select>
                                 </td>
-                                <td><span className="applications-v2-next-action"><strong>{application.nextStep || (language === "he" ? "לא הוגדרה פעולה" : "No next action set")}</strong>{application.nextStepDue && <small className={daysPast(application.nextStepDue) > 0 && daysPast(application.nextStepDue) <= 21 ? "is-overdue" : ""}>{daysPast(application.nextStepDue) > 21 ? (language === "he" ? "נדרש עדכון" : "Review status") : isPast(application.nextStepDue) ? (language === "he" ? "באיחור" : "Overdue") : (language === "he" ? "מתוכנן" : "Planned")}</small>}</span></td>
+                                <td>{silenceLine(application)}<span className="applications-v2-next-action"><strong>{application.nextStep || (language === "he" ? "לא הוגדרה פעולה" : "No next action set")}</strong>{application.nextStepDue && <small className={daysPast(application.nextStepDue) > 0 && daysPast(application.nextStepDue) <= 21 ? "is-overdue" : ""}>{daysPast(application.nextStepDue) > 21 ? (language === "he" ? "נדרש עדכון" : "Review status") : isPast(application.nextStepDue) ? (language === "he" ? "באיחור" : "Overdue") : (language === "he" ? "מתוכנן" : "Planned")}</small>}</span></td>
                                 <td>{hasUpcomingEvent ? <span className="application-meeting-cell"><CalendarClock className="h-4 w-4" /><span><strong>{application.eventType || (language === "he" ? "פגישה קרובה" : "Upcoming meeting")}</strong><small>{formatDate(language, application.eventDateTime, true)}</small></span></span> : application.nextStepDue ? <span className={`application-meeting-cell ${daysPast(application.nextStepDue) > 21 ? "application-timing-muted" : ""}`}><Clock3 className="h-4 w-4" /><span><strong>{daysPast(application.nextStepDue) > 21 ? (language === "he" ? "בדיקת סטטוס" : "Status check") : isPast(application.nextStepDue) ? (language === "he" ? "דורש טיפול" : "Needs attention") : (language === "he" ? "תאריך יעד" : "Due date")}</strong><small>{formatDate(language, application.nextStepDue)}</small></span></span> : application.eventDateTime ? <span className="application-meeting-cell application-timing-muted"><Clock3 className="h-4 w-4" /><span><strong>{language === "he" ? "אירוע שהסתיים" : "Past event"}</strong><small>{formatDate(language, application.eventDateTime, true)}</small></span></span> : application.appliedDate ? <span className="application-meeting-cell application-timing-muted"><span><strong>{language === "he" ? "נוסף למעקב" : "Tracked"}</strong><small>{formatDate(language, application.appliedDate)}</small></span></span> : <span className="application-timing-empty">{language === "he" ? "ללא מועד" : "No date"}</span>}</td>
                                 <td className="application-row-actions">
                                   <button className="applications-v2-open-button" onClick={() => setWorkspaceApplicationId(application.id)} type="button">{language === "he" ? "פתיחה" : "Open"}<ArrowUpRight className="h-4 w-4" /></button>
