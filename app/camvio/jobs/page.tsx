@@ -55,7 +55,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
   const external = { role: externalRole, location: externalLocation, sources: usSearchSources({ role: externalRole, location: externalLocation, radiusMiles: 25, datePosted: '7d', entryLevel: true }) };
 
   const search = current
-    ? searchCamvioNow(jobs, { q, area, track, degree, level, page })
+    ? searchCamvioNow(jobs, { q, area, track, degree, level, page, studentsOnly: !level })
     : { total: 0, page: 1, last: 1, size: 20, results: [] };
 
   return (

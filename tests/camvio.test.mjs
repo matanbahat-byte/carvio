@@ -92,6 +92,16 @@ test('Search filters on area, level, degree and expiry without inventing results
   assert.equal(none.results.length, 0);
 });
 
+test('The default student view never shows a role whose eligibility is unstated', () => {
+  const now = Date.parse(inventory.checked);
+  const studentView = searchCamvio(jobs, { degree: 'computer-science', area: 'NJ', size: 50, studentsOnly: true }, now);
+  assert.ok(studentView.total > 0);
+  assert.ok(studentView.results.every(r => r.level !== 'E'));
+  const withUnstated = searchCamvio(jobs, { degree: 'computer-science', area: 'NJ', level: 'E', size: 50 }, now);
+  assert.ok(withUnstated.results.every(r => r.level === 'E'));
+  assert.ok(withUnstated.total > 0);
+});
+
 test('The search page reads the clock through the engine, not during render', () => {
   const page = fs.readFileSync('app/camvio/jobs/page.tsx', 'utf8');
   assert.doesNotMatch(page, /Date\.now\(\)/);

@@ -11,6 +11,9 @@ export type CamvioQuery = {
   track?: string;
   degree?: string;
   level?: string;
+  // The default view is the student view: roles whose listing does not state an
+  // experience level stay out of it, because nothing supports calling them entry level.
+  studentsOnly?: boolean;
   page?: number;
   size?: number;
 };
@@ -33,6 +36,7 @@ export function searchCamvio(jobs: MetroJob[], query: CamvioQuery, now: number) 
     if (query.track && job.track !== query.track) continue;
     const level = camvioLevel(job);
     if (query.level && level !== query.level) continue;
+    if (!query.level && query.studentsOnly && level === 'E') continue;
     const match = query.degree ? degreeMatch(job, query.degree) : { score: 0, reason: '' };
     if (query.degree && match.score === 0) continue;
     if (terms.length) {
