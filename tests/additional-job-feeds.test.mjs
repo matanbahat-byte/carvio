@@ -21,3 +21,24 @@ test('different regional feeds use stable requisitions and verify live job ident
   assert.equal(await verifyFeedJob({...job,id:'eightfold:nvidia:JR456'}),false);
   assert.equal(await verifyFeedJob({...job,url:'https://example.org/careers/job/123'}),false);
 });
+
+test('Elbit accepts active local roles only, deduplicates and verifies the exact job link', async t => {
+  const today = new Date().toISOString();
+  const job = {jobId:21123,jobCode:'7291',jobTitle:'Planner',status:1,area:'North',
+    extendedProperties:[{PropertyName:'Cities',Value:'416'}],description:'job duties '.repeat(12),
+    openDate:today,updateDate:today};
+  const key = 'elbit:systems';
+  const rows = [job,...[{status:0},{area:'Relocation'},{extendedProperties:[]},{updateDate:'2000-01-01'},
+    {description:''},{jobTitle:'PLANNER'}].map((changes,i)=>({...job,...changes,jobId:i+1,jobCode:String(i+1)}))];
+  const {jobs} = parseFeed(key,rows);
+  assert.equal(jobs.length,1);
+  assert.equal(jobs[0].location,'Haifa, Israel');
+  assert.equal(jobs[0].url,'https://elbitsystemscareer.com/job/?jid=21123');
+  t.mock.method(globalThis,'fetch',async url => {
+    assert.equal(url,'https://elbitsystemscareer.com/cron/jobs.json');
+    return Response.json(rows);
+  });
+  assert.equal(await verifyFeedJob(jobs[0]),true);
+  assert.equal(await verifyFeedJob({...jobs[0],url:'https://example.org/'}),false);
+  assert.equal(await verifyFeedJob({...jobs[0],id:'elbit:systems:100'}),false);
+});
