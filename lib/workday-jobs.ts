@@ -15,6 +15,23 @@ export const workdayRequestBody = (offset: number, limit = 20) => JSON.stringify
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 /** Only postings whose primary location (the first path segment after /job/) is in Israel are kept. Multi-location postings headed elsewhere are skipped. */
+/** Israel is the primary location only when the path segment names it: Israel, Israel-Tel-Aviv, Tel-Aviv-Israel, RehovotISR, IL---Petah-Tikva. */
+export function israelPlace(segment: string): string | null {
+  const s = segment.trim();
+  if (!s) return null;
+  const city = (v: string) => v.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = /^Israel(?:[-_](.+))?$/i.exec(s);
+  if (m) return city(m[1] ?? '');
+  const tail = /^(.+?)[-_]Israel$/i.exec(s);
+  if (tail) return city(tail[1]);
+  const iso = /^(.+?)[-_]?ISR$/i.exec(s);
+  if (iso) return city(iso[1]);
+  const prefix = /^IL-{0,3}(.+)$/i.exec(s);
+  if (prefix) return city(prefix[1]);
+  if (/^(Yokneam|Petah-Tikva)$/i.test(s)) return city(s);
+  return null;
+}
+
 export function parseWorkdayJobs(board: WorkdayBoard, payload: unknown): IndexedJob[] {
   const records = (payload as { jobPostings?: unknown })?.jobPostings;
   if (!Array.isArray(records)) return [];
@@ -23,12 +40,13 @@ export function parseWorkdayJobs(board: WorkdayBoard, payload: unknown): Indexed
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as Record<string, unknown>;
     const path = text(r.externalPath); const title = text(r.title);
-    const m = /^\/job\/(Israel(?:-[^/]*)?|[^/]+-Israel|Yokneam|(?:IL---)?Petah-Tikva)\/([^/]+)$/i.exec(path);
+    const m = /^\/job\/([^/]+)\/([^/]+)$/.exec(path);
     if (!m || !title || /[?#\\]/.test(path) || ['.', '..'].includes(m[2])) continue;
+    const place = israelPlace(m[1]);
+    if (place === null) continue;
     const bullets = Array.isArray(r.bulletFields) ? r.bulletFields.map(text).filter(Boolean) : [];
     const key = bullets[0] || m[2];
     if (seen.has(key)) continue; seen.add(key);
-    const place = m[1].replace(/^Israel-?|-Israel$|^IL---/i, '').replace(/-/g, ' ').trim();
     out.push({ id: `workday:${board.tenant}:${key}`, title, company: board.company, location: place ? `${place}, Israel` : 'Israel', url: `https://${board.tenant}.${board.host}.myworkdayjobs.com/en-US/${board.site}${path}`, provider: 'workday', postedAt: null });
   }
   return out;

@@ -31,6 +31,8 @@ export const additionalBoards: readonly string[] = [
   "workable:gramian",
   "workable:humanz",
   "workable:huzzle",
+  "workable:l-dot-r-aphael",
+  "workable:mandarin-oriental-hotels",
   "workable:mench",
   "workable:nuvei",
   "workable:oikonomakis-law-firm",
