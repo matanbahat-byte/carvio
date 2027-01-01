@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { countryLabel, countryOptions } from '@/lib/country-options';
+import { countryLabel, countryOptionsFor } from '@/lib/country-options';
 import type { JobInventorySummary } from '@/lib/daily-alert-inventory';
 import { PublicSearchForm } from '@/components/public-search-form';
 import { HomeProductDemo } from '@/components/home-product-demo';
@@ -46,7 +46,7 @@ export function HomePublicSearch({ language }: { language: 'he' | 'en' }) {
       <label>{t('מדינה', 'Country')}
         <select ref={place} name="country" required defaultValue={he ? 'Israel' : ''} className={needCountry ? 'border-[#a3271f]' : undefined} aria-invalid={needCountry || undefined} aria-describedby={needCountry ? 'home-country-error' : undefined} onInvalid={event => { event.preventDefault(); setNeedCountry(true); }} onChange={() => { countryTouched.current = true; setNeedCountry(false); }}>
           <option value="">{t('בחרו מדינה', 'Choose')}</option>
-          {countryOptions.map(country => <option key={country} value={country}>{countryLabel(country, language).replace(/^[\u{1F1E6}-\u{1F1FF}]{2} /u, "")}</option>)}
+          {countryOptionsFor(language).map(country => <option key={country} value={country}>{countryLabel(country, language).replace(/^[\u{1F1E6}-\u{1F1FF}]{2} /u, "")}</option>)}
         </select>
         {needCountry && <span id="home-country-error" role="alert" className="mt-1 block text-[.78rem] font-[650] leading-[1.3] text-[#a3271f]">{t('בחרו מדינה כדי להתחיל לחפש.', 'Choose a country to start searching.')}</span>}
       </label>
