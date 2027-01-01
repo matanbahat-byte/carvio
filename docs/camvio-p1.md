@@ -78,3 +78,15 @@ the point of the enrichment.
 
 `scripts/camvio-boards.json` gained 13 verified NJ employer feeds (Greenhouse and
 Lever), chosen by probing each feed and counting New Jersey postings.
+
+## 5. The CAMVIO chapter of the admin report
+
+`lib/camvio-report.ts` is the chapter's model: funnel over the 14 events, visitor
+counts per university / degree / device / source, and new versus returning per
+visitor. A dimension an event does not carry is counted as Unknown; nothing is
+estimated. `camvioChapter([])` returns `empty: true` so an empty sink shows as empty
+rather than as zeros that look like data.
+
+The model and its tests are in place. Mounting the chapter inside the existing admin
+dashboard waits for a sink: the collector writes structured log lines only, so a
+mounted section would have nothing to read until the sink exists (P2, with accounts).
