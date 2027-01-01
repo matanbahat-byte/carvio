@@ -4,7 +4,7 @@ import { countEmployers, employerKey } from './public-job-inventory.ts';
 import { linkedInRoleTerms, suggestedRoleAlternatives } from './job-search.ts';
 import { anchorStems, intentRequiredTokens, matchTitleToIntent, resolveRoleIntent, stemToken, titleView, tokenizeRole, type RoleIntent } from './role-concepts.ts';
 
-export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday' | 'smart' | 'amazon' | 'eightfold' | 'workable'; postedAt: string | null; firstSeenAt?: string | null; verifiedAt?: string | null };
+export type IndexedJob = { id: string; title: string; company: string; location: string; url: string; provider: 'greenhouse' | 'lever' | 'comeet' | 'ashby' | 'workday' | 'smart' | 'amazon' | 'eightfold' | 'elbit' | 'workable'; postedAt: string | null; firstSeenAt?: string | null; verifiedAt?: string | null };
 export type IsraelJobsIndex = { generatedAt: string; boardCount: number; companyCount: number; jobs: IndexedJob[]; previousGeneratedAt?: string | null; newSincePrevious?: number; closedSincePrevious?: number };
 
 // Board-level display hold until reuse is documented. Match exact provider and board tokens.

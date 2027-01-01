@@ -11,6 +11,7 @@ const str = (s: unknown) => typeof s === 'string' ? s.trim() : '';
 const row = (x: unknown): Row => x && typeof x === 'object' ? x as Row : {};
 const site = (t: string) => Object.hasOwn(sites,t) ? sites[t as keyof typeof sites] : null;
 export function endpoint(key: string, offset = 0) {
+  if (key === 'elbit:systems') return 'https://elbitsystemscareer.com/cron/jobs.json';
   const [p,t] = key.split(':');
   if (!/^[a-z0-9_-]+$/i.test(t)) throw Error('Invalid board');
   if (p === 'workable') return 'https://apply.workable.com/api/v1/widget/accounts/'+t;
@@ -21,6 +22,7 @@ export function endpoint(key: string, offset = 0) {
   return 'https://'+s[0]+'/api/pcsx/search?domain='+s[1]+'&query=&location=Israel&start='+offset+'&sort_by=relevance';
 }
 export function parseFeed(key: string, payload: unknown) {
+  if (key === 'elbit:systems') return elbitJobs(payload);
   const [provider,t] = key.split(':') as [IndexedJob['provider'],string];
   const s = site(t);
   const data = row(provider === 'eightfold' ? row(payload).data : payload);
@@ -86,3 +88,38 @@ export async function verifyFeedJob(job: IndexedJob) {
   const payload = p === 'smart' ? {content:[json]} : p === 'eightfold' ? {data:{positions:[json.data]}} : json;
   return parseFeed(key,payload).jobs.some(j => j.id === job.id && j.url === job.url);
 }
+const elbitCities = new Map(Object.entries({
+  416:'Haifa',524:'Karmiel',966:'Ramat Hasharon',975:'Ramla',816:'Netanya',
+  1203:'Yavne',134:'Beer Sheva',992:'Rehovot',1008:'Rosh HaAyin',467:'Holon',
+  72:'Arad',1050:'Sderot',628:'Lod',964:'Ramat Gan',770:'Modiin',1227:'Yokneam'
+}));
+
+function elbitJobs(payload: unknown) {
+  if (!Array.isArray(payload) || !payload.length) throw Error('Invalid feed');
+  const jobs: IndexedJob[] = [];
+  const codes = new Set<string>(), seen = new Set<string>();
+  const now = Date.now();
+  for (const item of payload) {
+    const j = row(item);
+    const title = str(j.jobTitle).replace(/\s+/gu,' ');
+    const code = str(j.jobCode);
+    if (j.status !== 1 || !Number.isSafeInteger(j.jobId) || Number(j.jobId) <= 0 ||
+        !/^\d+$/.test(code) || !title || /relocation|talent pool|general application|רילוקיישן|מאגר מועמדים/i.test(title) ||
+        str(j.description).length < 100 || !Array.isArray(j.extendedProperties)) continue;
+    const city = elbitCities.get(str(row(j.extendedProperties.find(p => row(p).PropertyName === 'Cities')).Value));
+    if (!city || !['North','South','Center','Sharon','Shfela','Haifa','Jerusalem Area'].includes(str(j.area))) continue;
+    // Employer timestamps have no offset. Compare calendar dates and keep the original opening date.
+    const opened = Date.parse(str(j.openDate).split('T')[0]);
+    const updated = Date.parse(str(j.updateDate).split('T')[0]);
+    if (!(opened > 0 && opened <= updated && updated <= now && updated >= now - 90*86400000)) continue;
+    const key = city + ':' + title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+    if (codes.has(code) || seen.has(key)) continue;
+    codes.add(code);
+    seen.add(key);
+    jobs.push({id:'elbit:systems:'+j.jobId, provider:'elbit', company:'Elbit Systems', title,
+      url:'https://elbitsystemscareer.com/job/?jid='+j.jobId, location:city+', Israel', postedAt:new Date(opened).toISOString()});
+  }
+  if (!jobs.length) throw Error('Invalid feed');
+  return {jobs, size:payload.length, total:payload.length};
+}
+
