@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import {metroLocations} from '../lib/nyc-market.ts';
-const boards='a:abridge a:airwallex a:cohere a:decagon a:elevenlabs a:fireworks a:gamma a:harvey a:kalshi a:langchain a:lovable a:modal a:notion a:openai a:perplexity a:plaid a:polymarket a:ramp a:watershed a:zip achievementfirst adyen affirm alphasights anthropic appian asana betterhelp betterment bombas braze brex bseglobal buzzfeed cais charlesriverassociates charliehealth chime clear cockroachlabs coinbase coreweave databricks datadog discord doordashusa drsquatch duolingo elastic fanduel figma fiveringsllc flexport gemini generalatlantic glossier guidepoint gusto harrys healthie hellofresh icapitalnetwork imc janestreet justworks klaviyo lucidmotors lyft majorleaguebaseball mediabrands mixpanel mongodb nasdaq natera nearwatercapital nebius ogilvy okta onemedical oscar payoneer peloton pinterest point72 prosek purestorage reddit renttherunway robinhood samsara scaleai schonfeld seatgeek sofi spacex squarepointcapital squarespace stripe sweetgreen taboola talkspace thefarmersdog thenewyorktimes thetradedesk thirdbridge towerresearchcapital twitch vaynermedia verkada virtu voxmedia waymo wizinc wppmedia yext zetaglobal ziprecruiter zocdoc'.split(' ');
+import {campusSignal} from '../lib/camvio-fit.ts';
+const registry=JSON.parse(fs.readFileSync('scripts/camvio-boards.json','utf8'));
+const boards=registry.keys;
 const path='data/nyc-openings.json', now=Date.now(), cache=process.argv.includes('--local');
 const rows=[], failed=[];
 async function get(url,file){
  if(cache)return JSON.parse(fs.readFileSync('/tmp/'+file+'.json','utf8'));
- const r=await fetch(url,{signal:AbortSignal.timeout(30000),headers:{Accept:'application/json'}});
+ const r=await fetch(url,{signal:AbortSignal.timeout(45000),headers:{Accept:'application/json'}});
  if(!r.ok)throw Error(String(r.status));
  return r.json();
 }
@@ -22,24 +24,39 @@ const tracks=[
  ['Law & public policy',/legal|counsel|lawyer|adjudication|court clerk|attorney|policy|compliance|regulatory|investigator|paralegal/i],
  ['Business & sales',/business|sales|customer|account|product|project|client|partnership|success|strategy|program|commercial|consult/i],
 ];
-function add(title,company,place,url,date,until,level){
+function add(title,company,place,url,date,until,level,description){
  const location=metroLocations(place||'');
  if(!location||!title?.trim()||!company?.trim()||!url?.startsWith('https://')||!date||!(Date.parse(date)<=now&&Date.parse(date)>now-180*86400000))return;
  if(until&&!(Date.parse(until)>now))return;
  if(/talent (pool|community|network)|open application|general application|future opportunit|expression of interest|join our|prospect pool|resume drop|test posting|neurips 2026|summer 2026|fall 2026 internship|internal only|agency only|permanent only/i.test(title))return;
- const tagged=level!==undefined?['Student','Entry-Level'].includes(level):/\b(interns?|internship|graduates?|new grad|recent grad|early career|college grad|entry[- ]level|campus hire|class of 2027|trainee|apprentice|junior)\b/i.test(title)&&!/\b(senior|sr|director|principal|lead|staff engineer|VP)\b/i.test(title);
- const early=tagged&&(!/\b(manager|supervisor|senior|director|principal|physician|chief|sr|II|III|lead)\b/i.test(title)||/\b(intern|internship|junior|college aide)\b/i.test(title));
- rows.push({title:title.trim(),company:company.trim(),location,url,date,track:tracks.find(([,re])=>re.test(title))?.[0]||'Other',early,until:until||''});
+ const basis=campusSignal(title,level,description);
+ const early=!!basis;
+ rows.push({title:title.trim(),company:company.trim(),location,url,date,track:tracks.find(([,re])=>re.test(title))?.[0]||'Other',early,...(basis?{basis}:{}),until:until||''});
 }
 async function employer(key){
- const ash=key.startsWith('a:'), name=key.replace(/^a:/,'');
- const feed=await get(ash?'https://api.ashbyhq.com/posting-api/job-board/'+name:'https://boards-api.greenhouse.io/v1/boards/'+name+'/jobs','nyc/'+key);
+ const ash=key.startsWith('a:'),lever=key.startsWith('l:'),name=key.replace(/^[al]:/,'');
+ const company=registry.names[key]||({openai:'OpenAI',airwallex:'Airwallex',elevenlabs:'ElevenLabs',langchain:'LangChain'})[name]||name[0].toUpperCase()+name.slice(1);
+ if(lever){
+ const feed=await get('https://api.lever.co/v0/postings/'+name+'?mode=json','lever/'+name);
+ for(const j of feed){
+ if(!j.hostedUrl?.startsWith('https://jobs.lever.co/'+name+'/')||!j.hostedUrl.endsWith('/'+j.id)||!Number.isFinite(j.createdAt))continue;
+ add(j.text,company,j.categories.location,j.hostedUrl,new Date(j.createdAt).toISOString(),'',undefined,[j.descriptionPlain,...(j.lists||[]).map(l=>l.content)].join(' '));
+ }
+ return;
+ }
+ let feed;
+ if(ash)feed=await get('https://api.ashbyhq.com/posting-api/job-board/'+name,'nyc/'+key);
+ else {
+ const base='https://boards-api.greenhouse.io/v1/boards/'+name+'/jobs';
+ try{feed=await get(base+'?content=true','gfull/'+key)}
+ catch(e){if(!cache)throw e;feed=await get(base,'nyc/'+key)}
+ }
  for(const j of feed.jobs){
  if(ash){
- if(j.isListed===true&&j.jobUrl?.startsWith('https://jobs.ashbyhq.com/'+name+'/')&&j.jobUrl.endsWith('/'+j.id))
- add(j.title,({openai:'OpenAI',airwallex:'Airwallex',elevenlabs:'ElevenLabs',langchain:'LangChain'})[name]||name[0].toUpperCase()+name.slice(1),j.location,j.jobUrl,j.publishedAt);
+ if(j.isListed===true&&j.jobUrl?.toLowerCase().startsWith('https://jobs.ashbyhq.com/'+name.toLowerCase()+'/')&&j.jobUrl.endsWith('/'+j.id))
+ add(j.title,company,j.location,j.jobUrl,j.publishedAt,'',undefined,j.descriptionPlain);
  }else if(j.id&&j.absolute_url?.includes(String(j.id))&&j.internal_job_id)
- add(j.title,j.company_name,j.location.name,j.absolute_url,j.first_published,j.application_deadline);
+ add(j.title,j.company_name,j.location.name,j.absolute_url,j.first_published,j.application_deadline,undefined,j.content);
  }
 }
 async function municipal(){
@@ -65,7 +82,7 @@ async function regional(name,region){
  add(j.name,j.company.name,j.location.city+', '+region,'https://jobs.smartrecruiters.com/'+name+'/'+j.id,j.releasedDate,'',entry?'Entry-Level':undefined);
  }
 }
-const extra=['NY','NJ'].flatMap(region=>['KIPP','SGS','Eurofins','AbbVie','Equinox','RedBull'].map(name=>({name,region})));
+const extra=registry.regional.map(s=>{const [region,name]=s.split(':');return {name,region}});
 for(const {name,region} of extra)try{await regional(name,region)}catch{failed.push(name+region)}
 await Promise.all([municipal().catch(()=>failed.push('city')),...Array.from({length:5},async()=>{while(next<boards.length){const k=boards[next++];try{await employer(k)}catch{failed.push(k)}}})]);
 const seen=new Set(),links=new Set();

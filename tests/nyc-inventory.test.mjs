@@ -26,3 +26,12 @@ test('Search filters and expiry work independently of Israeli listings',()=>{
  assert.ok(b.length>0&&b.every(j=>j.location.includes(', NY')));
  assert.equal(searchMetro([{...jobs[0],until:'2020-01-01'}],'','','',false,Date.now()).length,0);
 });
+import { campusSignal } from '../lib/camvio-fit.ts';
+test('CAMVIO distinguishes experience signals from titles',()=>{
+ assert.equal(campusSignal('Analyst'),'');
+ assert.equal(campusSignal('Senior Analyst',undefined,'2 years experience'),'');
+ assert.equal(campusSignal('Analyst',undefined,'3+ years of experience and 1 year of experience in SQL'),'');
+ assert.ok(campusSignal('Finance Intern'));
+ assert.ok(campusSignal('Analyst',undefined,'Two years of relevant experience'));
+ assert.ok(metroLocations('New York, NY (HQ)').length);
+});
