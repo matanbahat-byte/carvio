@@ -12,7 +12,7 @@ import { JobAlertsLanding } from "@/components/job-alerts-landing";
 import { ProfessionDirectory } from "@/components/profession-directory";
 import { recommendationExplanation } from "@/lib/recommendations";
 import Image from "next/image";
-import { countryOptions, countryLabel, countryOptionsFor } from "@/lib/country-options";
+import { countryLabel, countryOptionsFor } from "@/lib/country-options";
 import { searchPreferencesNeedReview, localizedSearchFilter, jobSearchSources, savedJobListingUrl, uniqueSavedJobs } from "@/lib/job-search";
 import { greetingForHour } from "@/lib/ux-context";
 import { emitProductEvent } from "@/lib/product-analytics";

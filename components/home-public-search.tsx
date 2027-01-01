@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { countryLabel, countryOptions, countryOptionsFor } from '@/lib/country-options';
+import { countryLabel, countryOptionsFor } from '@/lib/country-options';
 import type { JobInventorySummary } from '@/lib/daily-alert-inventory';
 import { PublicSearchForm } from '@/components/public-search-form';
 import { HomeProductDemo } from '@/components/home-product-demo';

@@ -1,7 +1,7 @@
 import { JobRadar } from "@/components/job-radar";
 import { SearchRoleAlternatives } from "@/components/search-role-alternatives";
 import { SearchSourceCards } from "@/components/search-source-cards";
-import { countryOptions, countryLabel, countryOptionsFor } from "@/lib/country-options";
+import { countryLabel, countryOptionsFor } from "@/lib/country-options";
 import { selectedRoleAlternatives, suggestedRoleAlternatives, googleJobSearch, officialSearchUrl, searchPreferencesNeedReview, localizedSearchFilter, captureJobLink, jobLinkIdentity, uniqueSavedJobs } from "@/lib/job-search";
 import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleAlert, Plus, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 
