@@ -41,6 +41,7 @@ language plpgsql
 security definer
 set search_path to ''
 as $stages$
+#variable_conflict use_column
 declare
   live_from timestamptz;
 begin
