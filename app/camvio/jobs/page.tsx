@@ -3,6 +3,7 @@ import { CamvioResults } from '@/components/camvio-results';
 import { CAMVIO_PRODUCT, camvioFlags, inventoryIsCurrent } from '@/lib/camvio';
 import { DEGREE_FAMILIES, CAMVIO_LEVELS, type CamvioLevel } from '@/lib/camvio-fit';
 import { camvioAreas, camvioTracks, searchCamvio } from '@/lib/camvio-search';
+import { usSearchSources } from '@/lib/camvio-market';
 import type { MetroJob } from '@/lib/nyc-market';
 
 export const metadata = {
@@ -46,6 +47,11 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
       </main>
     );
   }
+
+  const njCities = new Set(jobs.filter(j => j.location.includes(', NJ')).flatMap(j => j.location.split(' / ').map(part => part.split(',')[0])));
+  const externalLocation = area === 'NYC' ? 'New York, NY' : area === 'NJ' ? 'New Jersey' : area ? `${area}, ${njCities.has(area) ? 'NJ' : 'NY'}` : 'New York, NY';
+  const externalRole = q || (degree ? (DEGREE_FAMILIES.find(f => f.key === degree)?.roles[0] ?? '') : '');
+  const external = { role: externalRole, location: externalLocation, sources: usSearchSources({ role: externalRole, location: externalLocation, radiusMiles: 25, datePosted: '7d', entryLevel: true }) };
 
   const search = current
     ? searchCamvio(jobs, { q, area, track, degree, level, page }, Date.now())
@@ -110,6 +116,34 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
       ) : (
         <CamvioResults rows={search.results} total={search.total} page={search.page} last={search.last} query={query} degree={degree} />
       )}
+
+      <section id="other-sites" className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="text-xl font-bold">Search these roles on other sites</h2>
+        {external.role ? (
+          <>
+            <p className="mt-2 text-sm text-slate-700">
+              Each link opens that site&apos;s own search in English for <strong>{external.role}</strong> around{' '}
+              <strong>{external.location}</strong>. Those sites control their own filters, so check the location shown on the
+              results page before reading it.
+            </p>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {external.sources.map(source => (
+                <li key={source.id} className="rounded-xl border border-slate-200 p-4">
+                  <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4 hover:text-amber-700">
+                    {source.name} ↗
+                  </a>
+                  <p className="mt-1 text-xs text-slate-600">{source.note}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-slate-700">
+            Add a job title or pick a major above, and this section opens the same search in English on Indeed, LinkedIn,
+            Glassdoor, Google Jobs and Handshake.
+          </p>
+        )}
+      </section>
 
       <section id="alerts" className="mt-12 rounded-2xl border border-slate-200 bg-white p-6">
         <h2 className="text-xl font-bold">Get new jobs by email</h2>
