@@ -209,8 +209,17 @@ export function selectedRoleAlternatives(profile: Pick<SearchProfile, "role" | "
     .filter(term => { const key = term.toLocaleLowerCase(); if (!term || seen.has(key)) return false; seen.add(key); return true; }).slice(0, 4);
 }
 
+const HEBREW_SCRIPT = /[\u0590-\u05FF]/;
+
+/** A search aimed at another market must not carry Hebrew role terms: they only match Hebrew
+ *  postings, so they narrow the result set to nothing instead of widening it. Israel keeps both,
+ *  because Israeli boards carry Hebrew and English titles side by side. */
+export function roleTermsForMarket(terms: string[], country: string) {
+  return providerCountry(country) === "Israel" ? terms : terms.filter(term => !HEBREW_SCRIPT.test(term));
+}
+
 function searchRoleTerms(profile: SearchProfile) {
-  return [...new Set([...linkedInRoleTerms(profile.role), ...selectedRoleAlternatives(profile)])];
+  return roleTermsForMarket([...new Set([...linkedInRoleTerms(profile.role), ...selectedRoleAlternatives(profile)])], profile.country);
 }
 
 export function linkedInKeywordQuery(profile: SearchProfile) {
@@ -478,7 +487,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
     : clean.datePosted;
   const sentSummary = `${quote(clean.role)} · ${clean.location || clean.country} · ${freshnessLabel}`;
   return [
-    { id: "linkedin", name: "LinkedIn", emoji: "in", featured: true, freshness: freshnessLabel, accuracy: sentSummary, query: linkedInQuery, description: language === "he" ? "הקישור שולח את ביטוי התפקיד, המיקום והמסננים המפורטים כאן. LinkedIn עשוי להציג המלצות או להרחיב התאמות; בדקו את התפקיד והמיקום בכל מודעה." : "The link sends the role phrase, location and filters listed here. LinkedIn may show recommendations or broader matches; check the role and location in each listing.", url: `https://www.linkedin.com/jobs/search/?${linkedInParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "linkedin", language) },
+    { id: "linkedin", name: "LinkedIn", emoji: "in", featured: true, freshness: freshnessLabel, accuracy: sentSummary, query: linkedInQuery, description: language === "he" ? "הקישור שולח את ביטוי התפקיד, המיקום והמסננים המפורטים כאן. LinkedIn עשוי להציג המלצות או להרחיב התאמות; בדקו את התפקיד והמיקום בכל מודעה. אם LinkedIn מציג שהוא עובד בחיפוש עבודה מבוסס AI, ייתכן שחלק מהמסננים אינם זמינים בו; הקלידו את המיקום בתיבת החיפוש כדי לחדד את התוצאות." : "The link sends the role phrase, location and filters listed here. LinkedIn may show recommendations or broader matches; check the role and location in each listing. If LinkedIn says it is using AI-powered job search, some filters may not be available there; type the location into the search box to refine the results.", url: `https://www.linkedin.com/jobs/search/?${linkedInParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "linkedin", language) },
     { id: "indeed", name: language === "he" ? "Indeed — חיפוש מקומי" : "Indeed — local search", emoji: "🌍", featured: false, freshness: freshnessLabel, accuracy: sentSummary, query: indeedQuery, description: language === "he" ? "קישור לחיפוש ב־Indeed. יש לבדוק את המסננים והתוצאות במקור." : "A search link to Indeed. Review its filters and results at the source.", url: `https://${indeedDomain}/jobs?${indeedParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "indeed", language) },
     { id: "google", name: language === "he" ? "Google — חיפוש ממוקד משרות" : "Google — jobs-focused search", emoji: "🔎", featured: false, freshness: freshnessLabel, accuracy: sentSummary, query: google.query, description: language === "he" ? "מילות חיפוש למשרות, לא מאגר תוצאות מאומתות." : "A web query for jobs, not a verified listing feed.", url: google.url, ...searchFilterSummary({ ...clean, location: clean.city }, "google", language) },
   ];
