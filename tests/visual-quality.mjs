@@ -67,14 +67,26 @@ for(const language of ['en','he'].filter(value=>!process.env.CARVIO_VISUAL_LANGU
    await moreMenu.locator('button').nth(2).click();
    await page.locator('.tools-picker').waitFor({state:'visible'});
    assert.equal(await page.locator('.calm-mobile-nav button').count(),6,name+': tabs must remain after entering Tools');
-   for(const [tab,target] of [[2,'#applications'],[1,'#job-search'],[3,'#networking'],[0,'#dashboard']]){
+   // The welcome screen's search tab now hands a guest to the public search page, so it is asserted on
+   // its own: search has to stay one tap away, and the workspace search has to stay reachable from
+   // inside the workspace. The other tabs still have to enter the workspace.
+   await page.goto(`${base}/?welcome=1`);
+   await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
+   await page.locator('.carvio-welcome .calm-mobile-nav button').nth(1).click();
+   await page.locator('input[placeholder]:visible').first().waitFor({state:'visible'});
+   const guestSearch=new URL(page.url());
+   assert.ok(guestSearch.pathname==='/find'||guestSearch.searchParams.get('workspace')==='1',name+': welcome search tab must open a search, landed on '+guestSearch.pathname);
+   for(const [tab,target] of [[2,'#applications'],[3,'#networking'],[0,'#dashboard']]){
      await page.goto(`${base}/?welcome=1`);
      await page.locator('.carvio-welcome .calm-mobile-nav').waitFor({state:'visible'});
      await page.locator('.carvio-welcome .calm-mobile-nav button').nth(tab).click();
      await page.locator(target).waitFor({state:'visible'});
-     if(tab===1)assert.ok(await page.locator('#job-search input[list="carvio-role-options"]').isVisible(),name+': search form should be ready before a query');
      assert.equal(new URL(page.url()).searchParams.get('workspace'),'1',name+': welcome tab must enter workspace');
    }
+   await page.goto(`${base}/?workspace=1&demo=1`);
+   await page.locator('.calm-mobile-nav button').nth(1).click();
+   await page.locator('#job-search').waitFor({state:'visible'});
+   assert.ok(await page.locator('#job-search input[list="carvio-role-options"]').isVisible(),name+': workspace search form should be ready before a query');
  }
  await page.goto(`${base}/?workspace=1&demo=1`);await page.locator('.calm-mobile-nav').waitFor({state:'attached'});
  if(!process.env.CARVIO_VISUAL_REPORT_ONLY)assert.equal(await page.evaluate(()=>document.documentElement.dataset.carvioTheme),'light',name+': legacy theme overrode light');
