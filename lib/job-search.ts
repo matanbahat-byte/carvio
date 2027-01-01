@@ -464,7 +464,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   const supplement = skills.map(quote);
   const negative = exclusions.map((term) => `-${quote(term)}`);
   const indeedRoles = searchRoleTerms(clean);
-  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => isExecutiveHrSearch(clean.role) ? quote(role) : role).join(" OR ")})` : clean.role;
+  const indeedRoleQuery = indeedRoles.length > 1 ? `(${indeedRoles.map(role => isExecutiveHrSearch(clean.role) ? quote(role) : role).join(" OR ")})` : (indeedRoles[0] || clean.role);
   const indeedQuery = [indeedRoleQuery, ...supplement.map((term) => `AND ${term}`), ...negative, clean.workModel ? `AND ${quote(clean.workModel)}` : ""].filter(Boolean).join(" ");
   const google = googleJobSearch(profile, language);
   const indeedAge = clean.datePosted === "Past 24 hours" ? "1" : clean.datePosted === "Past week" ? "7" : clean.datePosted === "Past month" ? "30" : "";
