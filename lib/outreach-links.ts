@@ -10,7 +10,7 @@ export function outreachMessage(input: { name?: string; company?: string; role?:
   const sender = input.senderName?.trim();
   const greeting = who ? (he ? `שלום ${who},` : `Hi ${who},`) : (he ? 'שלום,' : 'Hi,');
   const body = he
-    ? `פניתי לגבי ${where || 'המשרה'} ורציתי לוודא שהפנייה הגיעה. אשמח לדעת מה הצעד הבא, ואם יש משהו שכדאי שא�וסיף לפני שממשיכים.`
+    ? `פניתי לגבי ${where || 'המשרה'} ורציתי לוודא שהפנייה הגיעה. אשמח לדעת מה הצעד הבא, ואם יש משהו שכדאי שאוסיף לפני שממשיכים.`
     : `I applied for ${where || 'the role'} and wanted to make sure my application arrived. I would be glad to hear what the next step is, and whether there is anything you would like me to add.`;
   const signature = sender ? (he ? `\n\nתודה,\n${sender}` : `\n\nThanks,\n${sender}`) : (he ? '\n\nתודה,' : '\n\nThanks,');
   return { greeting, body: `${greeting}\n\n${body}${signature}` };
@@ -26,9 +26,20 @@ export function mailtoHref(input: { email: string; subject: string; body: string
   return `mailto:${encodeURIComponent(input.email)}?subject=${encodeURIComponent(input.subject)}&body=${encodeURIComponent(input.body)}`;
 }
 
-/** A phone number is digits only on wa.me; a missing one still opens WhatsApp with the text ready. */
+/** A local number keeps its trunk zero in the contact list; wa.me needs a country code instead.
+ *  A number stored with a leading zero gets the account default (972: CARVIO is Israel-first);
+ *  a number that already carries a country code, or the 00 international prefix, passes through. */
+export const DEFAULT_COUNTRY_CODE = '972';
+
+export function whatsappNumber(phone?: string) {
+  const digits = (phone || '').replace(/[^\d]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) return digits.slice(2);
+  if (digits.startsWith('0')) return DEFAULT_COUNTRY_CODE + digits.replace(/^0+/, '');
+  return digits.length >= 8 ? digits : '';
+}
+
+/** A missing number still opens WhatsApp with the text ready. */
 export function whatsappHref(input: { phone?: string; text: string }) {
-  const digits = (input.phone || '').replace(/[^\d]/g, '').replace(/^0+/, '');
-  const number = digits.length >= 8 ? digits : '';
-  return `https://wa.me/${number}?text=${encodeURIComponent(input.text)}`;
+  return `https://wa.me/${whatsappNumber(input.phone)}?text=${encodeURIComponent(input.text)}`;
 }
