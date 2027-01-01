@@ -1,0 +1,31 @@
+/* Desktop home: use the width the page already has.
+ *
+ * Measured on the live site at 1440x900: .welcome-hero is 1180px wide and declares two columns, but
+ * `.carvio-welcome .welcome-hero { display:flex; flex-direction:column; align-items:center }` in
+ * globals.css collapses it at every width. The copy therefore rendered as a single 672px column
+ * centred in the page, with roughly 380px of empty white on each side and the illustration parked
+ * underneath it, so a desktop visitor's first impression is a phone layout with wide margins.
+ *
+ * This restores the two columns above 1024px only: the headline and the search form in the first
+ * column, the illustration and the free career tools in the second, both starting at the top of the
+ * hero. Reading order in the DOM is untouched, the section order below the hero is untouched, and
+ * nothing moves on tablet or phone.
+ */
+@media (min-width: 1024px) {
+  .carvio-welcome[lang] .welcome-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(19rem, .95fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: clamp(2rem, 4vw, 3.5rem);
+    padding: 2.25rem 1rem 0;
+  }
+  .carvio-welcome[lang] .welcome-copy { grid-column: 1; grid-row: 1 / span 2; max-width: 40rem; }
+  .carvio-welcome[lang] .welcome-hero > .carvio-art-landing {
+    grid-column: 2; grid-row: 1; order: 0; margin: 2rem 0 0;
+    justify-self: stretch; align-self: start; width: 100%; max-width: 32rem;
+  }
+  .carvio-welcome[lang] .welcome-hero > .welcome-career-tools {
+    grid-column: 2; grid-row: 2; order: 0; margin: 1.25rem 0 0; width: 100%; max-width: 32rem;
+  }
+}

@@ -72,7 +72,7 @@ export function PublicSearchForm({ children, className, countries, cities, hasEx
     } catch { /* Native GET navigation and URL handoff still work without storage. */ }
   }
   return <>
-    {saved && <button type="button" onClick={resumeSearch} className="mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>}
+    {saved && <button type="button" data-resume-search onClick={resumeSearch} className="mb-4 grid w-full gap-1 rounded-2xl border border-teal-200 bg-teal-50 p-3 text-start text-sm text-teal-900"><strong>{resumeLabel}</strong><span className="break-words">{saved.role} · {[saved.country, saved.location].filter(Boolean).join(" · ")}</span></button>}
     <form ref={formRef} data-find-search data-search-surface={surface} action="/find" method="get" className={className} onSubmit={rememberSearch} onChange={event => { if (event.nativeEvent.isTrusted) {
       if (event.target instanceof HTMLSelectElement&&event.target.name==="country") countrySelection.current="explicit";
       recordSearchStart();

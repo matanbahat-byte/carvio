@@ -6,6 +6,7 @@ import { countryLabel, countryOptions } from '@/lib/country-options';
 import type { JobInventorySummary } from '@/lib/daily-alert-inventory';
 import { PublicSearchForm } from '@/components/public-search-form';
 import { HomeProductDemo } from '@/components/home-product-demo';
+import './home-short-phone.css';
 
 const roleSuggestions = [
   ['Software Engineer', 'מהנדס תוכנה'], ['Product Manager', 'מנהל מוצר'], ['Data Analyst', 'אנליסט נתונים'],
