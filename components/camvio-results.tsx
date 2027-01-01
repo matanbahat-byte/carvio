@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CamvioSaveButton } from '@/components/camvio-save-button';
 import { CAMVIO_LEVELS, degreeFamily } from '@/lib/camvio-fit';
 import type { CamvioRow } from '@/lib/camvio-search';
 
@@ -29,9 +30,12 @@ export function CamvioResults({ rows, total, page, last, query, degree }: {
         <ul className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {rows.map(({ job, level, degreeScore }) => (
             <li key={job.url} className="p-4 sm:p-5">
-              <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-lg font-bold text-slate-900 underline underline-offset-4 hover:text-amber-700">
-                {job.title} ↗
-              </a>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-lg font-bold text-slate-900 underline underline-offset-4 hover:text-amber-700">
+                  {job.title} ↗
+                </a>
+                <CamvioSaveButton job={{ url: job.url, title: job.title, company: job.company, location: job.location, track: job.track, date: job.date }} />
+              </div>
               <p className="mt-1 text-slate-700">{job.company} · {job.location}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                 <span>{job.track}</span>

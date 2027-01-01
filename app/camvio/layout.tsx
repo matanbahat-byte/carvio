@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { CamvioBeacon } from '@/components/camvio-analytics';
 import { CAMVIO_PRODUCT, camvioFlags } from '@/lib/camvio';
 import { CAMVIO_UNIVERSITIES } from '@/lib/camvio-universities';
 
@@ -23,6 +24,7 @@ export default function CamvioLayout({ children }: { children: ReactNode }) {
   if (!flags.enabled) notFound();
   return (
     <div lang={CAMVIO_PRODUCT.locale} dir={CAMVIO_PRODUCT.dir} className="min-h-screen bg-slate-50 text-slate-900">
+      <Suspense fallback={null}><CamvioBeacon enabled={flags.analytics} /></Suspense>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
           <Link href="/camvio" className="flex items-baseline gap-2">
