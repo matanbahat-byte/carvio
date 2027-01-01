@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import inventory from '@/data/nyc-openings.json';
-import { searchMetro } from '@/lib/nyc-market';
+import { searchMetro, type MetroJob } from '@/lib/nyc-market';
 
 export function MetroResults({area='',q='',track='',he=false,early=false,page=1,since='',preview=false}:{
  area?:string;q?:string;track?:string;he?:boolean;early?:boolean;page?:number;since?:string;preview?:boolean;
@@ -24,7 +24,7 @@ export function MetroResults({area='',q='',track='',he=false,early=false,page=1,
  <label>{t('תפקיד או מעסיק באנגלית','Job title or employer')}<input name="q" dir="ltr" defaultValue={q} placeholder="Financial analyst" maxLength={80} className={input}/></label>
  <label>{t('אזור','Area')}<select name="area" defaultValue={area} className={input}>
  <option value="">{t('כל האזור','All locations')}</option><option value="NYC">New York City</option><option value="NJ">New Jersey</option>
- {[...new Set(inventory.jobs.flatMap(j=>j.location.split(' / ').map(c=>c.split(',')[0])))].sort().filter(c=>c!=='New York').map(c=><option key={c}>{c}</option>)}
+ {[...new Set((inventory.jobs as MetroJob[]).flatMap(j=>j.location.split(' / ').map(c=>c.split(',')[0])))].sort().filter(c=>c!=='New York').map(c=><option key={c}>{c}</option>)}
  </select></label>
  <label>{t('תחום','Field')}<select className={input} name="track" defaultValue={track}><option value="">{t('כל התחומים','All fields')}</option>
  {[...new Set(inventory.jobs.map(j=>j.track))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
