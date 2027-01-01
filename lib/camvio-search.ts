@@ -52,6 +52,12 @@ export function searchCamvio(jobs: MetroJob[], query: CamvioQuery, now: number) 
   return { total: rows.length, page, last, size, results: rows.slice((page - 1) * size, page * size) };
 }
 
+// The clock belongs to the engine, not to the page: a component must not read
+// the current time while it renders.
+export function searchCamvioNow(jobs: MetroJob[], query: CamvioQuery) {
+  return searchCamvio(jobs, query, Date.now());
+}
+
 export type CamvioCounts = { openings: number; employers: number; studentFit: number; nyc: number; nj: number };
 
 export function camvioCounts(jobs: MetroJob[]): CamvioCounts {

@@ -3,7 +3,7 @@ import inventory from '@/data/nyc-openings.json';
 import { CamvioResults } from '@/components/camvio-results';
 import { CAMVIO_PRODUCT, camvioFlags, inventoryIsCurrent } from '@/lib/camvio';
 import { DEGREE_FAMILIES, CAMVIO_LEVELS, type CamvioLevel } from '@/lib/camvio-fit';
-import { camvioAreas, camvioTracks, searchCamvio } from '@/lib/camvio-search';
+import { camvioAreas, camvioTracks, searchCamvioNow } from '@/lib/camvio-search';
 import { usSearchSources } from '@/lib/camvio-market';
 import type { MetroJob } from '@/lib/nyc-market';
 
@@ -55,7 +55,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
   const external = { role: externalRole, location: externalLocation, sources: usSearchSources({ role: externalRole, location: externalLocation, radiusMiles: 25, datePosted: '7d', entryLevel: true }) };
 
   const search = current
-    ? searchCamvio(jobs, { q, area, track, degree, level, page }, Date.now())
+    ? searchCamvioNow(jobs, { q, area, track, degree, level, page })
     : { total: 0, page: 1, last: 1, size: 20, results: [] };
 
   return (

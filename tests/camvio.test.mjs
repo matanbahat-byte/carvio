@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { camvioFlags, isCamvioPath, inventoryIsCurrent, CAMVIO_INVENTORY_MAX_AGE_MS } from '../lib/camvio.ts';
 import { camvioLevel, countsAsVerifiedEarly, degreeMatch, degreeFamily, DEGREE_FAMILIES, requiresAdvancedCredential } from '../lib/camvio-fit.ts';
-import { searchCamvio, camvioCounts } from '../lib/camvio-search.ts';
+import { searchCamvio, searchCamvioNow, camvioCounts } from '../lib/camvio-search.ts';
 import { CAMVIO_UNIVERSITIES, camvioUniversity } from '../lib/camvio-universities.ts';
 
 const inventory = JSON.parse(fs.readFileSync('data/nyc-openings.json', 'utf8'));
@@ -90,6 +90,16 @@ test('Search filters on area, level, degree and expiry without inventing results
   const none = searchCamvio(jobs, { q: 'zzzznotarealrolezzzz' }, now);
   assert.equal(none.total, 0);
   assert.equal(none.results.length, 0);
+});
+
+test('The search page reads the clock through the engine, not during render', () => {
+  const page = fs.readFileSync('app/camvio/jobs/page.tsx', 'utf8');
+  assert.doesNotMatch(page, /Date\.now\(\)/);
+  assert.match(page, /searchCamvioNow/);
+  const engine = fs.readFileSync('lib/camvio-search.ts', 'utf8');
+  assert.match(engine, /export function searchCamvioNow/);
+  const result = searchCamvioNow(jobs, { area: 'NJ', level: 'A', size: 5 });
+  assert.ok(result.total > 0);
 });
 
 test('Live inventory matches the counts CAMVIO shows', () => {
