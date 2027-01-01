@@ -19,7 +19,7 @@ test('the sitemap lists jobs with their own lastmod and both languages', () => {
 });
 
 test('a job that left the pool gets its own gone page, not the generic one', () => {
-  const gone = read('app/israel-jobs/job/[id]/not-found.tsx');
+  const gone = read('app/israel-jobs/job/not-found.tsx');
   assert.match(gone, /no longer open/, 'English copy is present');
   assert.match(gone, /כבר לא פתוחה/, 'Hebrew copy is present');
   assert.match(gone, /JOBS_HUB/, 'it points back at the open jobs');
