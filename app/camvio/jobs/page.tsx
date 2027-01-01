@@ -34,8 +34,10 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
   const degree = field(params, 'degree');
   const level = field(params, 'level');
   const page = Number(field(params, 'page')) || 1;
+  const unstated = field(params, 'unstated') === '1';
   const query: Record<string, string> = {};
   for (const [k, v] of Object.entries({ q, area, track, degree, level })) if (v) query[k] = v;
+  if (unstated) query.unstated = '1';
 
   if (!flags.inventory) {
     return (
@@ -55,7 +57,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
   const external = { role: externalRole, location: externalLocation, sources: usSearchSources({ role: externalRole, location: externalLocation, radiusMiles: 25, datePosted: '7d', entryLevel: true }) };
 
   const search = current
-    ? searchCamvioNow(jobs, { q, area, track, degree, level, page, studentsOnly: !level })
+    ? searchCamvioNow(jobs, { q, area, track, degree, level, page, studentsOnly: !level, includeUnstated: unstated })
     : { total: 0, page: 1, last: 1, size: 20, results: [] };
 
   return (
@@ -98,6 +100,10 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
             ))}
             <option value="E">Eligibility not stated</option>
           </select>
+        </label>
+        <label className="flex items-start gap-2 text-sm font-semibold text-slate-700 sm:col-span-2">
+          <input type="checkbox" name="unstated" value="1" defaultChecked={unstated} className="mt-1 size-5 accent-amber-500" />
+          <span>Also show roles that do not state an experience level. Their own listing does not confirm a student or early-career start, so they are held out of the count above.</span>
         </label>
         <div className="flex items-end gap-3">
           <button className="min-h-11 flex-1 rounded-xl bg-amber-500 px-4 font-bold text-slate-900 hover:bg-amber-400">Search</button>

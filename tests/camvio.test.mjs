@@ -102,6 +102,15 @@ test('The default student view never shows a role whose eligibility is unstated'
   assert.ok(withUnstated.total > 0);
 });
 
+test('Unstated-eligibility roles appear only when the reader asks for them', () => {
+  const now = Date.parse(inventory.checked);
+  const strict = searchCamvio(jobs, { degree: 'computer-science', area: 'NJ', size: 50, studentsOnly: true }, now);
+  const wide = searchCamvio(jobs, { degree: 'computer-science', area: 'NJ', size: 50, studentsOnly: true, includeUnstated: true }, now);
+  assert.ok(wide.total > strict.total, 'the opt-in must widen the result set');
+  assert.ok(wide.results.some(r => r.level === 'E'));
+  assert.ok(strict.results.every(r => r.level !== 'E'));
+});
+
 test('The search page reads the clock through the engine, not during render', () => {
   const page = fs.readFileSync('app/camvio/jobs/page.tsx', 'utf8');
   assert.doesNotMatch(page, /Date\.now\(\)/);
