@@ -48,3 +48,23 @@ CARVIO features that CAMVIO inherits because it is the same codebase. "Shared" m
 
 - The Vercel Hobby plan hit its deployment rate limit on 2027-01-01 (commits `e75d1b5`, `0fafec5` rejected with "Deployment rate limited — retry in 24 hours"). No CAMVIO preview can be created until that window passes.
 - The inventory workflow no longer pushes to main on every refresh, so routine data refreshes stop consuming production deployments.
+
+## External search links: what was checked against the live sites (2027-01-01)
+
+Query used for every check: role `Data Analyst`, location `Jersey City, NJ`.
+
+| Site | Result | What the link now does |
+| --- | --- | --- |
+| Indeed | Verified: the page title came back as "Now Hiring: 50 Data Analyst Jobs in Jersey City, NJ" | `q` English role, `l` city + state abbreviation or ZIP, `radius` in miles, `fromage` for the date window |
+| Google Jobs | Verified after a fix: the old link returned a Hebrew page for the same query; with `hl=en&gl=us` it opens the jobs panel in English with "Jersey City, NJ" and local postings | `hl=en&gl=us&ibp=htl;jobs` |
+| LinkedIn | Location parameter is ignored for a signed-in member: the page showed "Location Israel" and Tel Aviv jobs although the link carried Jersey City, New Jersey, United States | Link carries the full US location, and the note says LinkedIn applies the signed-in member's own location |
+| Glassdoor | Not verified: Cloudflare answered with its "Humans only" page for our browser | Link carries `sc.keyword` and `locKeyword`; the note asks the reader to confirm the area |
+| Handshake | Not verified: job search needs a campus account | Link carries role and area; the note says a campus account is required |
+
+Rules the module enforces in code and in tests:
+- Any role term that is not Latin script is dropped before a link is built. A Hebrew query produces no US link at all.
+- State abbreviations and full state names are both understood, and a 5-digit ZIP is passed through where the site accepts one.
+- The radius is in miles, clamped to 1-100, and is never converted from kilometres.
+- Every URL is https, on the expected host, and carries no Hebrew characters.
+
+Not done: salary. The inventory has no salary field, so CAMVIO shows no annual USD figure rather than inventing one. Capturing salary at ingest is a separate piece of work.
