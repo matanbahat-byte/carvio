@@ -1,4 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Share2 } from "lucide-react";
+import { WHATSAPP_SHARE_LINK } from "@/lib/whatsapp-channel-copy";
 
 const channelUrl = "https://whatsapp.com/channel/0029VbE9VnH1noz8vVX5nO1x?utm_source=site&utm_medium=whatsapp_button";
 
@@ -6,6 +7,7 @@ export function WhatsAppChannelLink({ language }: { language: "he" | "en" }) {
   const he = language === "he";
 
   return (
+    <>
     <a
       className="inline-flex min-h-11 max-w-full items-center justify-center gap-2.5 rounded-xl border border-[#a5d8ce] bg-[#effaf6] px-3.5 py-2 text-sm font-bold !text-[#135750] transition-colors hover:bg-[#ddf4eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
       data-whatsapp-channel-link
@@ -20,5 +22,18 @@ export function WhatsAppChannelLink({ language }: { language: "he" | "en" }) {
       <ArrowUpRight size={15} className="shrink-0" aria-hidden="true" />
       <span className="sr-only">{he ? " (נפתח בכרטיסייה חדשה)" : " (opens in a new tab)"}</span>
     </a>
+    {/* A channel URL cannot carry text, so the invitation opens in WhatsApp with the message
+        already written: the person picks who receives it instead of writing it from scratch. */}
+    <a
+      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-bold !text-[#135750] underline underline-offset-4"
+      data-whatsapp-channel-share
+      href={WHATSAPP_SHARE_LINK}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Share2 size={15} className="shrink-0" aria-hidden="true" />
+      <span>{he ? "שיתוף הערוץ" : "Share the channel"}</span>
+    </a>
+    </>
   );
 }
