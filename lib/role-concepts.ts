@@ -311,6 +311,29 @@ function conceptAppliesToQuery(concept: RoleConcept, query: string, tokens: read
   return conceptMatchesView(concept, { tokens: [...tokens], stems: new Set(tokens.map(stemToken)) }, { fuzzy: true });
 }
 
+/**
+ * Generic heads carry no information on their own: every software title says developer or
+ * engineer, and requiring that word would only re-state the concept. The words that do
+ * distinguish one job from another are the rest: backend, frontend, payroll, security.
+ */
+const GENERIC_HEADS = new Set([
+  "developer", "engineer", "programmer", "manager", "analyst", "specialist", "consultant",
+  "coordinator", "administrator", "architect", "designer", "officer", "assistant", "technician",
+]);
+
+/**
+ * The words a title has to carry for a multi-word query. A person who types "Backend Developer"
+ * means both words: the concept behind it answers with the whole software family, while only some
+ * of those titles are actually backend. Level words (senior, junior, student) are a preference
+ * rather than part of the role, and a generic head is carried by every title in the family.
+ */
+export function intentRequiredTokens(intent: RoleIntent): string[] {
+  return intent.tokens
+    .filter(token => LEVEL_TOKENS[token] === undefined)
+    .map(stemToken)
+    .filter(token => token.length > 2 && !GENERIC_HEADS.has(token));
+}
+
 export function resolveRoleIntent(query: string): RoleIntent {
   const cached = intentCache.get(query);
   if (cached) return cached;
