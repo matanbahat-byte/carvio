@@ -111,7 +111,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
        <FunnelJobLink href={`/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, fromSearch: q, ...(cityFilter ? { fromCity: cityFilter } : {}), ...(since ? { fromSince: since } : {}) })}`} className="flex min-h-11 items-center break-words font-bold text-[#134e4a] underline-offset-2 hover:underline"><bdi>{job.title}</bdi></FunnelJobLink>
        <p className="mb-2 mt-1 break-words text-sm text-[#526b63]"><bdi>{job.company}</bdi> · <bdi>{job.location}</bdi></p>
        {related ? <p data-find-related-reason className="mb-2 text-xs font-bold text-[#6b5310]">{relatedReasonText(job.reason ?? null, language)}</p> : <p data-find-direct-badge className="mb-2 text-xs font-bold text-[#0f766e]">{t('התאמה ישירה', 'Direct match')}</p>}
-       <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} language={language} /></div>
+       <div className="flex flex-wrap gap-2"><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl }} /><TailorCvForJob role={job.title} company={job.company} url={job.url} jobId={job.id} language={language} /></div>
      </li>;
  const indexParams = new URLSearchParams({ lang: language, q, country: "Israel", ...(cityFilter ? { city: cityFilter } : {}), ...(since ? { since } : {}) });
  const whatsappChannel = <div className="mx-auto mt-4 flex max-w-5xl"><WhatsAppChannelLink language={language} /></div>;
