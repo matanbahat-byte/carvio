@@ -1,5 +1,6 @@
 export const additionalBoards: readonly string[] = [
   "amazon:amazon",
+  "elbit:systems",
   "eightfold:amdocs",
   "eightfold:microsoft",
   "eightfold:nvidia",
