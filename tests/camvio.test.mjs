@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { camvioFlags, isCamvioPath, inventoryIsCurrent, CAMVIO_INVENTORY_MAX_AGE_MS } from '../lib/camvio.ts';
-import { camvioLevel, countsAsVerifiedEarly, degreeMatch, degreeFamily, DEGREE_FAMILIES, requiresAdvancedCredential } from '../lib/camvio-fit.ts';
+import { camvioLevel, countsAsVerifiedEarly, degreeMatch, degreeFamily, DEGREE_FAMILIES, requiresAdvancedCredential, campusSignal, campusSignalDetail } from '../lib/camvio-fit.ts';
 import { searchCamvio, searchCamvioNow, camvioCounts } from '../lib/camvio-search.ts';
 import { CAMVIO_UNIVERSITIES, camvioUniversity } from '../lib/camvio-universities.ts';
 
@@ -184,4 +184,16 @@ test('CAMVIO landing shows real inventory numbers and no invented claims', () =>
   assert.match(page, /CAMVIO_PRODUCT\.disclosure/);
   assert.match(fs.readFileSync('lib/camvio.ts', 'utf8'), /not affiliated with or endorsed by this university/);
   assert.doesNotMatch(page, /testimonial|rated #1|trusted by \d/i);
+});
+
+test('student signal records which evidence decided it', () => {
+  assert.deepEqual(campusSignalDetail('Software Engineering Intern'), { basis: 'Student / training', source: 'title' });
+  assert.deepEqual(campusSignalDetail('Data Analyst', 'Entry-Level'), { basis: 'Entry / graduate', source: 'ats' });
+  assert.deepEqual(campusSignalDetail('Analyst', '', 'New college graduates are welcome to apply'), { basis: 'Graduate welcome', source: 'description' });
+  assert.equal(campusSignalDetail('Analyst').basis, '');
+  assert.equal(campusSignalDetail('Analyst').source, '');
+  // a bare job title is never promoted to student inventory
+  assert.equal(countsAsVerifiedEarly({ title: 'Analyst', early: true, signal: '' }), false);
+  // campusSignal stays the basis-only view the search uses
+  assert.equal(campusSignal('Software Engineering Intern'), 'Student / training');
 });
