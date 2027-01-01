@@ -134,6 +134,19 @@ test('CAMVIO surfaces contain no Hebrew text', () => {
   }
 });
 
+test('CAMVIO replaces the bilingual root metadata with English social tags', () => {
+  const layout = fs.readFileSync('app/camvio/layout.tsx', 'utf8');
+  assert.match(layout, /export const metadata/);
+  assert.match(layout, /openGraph:/);
+  assert.match(layout, /twitter:/);
+  assert.match(layout, /robots: \{ index: false, follow: false \}/);
+  // The root layout's title and description are bilingual CARVIO copy; a page that
+  // inherits them would show Hebrew in its own social previews.
+  const root = fs.readFileSync('app/layout.tsx', 'utf8');
+  assert.match(root, /CARVIO/);
+  assert.equal(/[\u0590-\u05FF]/.test(layout), false);
+});
+
 test('CAMVIO landing shows real inventory numbers and no invented claims', () => {
   const page = fs.readFileSync('app/camvio/page.tsx', 'utf8');
   assert.match(page, /from '@\/data\/nyc-openings\.json'/);

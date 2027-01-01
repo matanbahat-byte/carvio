@@ -4,6 +4,20 @@ import type { ReactNode } from 'react';
 import { CAMVIO_PRODUCT, camvioFlags } from '@/lib/camvio';
 import { CAMVIO_UNIVERSITIES } from '@/lib/camvio-universities';
 
+const TITLE = 'CAMVIO by CARVIO: From Campus to Career';
+const DESCRIPTION = 'Internships and entry-level jobs in New York City and New Jersey, matched to your degree, location and graduation date.';
+
+// The root layout's metadata is bilingual CARVIO copy. Every social and search
+// surface under /camvio must be English, so the fields are replaced here.
+export const metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: '/camvio' },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: '/camvio', siteName: 'CAMVIO', type: 'website' as const },
+  twitter: { card: 'summary_large_image' as const, title: TITLE, description: DESCRIPTION },
+  robots: { index: false, follow: false },
+};
+
 export default function CamvioLayout({ children }: { children: ReactNode }) {
   const flags = camvioFlags();
   if (!flags.enabled) notFound();
