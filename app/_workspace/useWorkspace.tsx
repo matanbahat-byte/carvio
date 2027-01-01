@@ -1302,20 +1302,32 @@ export function useWorkspace() {
     if (hydrated && signupDisclosure.current && new URLSearchParams(window.location.search).has("auth")) signupDisclosure.current.open = true;
   }, [hydrated, showLanding]);
   const [cvJobEntry, setCvJobEntry] = useState<CvJobEntry | null>(null);
-  const openIndexedCvMatch = useEffectEvent(() => {
+  const openIndexedCvMatch = useEffectEvent(async () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("cvMatch") !== "1") return;
+    // The job id in the link is the durable half of the handoff: sessionStorage is empty in a new
+    // tab, after a sign-in redirect or when the link is shared, and the id still names the job.
+    const jobParam = params.get("job") || "";
     params.delete("cvMatch");
+    params.delete("job");
     window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+    let entry: CvJobEntry | null = null;
     try {
-      const entry = readCvJobEntry(sessionStorage.getItem(CV_JOB_ENTRY_KEY));
+      entry = readCvJobEntry(sessionStorage.getItem(CV_JOB_ENTRY_KEY));
       sessionStorage.removeItem(CV_JOB_ENTRY_KEY);
-      if (!entry) return;
-      setCvJobEntry(entry);
-      setShowSmartCapture(false);
-      switchView("tools");
-      openCareerTool("cv");
     } catch { /* No data or workspace changes if browser storage is unavailable. */ }
+    if (!entry && jobParam) {
+      try {
+        const response = await fetch(`/api/israel-jobs/job?id=${encodeURIComponent(jobParam)}`);
+        const payload = await response.json() as { job?: { role?: string; company?: string; url?: string } | null };
+        if (payload.job?.role && payload.job?.url) entry = { role: payload.job.role, company: payload.job.company || "", url: payload.job.url, expiresAt: Date.now() + 10 * 60_000 };
+      } catch { /* A failed lookup leaves the CV lab closed, as it was before. */ }
+    }
+    if (!entry) return;
+    setCvJobEntry(entry);
+    setShowSmartCapture(false);
+    switchView("tools");
+    openCareerTool("cv");
   });
   useEffect(() => {
     if (!hydrated) return;
