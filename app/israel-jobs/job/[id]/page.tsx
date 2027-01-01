@@ -12,6 +12,7 @@ import { FollowCompany } from '@/components/follow-company';
 import { IndexedJobBrowserHelp } from '@/components/indexed-job-browser-help';
 import { JobRadar } from '@/components/job-radar';
 import { searchPublicIsraelJobs } from '@/lib/israel-jobs-index';
+import { jobsAlternates } from '@/lib/israel-jobs-seo';
 import { publicIsraelJobsIndex } from '@/lib/public-israel-jobs-data';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
@@ -19,17 +20,23 @@ const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 const SOURCE_LABELS: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', comeet: 'Comeet', ashby: 'Ashby', smartrecruiters: 'SmartRecruiters', personio: 'Personio', recruitee: 'Recruitee', workable: 'Workable' };
 const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const job = findJob((await params).id);
   if (!job) return {};
+  const language = langOf((await searchParams).lang);
+  const path = `/israel-jobs/job/${encodeURIComponent(job.id)}`;
+  const { canonical, languages } = jobsAlternates(path, language);
   const title = `${job.title} · ${job.company} | CARVIO`;
   // A shared job link has to preview as the job, not as a bare title.
   const description = `${job.title} ב${job.company}${job.location ? ` · ${job.location}` : ''}. פרטים, שמירה למעקב ובדיקת התאמה בחינם ב־CARVIO.`;
   return {
     title,
     description,
-    robots: { index: false },
-    openGraph: { title, description, siteName: 'CARVIO', type: 'article', locale: 'he_IL' },
+    // Owner approval 2026-01-01: this surface is public on purpose, so a job in the pool is
+    // indexable. A job that has left the pool is not in the index at all and the page is gone.
+    robots: { index: true, follow: true },
+    alternates: { canonical, languages },
+    openGraph: { title, description, siteName: 'CARVIO', type: 'article', locale: language === 'he' ? 'he_IL' : 'en_US' },
     twitter: { card: 'summary', title, description },
   };
 }
@@ -81,7 +88,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
       <IndexedJobBrowserHelp language={language} path={publicJob} />
       <ol className="grid gap-3">
         <li className={step}><span className={num}>1</span><div className="grid gap-2"><h2 className="font-black">{t('שמירה למעקב', 'Save to tracking')}</h2><p className="text-sm text-[#526b63]">{t('שמרו את המשרה ברשימת המעקב כדי לחזור אליה ולהחליט על הצעד הבא.', 'Save the job to your tracker so you can return and decide what to do next.')}</p><div><Bookmark className="hidden" /><SaveIndexedJob url={job.url} language={language} firstUse={{ role: job.title, company: job.company, location: job.location, workspaceUrl: saveWorkspace }} /></div></div></li>
-        <li className={step}><span className={num}>2</span><div className="grid gap-2"><h2 className="font-black">{t('רוצה לדעת עד כמה המשרה הזאת מתאימה לך?', 'Want to know how well this job fits you?')}</h2><p className="text-sm text-[#526b63]">{t('מעבדת קורות החיים נפתחת עם המשרה הזו כבר נבחרת: אתם רואים מה חסר בקורות החיים למשרה הזאת ומה כדאי לשנות לפני ההגשה. בלי לשמור אותה למעקב ובלי לשלוח מועמדות.', 'The CV lab opens with this job already selected: you see what your CV is missing for this job and what to change before applying. Nothing is saved to your tracker and no application is sent.')}</p><div><TailorCvForJob role={job.title} company={job.company} url={job.url} language={language} /></div></div></li>
+        <li className={step}><span className={num}>2</span><div className="grid gap-2"><h2 className="font-black">{t('רוצה לדעת עד כמה המשרה הזאת מתאימה לך?', 'Want to know how well this job fits you?')}</h2><p className="text-sm text-[#526b63]">{t('מעבדת קורות החיים נפתחת עם המשרה הזו כבר נבחרת: אתם רואים מה חסר בקורות החיים למשרה הזאת ומה כדאי לשנות לפני ההגשה. בלי לשמור אותה למעקב ובלי לשלוח מועמדות.', 'The CV lab opens with this job already selected: you see what your CV is missing for this job and what to change before applying. Nothing is saved to your tracker and no application is sent.')}</p><div><TailorCvForJob role={job.title} company={job.company} url={job.url} jobId={job.id} language={language} /></div></div></li>
         <li className={step}><span className={num}>3</span><div className="grid gap-2"><h2 className="font-black">{t('הגשה באתר החברה', 'Apply at the employer')}</h2><p className="text-sm text-[#526b63]">{t('ההגשה נעשית ישירות באתר הקריירה של החברה. לפני הפתיחה אנחנו בודקים שהמשרה עדיין פתוחה.', 'You apply on the employer career page. We check the job is still open before opening it.')}</p><a className="inline-flex min-h-11 items-center font-bold text-[#0f665b] underline underline-offset-4" href="#original-listing">{t('למודעה המקורית', 'Go to the original posting')}</a></div></li>
         <li className={step}><span className={num}>4</span><div className="grid gap-2"><h2 className="font-black">{t('מעקב אחרי ההגשה', 'Track the application')}</h2><p className="text-sm text-[#526b63]">{t('אחרי ההגשה, המשרה נכנסת למעקב כ"הוגשה" עם תזכורת למעקב ותובנות על המשפך.', 'After you apply, the job is added to your tracker as Applied, with a follow-up reminder and funnel insights.')}</p><div><MarkJobApplied role={job.title} company={job.company} language={language} /></div></div></li>
       </ol>
