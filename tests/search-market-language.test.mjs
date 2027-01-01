@@ -25,3 +25,26 @@ test('the same search in Israel still sends the Hebrew terms', () => {
   const linkedin = jobSearchSources(profile, 'he').find(source => source.id === 'linkedin');
   assert.ok(HEBREW.test(linkedin.query), 'Israel must keep its Hebrew terms');
 });
+
+test('the external-source note tells the reader to check the location on the destination', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const page = await readFile(new URL('../app/find/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /Check that the location shown on the destination matches the one you asked for/);
+  assert.match(page, /בדקו שהמיקום שמופיע באתר היעד הוא המיקום שביקשתם/);
+});
+
+test('the LinkedIn source tells the reader what to do when AI search hides the filters', () => {
+  const profile = { ...emptySearchProfile, role: 'Software Engineer', filterRole: 'Software Engineer', country: 'United States', location: 'New Jersey' };
+  const en = jobSearchSources(profile, 'en').find(source => source.id === 'linkedin');
+  const he = jobSearchSources(profile, 'he').find(source => source.id === 'linkedin');
+  assert.match(en.description, /AI-powered job search/);
+  assert.match(he.description, /מבוסס AI/);
+});
+
+test('the location field says it takes a region or a state, not only a city', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const page = await readFile(new URL('../app/find/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /Location \(city, region or state\)/);
+  assert.match(page, /מיקום \(עיר, אזור או מדינה\)/);
+  assert.match(page, /City, region or state/);
+});
