@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import inventory from '@/data/nyc-openings.json';
 import { CamvioResults } from '@/components/camvio-results';
 import { CAMVIO_PRODUCT, camvioFlags, inventoryIsCurrent } from '@/lib/camvio';
@@ -100,7 +101,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
         </label>
         <div className="flex items-end gap-3">
           <button className="min-h-11 flex-1 rounded-xl bg-amber-500 px-4 font-bold text-slate-900 hover:bg-amber-400">Search</button>
-          <a href="/camvio/jobs" className="min-h-11 rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold hover:border-slate-400">Reset</a>
+          <Link href="/camvio/jobs" className="min-h-11 rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold hover:border-slate-400">Reset</Link>
         </div>
       </form>
 
