@@ -12,6 +12,7 @@ import { FollowCompany } from '@/components/follow-company';
 import { IndexedJobBrowserHelp } from '@/components/indexed-job-browser-help';
 import { JobRadar } from '@/components/job-radar';
 import { searchPublicIsraelJobs } from '@/lib/israel-jobs-index';
+import { jobsAlternates } from '@/lib/israel-jobs-seo';
 import { publicIsraelJobsIndex } from '@/lib/public-israel-jobs-data';
 
 const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
@@ -19,17 +20,23 @@ const langOf = (v: string | string[] | undefined) => (v === 'en' ? 'en' : 'he');
 const SOURCE_LABELS: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', comeet: 'Comeet', ashby: 'Ashby', smartrecruiters: 'SmartRecruiters', personio: 'Personio', recruitee: 'Recruitee', workable: 'Workable' };
 const findJob = (id: string) => israelJobsIndex.jobs.find(j => j.id === decodeURIComponent(id));
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const job = findJob((await params).id);
   if (!job) return {};
+  const language = langOf((await searchParams).lang);
+  const path = `/israel-jobs/job/${encodeURIComponent(job.id)}`;
+  const { canonical, languages } = jobsAlternates(path, language);
   const title = `${job.title} · ${job.company} | CARVIO`;
   // A shared job link has to preview as the job, not as a bare title.
   const description = `${job.title} ב${job.company}${job.location ? ` · ${job.location}` : ''}. פרטים, שמירה למעקב ובדיקת התאמה בחינם ב־CARVIO.`;
   return {
     title,
     description,
-    robots: { index: false },
-    openGraph: { title, description, siteName: 'CARVIO', type: 'article', locale: 'he_IL' },
+    // Owner approval 2026-01-01: this surface is public on purpose, so a job in the pool is
+    // indexable. A job that has left the pool is not in the index at all and the page is gone.
+    robots: { index: true, follow: true },
+    alternates: { canonical, languages },
+    openGraph: { title, description, siteName: 'CARVIO', type: 'article', locale: language === 'he' ? 'he_IL' : 'en_US' },
     twitter: { card: 'summary', title, description },
   };
 }
@@ -64,12 +71,11 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
         <div className="mt-3"><FollowCompany company={job.company} language={language} /></div>
         <dl data-job-facts className="mt-3 grid gap-x-4 gap-y-1 text-sm text-[#526b63] sm:grid-cols-2">
           {job.location && <div><dt className="inline font-bold">{t('מיקום: ', 'Location: ')}</dt><dd className="inline"><bdi>{job.location}</bdi></dd></div>}
-          {Number.isFinite(publishedAt) && <div><dt className="inline font-bold">{t('פורסמה: ', 'Posted: ')}</dt><dd className="inline">{dateFormat.format(publishedAt)}</dd></div>}
+          {Number.isFinite(publishedAt) && <div><dt className="inline font-bold">{t('פורסמה: ', 'Posted: ')}</dt><dd className="inline"><time dateTime={job.postedAt!}>{dateFormat.format(publishedAt)}</time></dd></div>}
           {job.provider && <div><dt className="inline font-bold">{t('מקור המשרה: ', 'Source: ')}</dt><dd className="inline">{SOURCE_LABELS[job.provider] ?? job.provider}</dd></div>}
           <div><dt className="inline font-bold">{t('סריקת המאגר: ', 'Index snapshot: ')}</dt><dd className="inline">{dateFormat.format(Date.parse(israelJobsIndex.generatedAt))}</dd></div>
         </dl>
         {role && <p data-job-why className="mt-2 text-sm text-[#526b63]">{t(`המשרה הופיעה בחיפוש "${role}"${city ? ` ב${city}` : ''}.`, `This job appeared in the "${role}" search${city ? ` in ${city}` : ''}.`)}</p>}
-              {Number.isFinite(publishedAt) && <p className="mt-3 text-sm text-[#526b63]">{t('פורסם:', 'Posted:')} <time dateTime={job.postedAt!}>{dateFormat.format(publishedAt)}</time></p>}
       </header>
       <section id="original-listing" className="grid gap-3 rounded-2xl border border-[#ccfbf1] bg-white p-5" aria-labelledby="listing-details-heading">
         <h2 id="listing-details-heading" className="font-black">{t('פרטי המשרה', 'Job details')}</h2>
