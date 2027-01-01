@@ -1,0 +1,60 @@
+import Link from 'next/link';
+import { CAMVIO_LEVELS, degreeFamily } from '@/lib/camvio-fit';
+import type { CamvioRow } from '@/lib/camvio-search';
+
+export function CamvioResults({ rows, total, page, last, query, degree }: {
+  rows: CamvioRow[]; total: number; page: number; last: number;
+  query: Record<string, string>; degree?: string;
+}) {
+  const href = (n: number) => '/camvio/jobs?' + new URLSearchParams({ ...query, page: String(n) }).toString();
+  const family = degree ? degreeFamily(degree) : undefined;
+
+  return (
+    <div>
+      <p className="mt-4 text-sm font-semibold text-slate-700">
+        {total.toLocaleString('en-US')} {total === 1 ? 'role' : 'roles'}
+        {family ? <> matching <span className="text-slate-900">{family.label}</span></> : null}
+      </p>
+      {rows.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <p className="font-bold">No roles match these filters yet.</p>
+          <p className="mt-2 text-sm text-slate-600">
+            Try a wider area, a different field, or clear the degree filter. We do not pad results with roles that do not fit.
+          </p>
+          <Link href="/camvio/jobs" className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:border-slate-400">
+            Clear all filters
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+          {rows.map(({ job, level, degreeScore }) => (
+            <li key={job.url} className="p-4 sm:p-5">
+              <a href={job.url} target="_blank" rel="noopener noreferrer" className="text-lg font-bold text-slate-900 underline underline-offset-4 hover:text-amber-700">
+                {job.title} ↗
+              </a>
+              <p className="mt-1 text-slate-700">{job.company} · {job.location}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                <span>{job.track}</span>
+                <span>Posted {job.date.slice(0, 10)}</span>
+                {level !== 'E' && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                    {CAMVIO_LEVELS[level].label}{job.basis ? ` · ${job.basis}` : ''}
+                  </span>
+                )}
+                {degreeScore === 3 && <span className="text-xs font-semibold text-slate-700">Title matches this field</span>}
+                {degreeScore === 2 && <span className="text-xs font-semibold text-slate-700">Related job family</span>}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {last > 1 && (
+        <div className="mt-4 flex items-center gap-3">
+          {page > 1 && <Link href={href(page - 1)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:border-slate-400">Previous</Link>}
+          <span className="text-sm text-slate-600">Page {page} of {last}</span>
+          {page < last && <Link href={href(page + 1)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:border-slate-400">Next</Link>}
+        </div>
+      )}
+    </div>
+  );
+}
