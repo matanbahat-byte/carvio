@@ -92,7 +92,7 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
  }
  // The offer is built after the lookup so it can quote the counts this search really returned.
  const professionRadar = isPhase3RadarEntry(q, profile.country, city, p.radar);
- const radarCounts = { direct: matches?.directTotal ?? 0, related: Math.max(0, (matches?.total ?? 0) - (matches?.directTotal ?? 0)), covered: useIsraelIndex };
+ const radarCounts = { direct: matches?.exactTotal ?? 0, related: Math.max(0, (matches?.total ?? 0) - (matches?.exactTotal ?? 0)), covered: useIsraelIndex };
  const radar = <JobRadar key={searchedAt || q} language={language} profile={profile} contextOffer matchCounts={radarCounts} />;
  const radarOffer = professionRadar ? <div id="job-radar-search" className="scroll-mt-4">
    {radar}
@@ -149,10 +149,10 @@ export default async function FindJobs({searchParams}:{searchParams:Promise<Find
            <p className="mt-0.5 text-sm text-[#526b63]">{t(`סה״כ ${matches.total} משרות ב־${matches.companies} חברות. המדויקות נושאות את מה שחיפשתם; הקשורות הן תפקידים סמוכים מאותה משפחה.`, `${matches.total} jobs in total at ${matches.companies} companies. Exact means the title carries what you typed; related means the same family of roles.`)}</p>
          </> : <>
            <p className="font-black text-[#134e4a]" role="status" data-match-count={matches.total} data-company-count={matches.companies} data-direct-count={matches.directTotal}>{t(`נמצאו ${matches.total} משרות ב־${matches.companies} חברות`, `${matches.total} jobs found at ${matches.companies} companies`)}</p>
-           <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.directTotal} ישירות · ${matches.total - matches.directTotal} קרובות`, `${matches.directTotal} direct · ${matches.total - matches.directTotal} related`)}</p>
+           <p className="mt-0.5 text-sm text-[#526b63]">{t(`${matches.exactTotal} מדויקות · ${matches.total - matches.exactTotal} קשורות`, `${matches.exactTotal} exact · ${matches.total - matches.exactTotal} related`)}</p>
          </>}
           {freshWeek > 0 && freshWeek < matches.total && <p data-fresh-week={freshWeek} className="mt-0.5 text-sm text-[#526b63]">{t(`${freshWeek} מהן חדשות מהשבוע האחרון`, `${freshWeek} of them are new in the last week`)}</p>}
-         {matches.directTotal === 0 && <p data-find-no-direct role="status" className="mt-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-sm text-[#6b5310]">{t(`אין משרות בשם המדויק ״${matchedQuery || q}״ במאגר. אלה תפקידים סמוכים, ולצד כל אחת מהן מופיע ההסבר.`, `No job is titled exactly “${matchedQuery || q}”. These are adjacent roles; each one says why.`)}</p>}
+         {matches.exactTotal === 0 && <p data-find-no-direct role="status" className="mt-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-sm text-[#6b5310]">{t(`אין משרות בשם המדויק ״${matchedQuery || q}״ במאגר. אלה תפקידים סמוכים, ולצד כל אחת מהן מופיע ההסבר.`, `No job is titled exactly “${matchedQuery || q}”. These are adjacent roles; each one says why.`)}</p>}
        </div>
        <a data-find-all-results href={`/israel-jobs?${indexParams}#index-results`} className="inline-flex min-h-11 items-center rounded-lg bg-[#0f766e] px-4 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{t(`לצפייה בכל ${matches.total} המשרות`, `View all ${matches.total} jobs`)}</a>
      </div>
