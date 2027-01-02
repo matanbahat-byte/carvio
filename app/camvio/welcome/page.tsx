@@ -17,7 +17,7 @@ export default function CamvioWelcome() {
         and signs you in.
       </p>
       <p className="mt-4 text-sm text-slate-600">
-        {CAMVIO_PRODUCT.name} is built by CARVIO and shares one account with it. Signing in
+        {CAMVIO_PRODUCT.brand} is built by CARVIO and shares one account with it. Signing in
         here does not sign you up for CARVIO email, and signing in to CARVIO does not send
         you CAMVIO alerts.
       </p>
