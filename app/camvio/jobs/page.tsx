@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import inventory from '@/data/nyc-openings.json';
 import { CamvioResults } from '@/components/camvio-results';
+import { CamvioSearchForm } from '@/components/camvio-search-form';
 import { CAMVIO_PRODUCT, camvioFlags, inventoryIsCurrent } from '@/lib/camvio';
 import { DEGREE_FAMILIES, CAMVIO_LEVELS, type CamvioLevel } from '@/lib/camvio-fit';
 import { camvioAreas, camvioTracks, searchCamvioNow } from '@/lib/camvio-search';
@@ -68,7 +69,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
         employer&apos;s own career page.
       </p>
 
-      <form action="/camvio/jobs" className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
+      <CamvioSearchForm>
         <label className={label}>Job title or employer
           <input name="q" defaultValue={q} maxLength={80} placeholder="Financial analyst" className={input} />
         </label>
@@ -109,7 +110,7 @@ export default async function CamvioJobs({ searchParams }: { searchParams: Promi
           <button className="min-h-11 flex-1 rounded-xl bg-amber-500 px-4 font-bold text-slate-900 hover:bg-amber-400">Search</button>
           <Link href="/camvio/jobs" className="min-h-11 rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold hover:border-slate-400">Reset</Link>
         </div>
-      </form>
+      </CamvioSearchForm>
 
       <p className="mt-3 text-xs text-slate-500">
         Employer feeds checked {checkedDate}. Experience levels come from the listing text or the employer&apos;s own label;

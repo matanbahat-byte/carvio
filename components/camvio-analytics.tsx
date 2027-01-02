@@ -77,3 +77,16 @@ export function CamvioBeacon({ surface }: { surface?: string }) {
   }, [pathname, params, surface, enabled]);
   return null;
 }
+
+// A search that found nothing is the most useful signal on the page: it says the
+// filters are too tight or the inventory is short in that area.
+export function CamvioZeroResults({ surface }: { surface: string }) {
+  const enabled = useContext(AnalyticsEnabled);
+  const fired = useRef(false);
+  useEffect(() => {
+    if (!enabled || fired.current) return;
+    fired.current = true;
+    trackCamvio('camvio_zero_results', { surface }, enabled);
+  }, [enabled, surface]);
+  return null;
+}

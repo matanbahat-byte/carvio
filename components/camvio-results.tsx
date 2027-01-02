@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CamvioZeroResults } from '@/components/camvio-analytics';
 import { CamvioJobLink } from '@/components/camvio-job-link';
 import { CamvioSaveButton } from '@/components/camvio-save-button';
 import { CAMVIO_LEVELS, degreeFamily } from '@/lib/camvio-fit';
@@ -19,6 +20,7 @@ export function CamvioResults({ rows, total, page, last, query, degree }: {
       </p>
       {rows.length === 0 ? (
         <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <CamvioZeroResults surface="results" />
           <p className="font-bold">No roles match these filters yet.</p>
           <p className="mt-2 text-sm text-slate-600">
             Try a wider area, a different field, or clear the degree filter. We do not pad results with roles that do not fit.
