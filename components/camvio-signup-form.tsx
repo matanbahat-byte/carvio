@@ -49,7 +49,7 @@ export function CamvioSignupForm() {
       </label>
       <label className="mt-4 flex items-start gap-3 text-sm text-slate-700">
         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4" />
-        <span>Email me when new roles match my search. I can turn this off from any alert.</span>
+        <span>Email me when new roles match my search. At most one email a day, and every alert has a one-click way out.</span>
       </label>
       <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
         CAMVIO is built by CARVIO and uses one account for both products. Signing in here

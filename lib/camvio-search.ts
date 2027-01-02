@@ -72,14 +72,17 @@ export function searchCamvioNow(jobs: MetroJob[], query: CamvioQuery) {
 
 export type CamvioCounts = { openings: number; employers: number; studentFit: number; nyc: number; nj: number };
 
-export function camvioCounts(jobs: MetroJob[]): CamvioCounts {
+// `asOf` is the moment the feeds were last read. A posting whose deadline has passed
+// by then is closed, and counting it would make the headline disagree with the list.
+export function camvioCounts(jobs: MetroJob[], asOf?: number): CamvioCounts {
   const employers = new Set(jobs.map(j => j.company));
+  const open = asOf === undefined ? jobs : jobs.filter(j => !j.until || !Number.isFinite(Date.parse(j.until)) || Date.parse(j.until) >= asOf);
   return {
-    openings: jobs.length,
+    openings: open.length,
     employers: employers.size,
-    studentFit: jobs.filter(j => isEntryLevel(camvioLevel(j))).length,
-    nyc: jobs.filter(j => j.location.includes(', NY')).length,
-    nj: jobs.filter(j => j.location.includes(', NJ')).length,
+    studentFit: open.filter(j => isEntryLevel(camvioLevel(j))).length,
+    nyc: open.filter(j => j.location.includes(', NY')).length,
+    nj: open.filter(j => j.location.includes(', NJ')).length,
   };
 }
 

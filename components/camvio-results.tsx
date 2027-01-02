@@ -2,8 +2,17 @@ import Link from 'next/link';
 import { CamvioZeroResults } from '@/components/camvio-analytics';
 import { CamvioJobLink } from '@/components/camvio-job-link';
 import { CamvioSaveButton } from '@/components/camvio-save-button';
-import { CAMVIO_LEVELS, degreeFamily } from '@/lib/camvio-fit';
+import { camvioLevelLabel, degreeFamily } from '@/lib/camvio-fit';
 import type { CamvioRow } from '@/lib/camvio-search';
+
+// A posting date with its year, read the same way on every card. The feed dates are
+// ISO strings, so the day is taken as written rather than re-interpreted in a timezone.
+const postedOn = (value: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return 'an unknown date';
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(match[2]) - 1] || match[2];
+  return `${month} ${Number(match[3])}, ${match[1]}`;
+};
 
 export function CamvioResults({ rows, total, page, last, query, degree }: {
   rows: CamvioRow[]; total: number; page: number; last: number;
@@ -40,10 +49,10 @@ export function CamvioResults({ rows, total, page, last, query, degree }: {
               <p className="mt-1 text-slate-700">{job.company} · {job.location}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                 <span>{job.track}</span>
-                <span>Posted {job.date.slice(0, 10)}</span>
+                <span>Posted {postedOn(job.date)}</span>
                 {level !== 'E' && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
-                    {CAMVIO_LEVELS[level].label}{job.basis ? ` · ${job.basis}` : ''}
+                    {camvioLevelLabel(level)}
                   </span>
                 )}
                 {degreeScore === 3 && <span className="text-xs font-semibold text-slate-700">Title matches this field</span>}

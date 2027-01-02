@@ -15,7 +15,7 @@ export const metadata = {
 export default function CamvioHome() {
   const jobs = inventory.jobs as MetroJob[];
   const current = inventoryIsCurrent(inventory.checked);
-  const counts = current ? camvioCounts(jobs) : null;
+  const counts = current ? camvioCounts(jobs, Date.parse(inventory.checked)) : null;
   const checkedDate = new Date(inventory.checked).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York',
   });
@@ -48,7 +48,7 @@ export default function CamvioHome() {
           <>
             <Stat value={counts.openings.toLocaleString('en-US')} label="open roles from employer career pages" />
             <Stat value={counts.employers.toLocaleString('en-US')} label="hiring employers" />
-            <Stat value={counts.studentFit.toLocaleString('en-US')} label="roles with a student or early-career signal" />
+            <Stat value={counts.studentFit.toLocaleString('en-US')} label={`roles with a student or early-career signal, counted from the listings we read on ${checkedDate}`} />
           </>
         ) : (
           <div className="sm:col-span-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">

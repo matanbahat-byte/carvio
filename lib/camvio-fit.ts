@@ -37,6 +37,12 @@ export const CAMVIO_LEVELS: Record<CamvioLevel, {label:string; note:string}> = {
  E: {label:'Eligibility not confirmed', note:'The listing does not state an experience level'},
 };
 
+// What a student reads on a card. The internal basis string ("Entry / graduate")
+// is the rule that classified the role, not a label for a person.
+export function camvioLevelLabel(level: CamvioLevel): string {
+ return level === 'A' ? 'Internship' : level === 'B' ? 'New grad' : level === 'C' ? 'Entry level (1 year)' : level === 'D' ? 'Up to 2 years' : 'Level not stated';
+}
+
 export function camvioLevel(job:{basis?:string; early?:boolean}): CamvioLevel {
  const basis=(job.basis||'').trim();
  if(basis==='Student / training') return 'A';

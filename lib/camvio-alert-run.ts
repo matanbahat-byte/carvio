@@ -46,7 +46,7 @@ export function alertBody(label: string, items: { title: string; company: string
     '',
     ...lines,
     '',
-    'You are getting this because you asked for CAMVIO alerts on new matches.',
+    'You asked CAMVIO to email you when new roles match your search. At most one email a day.',
     `Stop these alerts: ${unsubscribeUrl}`,
   ].join('\n');
 }

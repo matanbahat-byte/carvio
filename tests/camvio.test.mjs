@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { camvioFlags, isCamvioPath, inventoryIsCurrent, CAMVIO_INVENTORY_MAX_AGE_MS } from '../lib/camvio.ts';
-import { camvioLevel, countsAsVerifiedEarly, degreeMatch, degreeFamily, DEGREE_FAMILIES, requiresAdvancedCredential, campusSignal, campusSignalDetail } from '../lib/camvio-fit.ts';
+import { camvioLevel, camvioLevelLabel, countsAsVerifiedEarly, degreeMatch, degreeFamily, DEGREE_FAMILIES, requiresAdvancedCredential, campusSignal, campusSignalDetail } from '../lib/camvio-fit.ts';
 import { searchCamvio, searchCamvioNow, camvioCounts } from '../lib/camvio-search.ts';
 import { CAMVIO_UNIVERSITIES, camvioUniversity } from '../lib/camvio-universities.ts';
 
@@ -206,4 +206,21 @@ test('student signal records which evidence decided it', () => {
   assert.equal(countsAsVerifiedEarly({ title: 'Analyst', early: true, signal: '' }), false);
   // campusSignal stays the basis-only view the search uses
   assert.equal(campusSignal('Software Engineering Intern'), 'Student / training');
+});
+
+test('CAMVIO is English only: no Hebrew in any CAMVIO file, and cards carry a clean label', () => {
+  const files = [
+    ...fs.readdirSync('app/camvio', { recursive: true }).filter((f) => String(f).endsWith('.tsx')).map((f) => `app/camvio/${f}`),
+    ...fs.readdirSync('components').filter((f) => f.startsWith('camvio')).map((f) => `components/${f}`),
+    ...fs.readdirSync('lib').filter((f) => f.startsWith('camvio')).map((f) => `lib/${f}`),
+  ];
+  const hebrew = /[\u0590-\u05FF]/;
+  for (const file of files) assert.equal(hebrew.test(fs.readFileSync(file, 'utf8')), false, file);
+  // The card shows a label a student can read, never the internal rule that classified it.
+  assert.equal(camvioLevelLabel('B'), 'New grad');
+  assert.equal(camvioLevelLabel('C'), 'Entry level (1 year)');
+  assert.equal(camvioLevelLabel('D'), 'Up to 2 years');
+  const card = fs.readFileSync('components/camvio-results.tsx', 'utf8');
+  assert.doesNotMatch(card, /job\.basis/);
+  assert.match(card, /postedOn\(job\.date\)/);
 });
