@@ -66,3 +66,17 @@ test('the transport adapter refuses to build without credentials', async () => {
   const config = smtpConfigFromEnv({ CAMVIO_SMTP_USER: 'u@a.maileroo.net', CAMVIO_SMTP_PASS: 'p' });
   assert.deepEqual([config.host, config.port], ['smtp.maileroo.com', 587]);
 });
+
+test('signup validates the address and never reveals whether an account exists', async () => {
+  const { signupRequest, signupStatus, SIGNUP_ANSWER } = await import('../lib/camvio-signup.ts');
+  assert.equal(signupRequest({ email: '' }).ok, false);
+  assert.equal(signupRequest({ email: 'not-an-email' }).ok, false);
+  const ok = signupRequest({ email: ' Student@Example.com ', consent: true });
+  assert.deepEqual([ok.ok, ok.email, ok.consent], [true, 'student@example.com', true]);
+  assert.deepEqual(ok.data, { camvio: true, product: 'camvio' });
+  // The same sentence for every address, and consent defaults to false.
+  assert.match(SIGNUP_ANSWER, /If that address can be used/);
+  assert.equal(signupRequest({ email: 'student@example.com' }).consent, false);
+  assert.equal(signupStatus(true).status, 202);
+  assert.equal(signupStatus(false).status, 503);
+});
