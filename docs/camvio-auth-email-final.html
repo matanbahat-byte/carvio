@@ -1,0 +1,72 @@
+{{ if index .Data "camvio" }}<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your CAMVIO sign-in link</title></head><body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8fafc;padding:28px 12px"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px"><tr><td style="padding:28px 28px 8px"><div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b45309;font-weight:700">CAMVIO</div><h1 style="margin:12px 0 0;font-size:22px;line-height:1.3">Confirm your email and sign in</h1><p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#334155">Tap the button to finish signing in to CAMVIO. The link works once and expires soon.</p><p style="margin:20px 0 0"><a href="https://camvio-p0-foundation--carvio-camvio.netlify.app/camvio/welcome?th={{ .TokenHash }}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">Sign in to CAMVIO</a></p><p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#64748b">CAMVIO is built by CARVIO and shares one account with it. Signing in here does not sign you up for CARVIO email.</p></td></tr><tr><td style="padding:0 28px 26px"><p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:#94a3b8">If you did not ask to sign in, you can ignore this email.</p></td></tr></table></td></tr></table></body></html>{{ else }}<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CARVIO · אישור כתובת המייל</title>
+</head>
+<body style="margin:0;padding:0;background:#eef7f4;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">עוד לחיצה אחת, ואפשר להתחיל לחפש. One tap and you are in.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef7f4;padding:28px 12px;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #d9ede7;border-radius:20px;">
+        <tr>
+          <td style="padding:32px 32px 8px 32px;text-align:right;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;">
+            <div style="font-size:22px;font-weight:800;color:#0f766e;letter-spacing:-0.3px;direction:ltr;text-align:right;">CARVIO<span style="color:#66e8dc;">.</span></div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:12px 32px 0 32px;text-align:right;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;">
+            <h1 style="margin:0 0 12px 0;font-size:26px;line-height:1.3;font-weight:800;color:#18223c;">כמעט שם</h1>
+            <p style="margin:0 0 10px 0;font-size:16px;line-height:1.65;color:#33413c;">לחצו על הכפתור כדי לאשר את כתובת המייל שלכם, וסביבת העבודה שלכם תיפתח.</p>
+            <p dir="ltr" style="margin:0;font-size:14px;line-height:1.6;color:#5b6b65;text-align:left;font-family:Arial,Helvetica,sans-serif;">Tap the button to confirm your email address and open your CARVIO workspace.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 32px 0 32px;text-align:right;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl">
+              <tr>
+                <td align="center" bgcolor="#0f766e" style="border-radius:14px;">
+                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 32px;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;line-height:1.35;">אישור המייל<br><span dir="ltr" style="display:inline-block;font-size:13px;font-weight:600;color:#d7f5ef;">Confirm email</span></a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 32px 0 32px;text-align:right;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;">
+            <p style="margin:0 0 6px 0;font-size:13px;line-height:1.6;color:#5b6b65;">אם הכפתור לא נפתח, העתיקו את הקישור לדפדפן:</p>
+            <p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all;direction:ltr;text-align:left;"><a href="{{ .ConfirmationURL }}" style="color:#0f766e;text-decoration:underline;">{{ .ConfirmationURL }}</a></p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 32px 0 32px;">
+            <div style="height:1px;background:#e6f2ee;line-height:1px;font-size:0;">&nbsp;</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:18px 32px 0 32px;text-align:right;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;">
+            <p style="margin:0;font-size:14px;line-height:1.7;color:#33413c;">חיפוש משרות, בדיקת התאמה של קורות החיים וניהול ההגשות, במקום אחד ובחינם.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:18px 32px 30px 32px;text-align:right;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;">
+            <p style="margin:0;font-size:12px;line-height:1.6;color:#7b8a84;">לא ביקשתם להירשם? אפשר להתעלם מהמייל הזה, והחשבון לא ייפתח.</p>
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+        <tr>
+          <td style="padding:18px 8px 0 8px;text-align:center;font-family:'Heebo','Assistant',Arial,Helvetica,sans-serif;font-size:11px;line-height:1.7;color:#7b8a84;">
+            נשלח לכתובת {{ .Email }}<br>
+            <a href="https://carvio-pi.vercel.app/privacy?lang=he" style="color:#7b8a84;text-decoration:underline;">מדיניות פרטיות</a> · <span dir="ltr" style="display:inline-block;">CARVIO</span>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
+{{ end }}

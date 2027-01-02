@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "43 6 * * *"
   workflow_dispatch:
+    inputs:
+      push:
+        description: 'Commit the refreshed inventory to main (costs one production deployment)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: nyc-inventory
@@ -17,7 +22,21 @@ jobs:
           node-version: '24'
       - run: node scripts/nyc-inventory.mjs
       - run: node --test tests/nyc-inventory.test.mjs
-      - run: |
+      # The refreshed file is always kept as a run artifact, so a batched release
+      # can take it without a deployment per refresh.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyc-openings
+          path: data/nyc-openings.json
+          retention-days: 7
+      # Pushing to main triggers a production deployment on Vercel. The Hobby plan
+      # has a daily deployment limit, and a blocked deployment leaves production
+      # silently stale. So the push is off by default and happens only when a
+      # release is deliberately batched: set the repository variable
+      # CAMVIO_INVENTORY_PUSH_TO_MAIN=true, or run this workflow by hand with push.
+      - name: Commit to main (batched releases only)
+        if: vars.CAMVIO_INVENTORY_PUSH_TO_MAIN == 'true' || inputs.push
+        run: |
           git config user.name 'carvio-index-bot'
           git config user.email 'carvio-index-bot@users.noreply.github.com'
           git add data/nyc-openings.json

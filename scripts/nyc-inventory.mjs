@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import {metroLocations} from '../lib/nyc-market.ts';
-import {campusSignal} from '../lib/camvio-fit.ts';
+import {campusSignalDetail} from '../lib/camvio-fit.ts';
 const registry=JSON.parse(fs.readFileSync('scripts/camvio-boards.json','utf8'));
-const boards=registry.keys;
+const boards=registry.keys.slice(0,Number(process.env.NYC_BOARD_LIMIT)||registry.keys.length);
 const path='data/nyc-openings.json', now=Date.now(), cache=process.argv.includes('--local');
 const rows=[], failed=[];
 async function get(url,file){
@@ -24,14 +24,41 @@ const tracks=[
  ['Law & public policy',/legal|counsel|lawyer|adjudication|court clerk|attorney|policy|compliance|regulatory|investigator|paralegal/i],
  ['Business & sales',/business|sales|customer|account|product|project|client|partnership|success|strategy|program|commercial|consult/i],
 ];
-function add(title,company,place,url,date,until,level,description){
+// The ATS field is the strongest signal: an employer that labels a posting
+// Internship or Entry level has said so itself, without us reading anything.
+function atsLevel(provider,job){
+ if(provider==='lever'){
+  const c=String(job.categories?.commitment||'');
+  if(/intern/i.test(c))return 'Student';
+  if(/entry|graduate|junior/i.test(c))return 'Entry-Level';
+  return undefined;
+ }
+ if(provider==='ashby'){
+  const t=String(job.employmentType||'');
+  if(/intern/i.test(t))return 'Student';
+  if(/entry|graduate|junior/i.test(t))return 'Entry-Level';
+  return undefined;
+ }
+ const meta=Array.isArray(job.metadata)?job.metadata:[];
+ for(const field of meta){
+  const name=String(field?.name||'');
+  const value=String(field?.value||'');
+  if(/employment type|job type|position type|career level|experience level/i.test(name)){
+   if(/intern/i.test(value))return 'Student';
+   if(/entry|graduate|junior|associate/i.test(value))return 'Entry-Level';
+  }
+ }
+ return undefined;
+}
+
+function add(title,company,place,url,date,until,level,description,signal){
  const location=metroLocations(place||'');
  if(!location||!title?.trim()||!company?.trim()||!url?.startsWith('https://')||!date||!(Date.parse(date)<=now&&Date.parse(date)>now-180*86400000))return;
  if(until&&!(Date.parse(until)>now))return;
  if(/talent (pool|community|network)|open application|general application|future opportunit|expression of interest|join our|prospect pool|resume drop|test posting|neurips 2026|summer 2026|fall 2026 internship|internal only|agency only|permanent only/i.test(title))return;
- const basis=campusSignal(title,level,description);
- const early=!!basis;
- rows.push({title:title.trim(),company:company.trim(),location,url,date,track:tracks.find(([,re])=>re.test(title))?.[0]||'Other',early,...(basis?{basis}:{}),until:until||''});
+ const detail=campusSignalDetail(title,level,description);
+ const basis=detail.basis,early=!!basis;
+ rows.push({title:title.trim(),company:company.trim(),location,url,date,track:tracks.find(([,re])=>re.test(title))?.[0]||'Other',early,...(basis?{basis}:{}),...(early?{signal:detail.source}:{}),until:until||''});
 }
 async function employer(key){
  const ash=key.startsWith('a:'),lever=key.startsWith('l:'),name=key.replace(/^[al]:/,'');
@@ -40,7 +67,7 @@ async function employer(key){
  const feed=await get('https://api.lever.co/v0/postings/'+name+'?mode=json','lever/'+name);
  for(const j of feed){
  if(!j.hostedUrl?.startsWith('https://jobs.lever.co/'+name+'/')||!j.hostedUrl.endsWith('/'+j.id)||!Number.isFinite(j.createdAt))continue;
- add(j.text,company,j.categories.location,j.hostedUrl,new Date(j.createdAt).toISOString(),'',undefined,[j.descriptionPlain,...(j.lists||[]).map(l=>l.content)].join(' '));
+ add(j.text,company,j.categories.location,j.hostedUrl,new Date(j.createdAt).toISOString(),'',atsLevel('lever',j),[j.descriptionPlain,...(j.lists||[]).map(l=>l.content)].join(' '),'ats');
  }
  return;
  }
@@ -54,9 +81,9 @@ async function employer(key){
  for(const j of feed.jobs){
  if(ash){
  if(j.isListed===true&&j.jobUrl?.toLowerCase().startsWith('https://jobs.ashbyhq.com/'+name.toLowerCase()+'/')&&j.jobUrl.endsWith('/'+j.id))
- add(j.title,company,j.location,j.jobUrl,j.publishedAt,'',undefined,j.descriptionPlain);
+ add(j.title,company,j.location,j.jobUrl,j.publishedAt,'',atsLevel('ashby',j),j.descriptionPlain,'ats');
  }else if(j.id&&j.absolute_url?.includes(String(j.id))&&j.internal_job_id)
- add(j.title,j.company_name,j.location.name,j.absolute_url,j.first_published,j.application_deadline,undefined,j.content);
+ add(j.title,j.company_name,j.location.name,j.absolute_url,j.first_published,j.application_deadline,atsLevel('greenhouse',j),j.content,'ats');
  }
 }
 async function municipal(){
@@ -91,6 +118,7 @@ const jobs=rows.sort((a,b)=>Number(b.early)-Number(a.early)||Date.parse(b.date)-
  if(seen.has(key)||links.has(j.url))return false;
  seen.add(key);links.add(j.url);return true;
 });
-console.log(jobs.length,jobs.filter(j=>j.early).length,failed);
+const bySource={};for(const j of jobs)if(j.early)bySource[j.signal||'unknown']=(bySource[j.signal||'unknown']||0)+1;
+console.log(jobs.length,jobs.filter(j=>j.early).length,failed.length,'coverage',JSON.stringify(bySource));
 if(failed.length>boards.length*.2||jobs.length<2000||(fs.existsSync(path)&&jobs.length<JSON.parse(fs.readFileSync(path)).jobs.length*.8))throw Error('Partial refresh');
 fs.writeFileSync(path,JSON.stringify({checked:new Date(now).toISOString(),jobs}));
