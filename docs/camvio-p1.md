@@ -99,3 +99,10 @@ into unstated roles; only an explicit level filter can bring those roles back. O
 2027-01-01 snapshot that moves the NYC entry-level count from 865 to 698 and the whole
 inventory's from 971 to 782. The inventory's own `early` flag still records what the feed
 stated; the view decides what a student is shown.
+
+## 7. Staging environment for the signup test
+
+The staging site carries two public values so the signup route can reach the dev
+project: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both are
+public by design (the anon key ships to browsers); no service-role key and no SMTP
+credential is stored on Netlify. Without them the route answers 503 and says so.
