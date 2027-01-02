@@ -1,6 +1,7 @@
 // Relocation pilot: the destinations the brief names, and the external search each one
 // opens. Nothing here invents inventory: a destination only carries the links a visitor
 // can use today, and the eligibility filters stay closed until a listing carries evidence.
+import { indeedDomainFor } from './job-search.ts';
 export type Destination = {
   id: string;
   he: string;
@@ -33,20 +34,27 @@ export const destinationById = (id: string) => RELOCATION_DESTINATIONS.find(d =>
 export function destinationSearches(role: string, destination: Destination) {
   const q = role.trim();
   const city = destination.cities[0];
+  const place = `${city}, ${destination.country}`;
+  // LinkedIn's AI-powered search ignores the location parameter and applies the signed-in member's own
+  // location, but it reads the query text: naming the destination there is what makes a Lisbon search
+  // return Lisbon jobs (verified 2 Jan 2027 - location-only returned Israel, place-in-keywords returned Lisboa).
   const linkedin = new URL('https://www.linkedin.com/jobs/search/');
-  linkedin.searchParams.set('keywords', q);
-  linkedin.searchParams.set('location', `${city}, ${destination.country}`);
+  linkedin.searchParams.set('keywords', `${q} ${city} ${destination.country}`);
+  linkedin.searchParams.set('location', place);
   linkedin.searchParams.set('sortBy', 'DD');
-  const indeed = new URL('https://www.indeed.com/jobs');
+  // Indeed keeps the location only on the country's own site. www.indeed.com answers a Lisbon location
+  // with US jobs and labels them with the country you typed (verified the same day), so a destination
+  // whose country has no regional site gets no Indeed link at all rather than a US page.
+  const indeedDomain = indeedDomainFor(destination.country);
+  const indeed = new URL(`https://${indeedDomain}/jobs`);
   indeed.searchParams.set('q', q);
-  indeed.searchParams.set('l', `${city}, ${destination.country}`);
-  const glassdoor = new URL('https://www.glassdoor.com/Job/jobs.htm');
-  glassdoor.searchParams.set('sc.keyword', q);
-  glassdoor.searchParams.set('locKeyword', `${city}, ${destination.country}`);
+  indeed.searchParams.set('l', place);
+  // Glassdoor is deliberately absent: with the parameters we can build it answers a Lisbon search with
+  // "jobs in United States" and US results, in both the location and the keyword form. Rather than ship a
+  // link that points somewhere else, the page offers the two sites that honour the destination.
   return [
     { id: 'linkedin', name: 'LinkedIn', url: linkedin.toString() },
-    { id: 'indeed', name: 'Indeed', url: indeed.toString() },
-    { id: 'glassdoor', name: 'Glassdoor', url: glassdoor.toString() },
+    ...(indeedDomain ? [{ id: 'indeed', name: 'Indeed', url: indeed.toString() }] : []),
   ];
 }
 
