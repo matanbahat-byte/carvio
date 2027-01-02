@@ -6,7 +6,7 @@ import { destinationById, destinationSearches, EVIDENCE_CATEGORIES, RELOCATION_D
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "עבודה בחו״ל ורילוקיישן לישראלים | CAMVIO",
+  title: "עבודה בחו״ל ורילוקיישן לישראלים | CARVIO",
   description: "חיפוש משרות ביעד שבחרתם, עם הבחנה ברורה בין התאמה מאומתת לבין זכאות שלא ידועה.",
   robots: { index: false, follow: false },
 };
@@ -64,7 +64,7 @@ export default async function RelocationPage({ searchParams }: { searchParams: P
         <section className="mt-6" aria-label="חיפושים ליעד">
           <h2 className="text-lg font-black text-[#18223c]">חיפושים ל{destination.he}</h2>
           <p className="mt-1 text-xs leading-5 text-[#526b63]">
-            הקישורים פותחים חיפוש באתר אחר, לא מודעת משרה. בדקו זמינות וזכאות באתר המקור. CAMVIO אינו מציע ואינו מבטיח
+            הקישורים פותחים חיפוש באתר אחר, לא מודעת משרה. בדקו זמינות וזכאות באתר המקור. CARVIO אינו מציע ואינו מבטיח
             רילוקיישן, ויזה או הרשאת עבודה.
           </p>
           <ul className="mt-3 grid gap-2">
@@ -131,8 +131,8 @@ export default async function RelocationPage({ searchParams }: { searchParams: P
       </section>
 
       <footer className="mt-6 text-xs leading-5 text-[#526b63]">
-        CAMVIO אינו קשור ואינו מאושר על ידי אף אוניברסיטה, מעסיק או סוכנות רילוקיישן. הזכאות לכל משרה נקבעת על ידי
-        המעסיק בלבד.
+        CARVIO אינו קשור ואינו מאושר על ידי אף מעסיק או סוכנות רילוקיישן. הזכאות לכל משרה נקבעת על ידי המעסיק
+        בלבד.
       </footer>
     </main>
   );
