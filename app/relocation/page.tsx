@@ -17,6 +17,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 export default async function RelocationPage({ searchParams }: { searchParams: Promise<Params> }) {
   if (!relocationPilotEnabled()) notFound();
+  // The pilot is Hebrew-only on purpose: the audience is Israeli and the sample is small, so a
+  // ?lang parameter is ignored here rather than half-translated. There is no English route to advertise.
   const p = await searchParams;
   const role = one(p.role).trim();
   const destinationId = one(p.destination);
