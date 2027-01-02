@@ -18,9 +18,18 @@ launch waits until every line has one.
 
 ## Accounts and email
 
+Launch gate: 2027-01-28. Signup and new-match alerts may not slip; the weekly digest may.
+
 - [ ] Signup works on the shared project and writes the CAMVIO product tag.
+- [ ] Shared identity is disclosed at signup in plain words: one account, both products.
+- [ ] **A CAMVIO signup never sends a CARVIO email.** Test it explicitly in Dev: sign up
+  from CAMVIO, watch the mailbox and the auth logs, and confirm the only message is the
+  CAMVIO-branded one.
+- [ ] One shared magic-link template, branched by the redirect URL. Prove the CARVIO
+  email is unchanged: the subject and body a CARVIO sign-in receives are byte-identical
+  to the message the same address got before the change.
 - [ ] The magic-link email arrives in Dev for a new address and for an existing CARVIO
-  address, and the redirect lands on the right product.
+  address, and each redirect lands on the right product.
 - [ ] Alerts: consent is unchecked by default, the record of consent is stored, and the
   unsubscribe link works from a real delivered message.
 - [ ] Sending budget: alerts stay under 2,000 messages a month so the Maileroo free

@@ -57,7 +57,9 @@ test('Eligibility classes follow the listing, and class E never counts as verifi
   assert.equal(camvioLevel({ basis: 'Experience minimum: 1y' }), 'C');
   assert.equal(camvioLevel({ basis: 'Experience minimum: 2y' }), 'D');
   assert.equal(camvioLevel({}), 'E');
-  assert.equal(countsAsVerifiedEarly({ basis: 'Experience minimum: 2y' }), true);
+  // Two years stated is not an entry-level role: it is neither counted nor shown.
+  assert.equal(countsAsVerifiedEarly({ basis: 'Experience minimum: 2y' }), false);
+  assert.equal(countsAsVerifiedEarly({ basis: 'Experience minimum: 1y' }), true);
   assert.equal(countsAsVerifiedEarly({}), false);
 });
 
@@ -109,6 +111,11 @@ test('Unstated-eligibility roles appear only when the reader asks for them', () 
   assert.ok(wide.total > strict.total, 'the opt-in must widen the result set');
   assert.ok(wide.results.some(r => r.level === 'E'));
   assert.ok(strict.results.every(r => r.level !== 'E'));
+  // Opting into unstated roles never brings back a role that states two years.
+  assert.ok(wide.results.every(r => r.level !== 'D'));
+  // The page's default view is the student view, so it never contains a two-year role.
+  const pageDefault = searchCamvio(jobs, { degree: 'computer-science', area: 'NJ', size: 50, studentsOnly: true }, now);
+  assert.ok(pageDefault.results.every(r => r.level !== 'D' && r.level !== 'E'));
 });
 
 test('The search page reads the clock through the engine, not during render', () => {
@@ -125,10 +132,13 @@ test('Live inventory matches the counts CAMVIO shows', () => {
   const counts = camvioCounts(jobs);
   assert.equal(counts.openings, jobs.length);
   assert.equal(counts.employers, new Set(jobs.map(j => j.company)).size);
-  assert.equal(counts.studentFit, jobs.filter(j => j.early).length);
+  // The headline count is the entry-level view: A-C only, so a role that states two
+  // years of experience is not part of it even though the inventory flagged it early.
+  assert.equal(counts.studentFit, jobs.filter(j => countsAsVerifiedEarly(j)).length);
+  assert.ok(counts.studentFit < jobs.filter(j => j.early).length);
   assert.ok(counts.openings >= 7000);
   assert.ok(counts.employers >= 400);
-  assert.ok(counts.studentFit >= 900);
+  assert.ok(counts.studentFit >= 700);
   // A role listed in two places is counted once per place, so the parts can
   // exceed the whole.
   assert.ok(counts.nyc + counts.nj >= jobs.length);

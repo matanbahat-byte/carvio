@@ -90,3 +90,12 @@ rather than as zeros that look like data.
 The model and its tests are in place. Mounting the chapter inside the existing admin
 dashboard waits for a sink: the collector writes structured log lines only, so a
 mounted section would have nothing to read until the sink exists (P2, with accounts).
+
+## 6. The entry-level view is A-C
+
+A listing that states two years of experience is not an entry-level role. Class D is now
+excluded from the student view and from the headline count, even when the reader opts
+into unstated roles; only an explicit level filter can bring those roles back. On the
+2027-01-01 snapshot that moves the NYC entry-level count from 865 to 698 and the whole
+inventory's from 971 to 782. The inventory's own `early` flag still records what the feed
+stated; the view decides what a student is shown.

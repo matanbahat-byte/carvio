@@ -46,9 +46,17 @@ export function camvioLevel(job:{basis?:string; early?:boolean}): CamvioLevel {
  return 'E';
 }
 
-// Only A-D count as verified early-career inventory. E is held out of the count.
+// The entry-level view is A-C. A listing that states two years of experience is
+// not an entry-level role, and E states nothing at all, so neither is counted as
+// verified student inventory nor shown in the default student search.
+export const CAMVIO_ENTRY_LEVELS: CamvioLevel[] = ['A', 'B', 'C'];
+
+export function isEntryLevel(level: CamvioLevel): boolean {
+ return CAMVIO_ENTRY_LEVELS.includes(level);
+}
+
 export function countsAsVerifiedEarly(job:{basis?:string; early?:boolean}): boolean {
- return camvioLevel(job)!=='E';
+ return isEntryLevel(camvioLevel(job));
 }
 
 // ── Degree to role mapping (brief §7) ────────────────────────────────────────

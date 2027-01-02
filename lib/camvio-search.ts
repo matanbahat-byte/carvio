@@ -1,5 +1,5 @@
 import { metroMatch, metroArea, type MetroJob } from './nyc-market.ts';
-import { camvioLevel, degreeMatch, type CamvioLevel } from './camvio-fit.ts';
+import { camvioLevel, degreeMatch, isEntryLevel, type CamvioLevel } from './camvio-fit.ts';
 
 // CAMVIO search runs on the same inventory and the same matching engine as the
 // CARVIO US surface. What it adds is a student layer: an eligibility class per
@@ -37,7 +37,14 @@ export function searchCamvio(jobs: MetroJob[], query: CamvioQuery, now: number) 
     if (query.track && job.track !== query.track) continue;
     const level = camvioLevel(job);
     if (query.level && level !== query.level) continue;
-    if (!query.level && query.studentsOnly && !query.includeUnstated && level === 'E') continue;
+    if (!query.level) {
+      // A listing that states two years of experience is not entry level, so it stays
+      // out of the student view even when the reader opts into unstated roles.
+      if (query.studentsOnly && level === 'D') continue;
+      if (query.studentsOnly && !isEntryLevel(level) && !(query.includeUnstated && level === 'E')) continue;
+      // Unstated roles can be shown again, but only when the visitor asks for them.
+      if (!query.studentsOnly && !query.includeUnstated && level === 'E') continue;
+    }
     const match = query.degree ? degreeMatch(job, query.degree) : { score: 0, reason: '' };
     if (query.degree && match.score === 0) continue;
     if (terms.length) {
@@ -70,7 +77,7 @@ export function camvioCounts(jobs: MetroJob[]): CamvioCounts {
   return {
     openings: jobs.length,
     employers: employers.size,
-    studentFit: jobs.filter(j => camvioLevel(j) !== 'E').length,
+    studentFit: jobs.filter(j => isEntryLevel(camvioLevel(j))).length,
     nyc: jobs.filter(j => j.location.includes(', NY')).length,
     nj: jobs.filter(j => j.location.includes(', NJ')).length,
   };
