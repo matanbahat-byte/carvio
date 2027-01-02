@@ -25,7 +25,12 @@ for (const [country, host, code] of [
 test('unknown countries do not inherit an inferred country bias', () => {
   const profile = { ...emptySearchProfile, role: 'Engineer', country: 'Unknown country', location: 'Shared city name' };
   const sources = jobSearchSources(profile);
-  assert.equal(new URL(sources[2].url).searchParams.has('gl'), false);
-  assert.equal(new URL(sources[0].url).searchParams.get('location'), 'Shared city name, Unknown country');
+  // Sources are looked up by id: a country with no regional Indeed site has no Indeed link at all,
+  // so the array length is not a contract any more.
+  const google = sources.find(source => source.id === 'google');
+  const linkedin = sources.find(source => source.id === 'linkedin');
+  assert.equal(new URL(google.url).searchParams.has('gl'), false);
+  assert.equal(new URL(linkedin.url).searchParams.get('location'), 'Shared city name, Unknown country');
+  assert.equal(sources.some(source => source.id === 'indeed'), false);
 });
 
