@@ -15,8 +15,8 @@ test('the job page carries the alert offer, in context mode', () => {
 test('the counts are real index numbers for the search that led here', () => {
   assert.match(page, /const radarRole = role \|\| job\.title;/);
   assert.match(page, /searchPublicIsraelJobs\(publicIsraelJobsIndex, \{ role: radarRole, city, limit: 1 \}\)/);
-  assert.match(page, /direct: radarMatch\.directTotal/);
-  assert.match(page, /related: Math\.max\(0, radarMatch\.total - radarMatch\.directTotal\)/);
+  assert.match(page, /direct: radarMatch\.exactTotal/);
+  assert.match(page, /related: Math\.max\(0, radarMatch\.total - radarMatch\.exactTotal\)/);
 });
 
 test('no offer when the index holds nothing for this role', () => {

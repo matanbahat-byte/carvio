@@ -53,6 +53,41 @@ test('standalone Hebrew student searches find Student postings without widening 
   assert.deepEqual(ids('QAXZV-NEVERMATCH-7281'), []);
 });
 
+test('Hebrew "jobs" word in front of the role is not part of the role', () => {
+  // 2027-01-01 January brief: "משרות סטודנט" (student jobs) returned nothing while the
+  // singular "משרת סטודנט" returned 34 postings in production. The word for jobs is dropped,
+  // the rest of the query is searched as written, and a query that is only a job word stays empty.
+  const sample = { ...index, jobs: [
+    job('1', 'PMO Student @ R&D', 'Netanya'),
+    job('2', 'Bookkeeper & Payroll Accountant', 'Modiin'),
+  ] };
+  const ids = role => searchIsraelJobs(sample, { role }).jobs.map(j => j.id);
+  assert.deepEqual(ids('משרות סטודנט'), ['1']);
+  assert.deepEqual(ids('עבודות סטודנט'), ['1']);
+  assert.deepEqual(ids('משרות סטודנטית'), ['1']);
+  assert.deepEqual(ids('סטודנטים'), ['1']);
+  assert.deepEqual(ids('משרות'), []);
+  assert.deepEqual(ids('עבודות'), []);
+  // A student word that belongs to another role is still not a student search.
+  assert.deepEqual(ids('מדריך לסטודנט'), []);
+});
+
+test('a Hebrew work-model search answers with the listings that name it', () => {
+  // The index has no work-model field; the only evidence is the listing's own text. Before this,
+  // "משרות היברידיות" and "משרות חלקיות" returned nothing at all.
+  const sample = { ...index, jobs: [
+    job('1', 'Product Manager', 'Tel-Aviv, Israel (Hybrid)'),
+    job('2', 'Bookkeeper', 'Tel Aviv, Israel (Part-time)'),
+    job('3', 'Software Engineer', 'Tel Aviv, Israel'),
+  ] };
+  const ids = role => searchIsraelJobs(sample, { role }).jobs.map(j => j.id);
+  assert.deepEqual(ids('משרות היברידיות'), ['1']);
+  assert.deepEqual(ids('היברידי'), ['1']);
+  assert.deepEqual(ids('משרות חלקיות'), ['2']);
+  assert.deepEqual(ids('משרה חלקית'), ['2']);
+  assert.deepEqual(ids('Product Manager'), ['1']);
+});
+
 test('related roles are labeled, ordered after direct matches, and never counted as direct', () => {
   const sample = { ...index, jobs: [
     job('1', 'Global Procurement Manager', 'Tel Aviv, Israel', '2026-12-14T00:00:00.000Z'),

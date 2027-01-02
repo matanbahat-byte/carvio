@@ -55,7 +55,7 @@ export default async function JobFlow({ params, searchParams }: { params: Promis
   const radarRole = role || job.title;
   const radarMatch = searchPublicIsraelJobs(publicIsraelJobsIndex, { role: radarRole, city, limit: 1 });
   const radarProfile = { role: radarRole, filterRole: radarRole, location: city || job.location || '', country: 'Israel', radius: '', skills: '', seniority: '', workModel: '', employmentType: '', datePosted: '', industry: '', exclude: '' };
-  const radarCounts = { direct: radarMatch.directTotal, related: Math.max(0, radarMatch.total - radarMatch.directTotal), covered: true };
+  const radarCounts = { direct: radarMatch.exactTotal, related: Math.max(0, radarMatch.total - radarMatch.exactTotal), covered: true };
   const publicJob = `/israel-jobs/job/${encodeURIComponent(job.id)}?${new URLSearchParams({ lang: language, ...fromQuery })}`;
   const t = (a: string, b: string) => (he ? a : b);
   const publishedAt = Date.parse(job.postedAt || '');
