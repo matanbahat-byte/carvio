@@ -87,6 +87,21 @@ export function providerCountry(country: string) {
 // Cupertino, while at.indeed.com with the same query returned Wien and Graz. This set is the regional
 // sites a live fetch answered; a country without one gets no Indeed link rather than a US page.
 const INDEED_REGIONAL_CODES = new Set("ae at au be br ca ch cz de dk es fi fr gr hk hu id ie il in it jp kr lu mx my nl no nz ph pl pt ro ru se sg th tr tw ua uk vn za".split(" "));
+/**
+ * Glassdoor answers with the visitor's own country rather than the one in the link: a Lisbon search came
+ * back as "jobs in United States" from both the location parameter and the keyword form (verified 2 Jan
+ * 2027, including a "Lisbon Falls, Maine" card). So it is only honest to offer when the country being
+ * searched is the country the visitor is in. When we cannot tell where the visitor is (no geo header,
+ * which is every host but Vercel), the link stays, with the caveat that tells the reader to check the
+ * location at the destination.
+ */
+export function glassdoorOffered(searchCountry: string, visitorCountry: string) {
+  const market = providerCountry(searchCountry);
+  const visitor = providerCountry(visitorCountry);
+  if (!market || !visitor) return true;
+  return market === visitor;
+}
+
 export function indeedDomainFor(country: string) {
   const market = providerCountry(country);
   if (market === "United States") return "www.indeed.com";
