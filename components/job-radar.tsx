@@ -211,6 +211,8 @@ export function JobRadar({ language, profile, successfulSearch = false, openSett
       <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { dismissOffer(); setContextChoice("closed"); }}>{t("לא תודה", "No thanks")}</button>
     </div>
     <p className="text-xs leading-5 text-[#526b63]">{offerCopy.support}</p>
+    <p data-alert-not-required className="text-xs leading-5 text-[#526b63]">{t("ההתראה היא רק המייל: החיפוש, המשרות השמורות ומעקב ההגשות נשארים פתוחים מכל מכשיר, בחינם, גם בלי התראה.", "The alert is only the email: search, saved jobs and application tracking stay open on any device, free, with or without it.")}</p>
+    <a data-alert-open-workspace href={`/?${new URLSearchParams({ workspace: "1", lang: language })}`} className="w-fit min-h-11 rounded-xl border border-[#0f766e] px-4 py-2 text-sm font-bold text-[#0f766e] inline-flex items-center">{t("לשמירת משרות ומעקב הגשות", "Save jobs and track applications")}</a>
   </section>;
   if (contextOffer && active && message) return <p role="status" data-post-search-alert-saved className="mx-auto my-4 max-w-5xl rounded-xl border border-teal-200 bg-teal-50 p-4 text-[#134e4a]">{message}</p>;
   const firstReport = ready && hasUser && hasPreferences && active && !editing && !historyError && recent.length === 0;
