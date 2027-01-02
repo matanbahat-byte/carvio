@@ -89,3 +89,12 @@ Run against the live staging site (`https://carvio-camvio.netlify.app`), default
 The classes add up: 335 + 267 + 99 + 168 = 869, so nothing is double counted and nothing falls between the classes.
 
 Not covered by this pass: scenario 8 (international student needing sponsorship) has no filter to test, because the inventory has no sponsorship field. That stays a declared gap, not a passing test.
+
+## Staging host
+
+The staging site is a free Netlify project built from `camvio/p0-foundation`. Production
+branch is set to `netlify-live`, a branch that does not exist, and branch deploys are
+enabled for `camvio/p0-foundation` only: a push builds a branch deploy, which costs no
+publish credits, while the published URL keeps serving the last good build. The
+production-branch publish that first went out cost 15 credits of the team's monthly
+allowance, which is why the configuration changed.
