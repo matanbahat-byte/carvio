@@ -1,5 +1,5 @@
 import {canonicalRoleInput,executiveHrSearchTerms,isExecutiveHrSearch} from './role-intent.ts';
-import {analyticsCountryCode} from './country-options.ts';
+import {analyticsCountryCode, countryFromCode} from './country-options.ts';
 type Language = "he" | "en";
 
 export type SearchProfile = {
@@ -78,7 +78,12 @@ export function providerCountry(country: string) {
   };
   const clean = normalizeSearchText(country);
   const canonical = ["Israel", "Netherlands", "Germany", "France", "Spain", "Portugal", "Belgium", "Canada", "United Kingdom", "United States", "Ireland", "Australia", "Italy"];
-  return aliases[clean] || canonical.find(value => value.toLowerCase() === clean.toLowerCase()) || clean;
+  const known = aliases[clean] || canonical.find(value => value.toLowerCase() === clean.toLowerCase());
+  if (known) return known;
+  // A two-letter ISO code names the same market. Resolving it here means ?country=IL reaches the
+  // Israeli index, il.indeed.com and the Hebrew-term rule instead of being read as an unknown place.
+  const fromCode = clean.length === 2 ? countryFromCode(clean) : "";
+  return fromCode || clean;
 }
 
 // Indeed serves each country from its own regional site, and only there does it keep the location you
