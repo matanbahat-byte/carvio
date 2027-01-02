@@ -58,3 +58,11 @@ test('a CAMVIO email needs the tag and a CAMVIO consent', () => {
   const withdrawn = withdrawConsent('u1', '2027-01-03T00:00:00Z');
   assert.equal(alertEligible(tags, [consent, withdrawn], 'u1').eligible, false);
 });
+
+test('the transport adapter refuses to build without credentials', async () => {
+  const { mailerooTransport, smtpConfigFromEnv } = await import('../lib/camvio-mail-transport.ts');
+  assert.equal(smtpConfigFromEnv({}), null);
+  assert.throws(() => mailerooTransport({}), /smtp_credentials_missing/);
+  const config = smtpConfigFromEnv({ CAMVIO_SMTP_USER: 'u@a.maileroo.net', CAMVIO_SMTP_PASS: 'p' });
+  assert.deepEqual([config.host, config.port], ['smtp.maileroo.com', 587]);
+});
