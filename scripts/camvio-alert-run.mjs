@@ -30,8 +30,19 @@ async function rows(table, query = '') {
 const inventory = JSON.parse(fs.readFileSync('data/nyc-openings.json', 'utf8'));
 const now = Date.parse(inventory.checked) || Date.now();
 const mode = camvioMailMode(env);
-const watches = (await rows('camvio_alert_watches', `select=*&order=created_at.asc&limit=${limit}`)).map((row) => ({
-  userId: row.user_id, watchId: row.id, label: row.label, email: row.email || '',
+const watchRows = await rows('camvio_alert_watches', `select=*&order=created_at.asc&limit=${limit}`);
+// The address lives on the account, not on the watch: one lookup per person, and an
+// account with no address is skipped rather than guessed at.
+const emails = new Map();
+for (const userId of new Set(watchRows.map((row) => row.user_id))) {
+  const response = await fetch(`${url}/auth/v1/admin/users/${userId}`, { headers });
+  if (response.ok) {
+    const user = await response.json();
+    if (user?.email) emails.set(userId, user.email);
+  }
+}
+const watches = watchRows.map((row) => ({
+  userId: row.user_id, watchId: row.id, label: row.label, email: emails.get(row.user_id) || '',
   query: row.query, since: row.since, sentUrls: row.sent_urls || [],
 }));
 const tags = (await rows('camvio_product_tags', 'select=*')).map((row) => ({ userId: row.user_id, product: row.product, taggedAt: row.tagged_at }));
