@@ -10,6 +10,9 @@ test('US locations are read the way people type them', () => {
   assert.deepEqual(usLocation('Newark 07102'), { city: 'Newark', state: '', stateCode: '', zip: '07102', display: 'Newark' });
   assert.deepEqual(usLocation('07302'), { city: '', state: '', stateCode: '', zip: '07302', display: '07302' });
   assert.deepEqual(usLocation('New Brunswick, NJ 08901'), { city: 'New Brunswick', state: 'New Jersey', stateCode: 'NJ', zip: '08901', display: 'New Brunswick, NJ' });
+  // A state on its own is a state, not a city: "New Jersey, New Jersey" must never appear.
+  assert.deepEqual(usLocation('New Jersey'), { city: '', state: 'New Jersey', stateCode: 'NJ', zip: '', display: 'New Jersey' });
+  assert.deepEqual(usLocation('NY'), { city: '', state: 'New York', stateCode: 'NY', zip: '', display: 'New York' });
   assert.equal(usStateCode('nj'), 'NJ');
   assert.equal(usStateCode('New York'), 'NY');
   assert.equal(usStateCode('ZZ'), '');
@@ -71,4 +74,17 @@ test('the LinkedIn note warns that a signed-in member location wins', () => {
   const linkedin = usSearchSources({ role: 'Data Analyst', location: 'Newark, NJ' }).find(s => s.id === 'linkedin');
   assert.match(linkedin.note, /signed in/);
   assert.match(linkedin.note, /location/i);
+});
+
+test('the New Jersey links never repeat the state', () => {
+  for (const area of ['New Jersey', 'NJ', 'New York, NY', 'Newark, NJ']) {
+    for (const source of usSearchSources({ role: 'Marketing Intern', location: area })) {
+      const decoded = decodeURIComponent(source.url);
+      assert.doesNotMatch(decoded, /New Jersey, New Jersey|New York, New York, New York/i, `${source.id} for ${area}`);
+    }
+  }
+  const linkedin = usSearchSources({ role: 'Marketing Intern', location: 'New Jersey' }).find(s => s.id === 'linkedin');
+  assert.equal(new URL(linkedin.url).searchParams.get('location'), 'New Jersey, United States');
+  const nyc = usSearchSources({ role: 'Marketing Intern', location: 'New York, NY' }).find(s => s.id === 'linkedin');
+  assert.equal(new URL(nyc.url).searchParams.get('location'), 'New York, New York, United States');
 });

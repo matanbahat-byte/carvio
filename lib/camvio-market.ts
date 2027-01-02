@@ -49,9 +49,12 @@ export function usLocation(input: string): UsLocation {
   const withoutZip = zip ? raw.replace(zipMatch![0], ' ').replace(/,\s*,/g, ',').replace(/[,\s]+$/, '').trim() : raw;
   const parts = withoutZip.split(',').map(part => part.trim()).filter(Boolean);
   const stateCode = parts.length > 1 ? usStateCode(parts[parts.length - 1]) : usStateCode(withoutZip);
-  const city = (stateCode && parts.length > 1 ? parts.slice(0, -1).join(', ') : parts[0] || '').trim();
+  // "New Jersey" names a state, not a city. Reading it as a city is what put
+  // "New Jersey, New Jersey, United States" into the LinkedIn link.
+  const stateOnly = !!stateCode && parts.length === 1;
+  const city = (stateOnly ? '' : stateCode && parts.length > 1 ? parts.slice(0, -1).join(', ') : parts[0] || '').trim();
   const state = stateCode ? STATE_NAMES[stateCode] : '';
-  const display = [city, stateCode].filter(Boolean).join(', ') || zip;
+  const display = [city, stateOnly ? state : stateCode].filter(Boolean).join(', ') || zip;
   return { city, state, stateCode, zip, display };
 }
 
