@@ -1,4 +1,5 @@
 import {canonicalRoleInput,executiveHrSearchTerms,isExecutiveHrSearch} from './role-intent.ts';
+import {analyticsCountryCode} from './country-options.ts';
 type Language = "he" | "en";
 
 export type SearchProfile = {
@@ -78,6 +79,20 @@ export function providerCountry(country: string) {
   const clean = normalizeSearchText(country);
   const canonical = ["Israel", "Netherlands", "Germany", "France", "Spain", "Portugal", "Belgium", "Canada", "United Kingdom", "United States", "Ireland", "Australia", "Italy"];
   return aliases[clean] || canonical.find(value => value.toLowerCase() === clean.toLowerCase()) || clean;
+}
+
+// Indeed serves each country from its own regional site, and only there does it keep the location you
+// asked for. On www.indeed.com a foreign location comes back as US jobs while the header still names the
+// country you typed: verified on 2 Jan 2027, location Austria returned Los Angeles, Bellevue WA and
+// Cupertino, while at.indeed.com with the same query returned Wien and Graz. This set is the regional
+// sites a live fetch answered; a country without one gets no Indeed link rather than a US page.
+const INDEED_REGIONAL_CODES = new Set("ae at au be br ca ch cz de dk es fi fr gr hk hu id ie il in it jp kr lu mx my nl no nz ph pl pt ro ru se sg th tr tw ua uk vn za".split(" "));
+export function indeedDomainFor(country: string) {
+  const market = providerCountry(country);
+  if (market === "United States") return "www.indeed.com";
+  const raw = (analyticsCountryCode(market) || "").toLowerCase();
+  const code = raw === "gb" ? "uk" : raw;
+  return code && INDEED_REGIONAL_CODES.has(code) ? `${code}.indeed.com` : "";
 }
 
 
@@ -398,17 +413,18 @@ export function localizedSearchFilter(value: string, language: Language) {
 export function companyJobSearchRoute(profile: SearchProfile, company: string, routeIndex = 0, officialCareerUrl = "") {
   const clean = normalizedSearchProfile(profile);
   const freshness = clean.datePosted === "Past 24 hours" ? "r86400" : clean.datePosted === "Past week" ? "r604800" : clean.datePosted === "Past month" ? "r2592000" : "";
-  const indeedDomains: Record<string, string> = { Netherlands: "nl.indeed.com", Israel: "il.indeed.com", "United Kingdom": "uk.indeed.com", Germany: "de.indeed.com", France: "fr.indeed.com", Spain: "es.indeed.com", Portugal: "pt.indeed.com", Belgium: "be.indeed.com", Canada: "ca.indeed.com", "United States": "www.indeed.com", Ireland: "ie.indeed.com", Australia: "au.indeed.com", Italy: "it.indeed.com" };
+  const indeedDomain = indeedDomainFor(clean.country);
   const googleDomains: Record<string, string> = { Netherlands: "www.google.nl", Israel: "www.google.co.il", "United Kingdom": "www.google.co.uk", Germany: "www.google.de", France: "www.google.fr", Spain: "www.google.es", Portugal: "www.google.pt", Belgium: "www.google.be", Canada: "www.google.ca", "United States": "www.google.com", Ireland: "www.google.ie", Australia: "www.google.com.au", Italy: "www.google.it" };
   const indeedAge = clean.datePosted === "Past 24 hours" ? "1" : clean.datePosted === "Past week" ? "7" : clean.datePosted === "Past month" ? "30" : "";
   const provider = routeIndex % 3;
 
-  if (provider === 0) {
+  if (provider === 0 && indeedDomain) {
     const query = encodeURIComponent(`${clean.role} "${company}"`);
     const location = encodeURIComponent(clean.location);
+    const radius = clean.radius ? `&radius=${encodeURIComponent(clean.radius)}` : "";
     return {
       provider: `Indeed · ${company}`,
-      url: `https://${indeedDomains[providerCountry(clean.country)] || "www.indeed.com"}/jobs?q=${query}&l=${location}&radius=${encodeURIComponent(clean.radius)}${indeedAge ? `&fromage=${indeedAge}` : ""}&sort=date`,
+      url: `https://${indeedDomain}/jobs?q=${query}&l=${location}${radius}${indeedAge ? `&fromage=${indeedAge}` : ""}&sort=date`,
     };
   }
 
@@ -456,8 +472,7 @@ export function searchFilterSummary(profile: SearchProfile, source: "linkedin" |
 
 export function jobSearchSources(profile: SearchProfile, language: Language = "en"): JobSearchSource[] {
   const clean = normalizedSearchProfile(profile);
-  const indeedDomains: Record<string, string> = { Netherlands: "nl.indeed.com", Israel: "il.indeed.com", "United Kingdom": "uk.indeed.com", Germany: "de.indeed.com", France: "fr.indeed.com", Spain: "es.indeed.com", Portugal: "pt.indeed.com", Belgium: "be.indeed.com", Canada: "ca.indeed.com", "United States": "www.indeed.com", Ireland: "ie.indeed.com", Australia: "au.indeed.com", Italy: "it.indeed.com" };
-  const indeedDomain = indeedDomains[providerCountry(clean.country)] || "www.indeed.com";
+  const indeedDomain = indeedDomainFor(clean.country);
   const quote = (value: string) => `"${value.replace(/["“”]/g, "").trim()}"`;
   const skills = clean.skillsMode === "required" ? clean.skills.split(",").map(normalizeSearchText).filter(Boolean) : [];
   const exclusions = clean.exclude.split(",").map((term) => normalizeSearchText(term).replace(/^-+/, "")).filter(Boolean);
@@ -479,7 +494,8 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   if (linkedInEmployment[clean.employmentType]) linkedInParams.set("f_JT", linkedInEmployment[clean.employmentType]);
   if (linkedInWorkModel[clean.workModel]) linkedInParams.set("f_WT", linkedInWorkModel[clean.workModel]);
   const indeedEmployment: Record<string, string> = { "Full-time": "fulltime", "Part-time": "parttime", Contract: "contract", Temporary: "temporary", Internship: "internship" };
-  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location, radius: clean.radius });
+  const indeedParams = new URLSearchParams({ q: indeedQuery, l: clean.location });
+  if (clean.radius) indeedParams.set("radius", clean.radius);
   if (indeedAge) indeedParams.set("fromage", indeedAge);
   if (indeedEmployment[clean.employmentType]) indeedParams.set("jt", indeedEmployment[clean.employmentType]);
   const freshnessLabel = language === "he"
@@ -488,7 +504,7 @@ export function jobSearchSources(profile: SearchProfile, language: Language = "e
   const sentSummary = `${quote(clean.role)} · ${clean.location || clean.country} · ${freshnessLabel}`;
   return [
     { id: "linkedin", name: "LinkedIn", emoji: "in", featured: true, freshness: freshnessLabel, accuracy: sentSummary, query: linkedInQuery, description: language === "he" ? "הקישור שולח את ביטוי התפקיד, המיקום והמסננים המפורטים כאן. LinkedIn עשוי להציג המלצות או להרחיב התאמות; בדקו את התפקיד והמיקום בכל מודעה. אם LinkedIn מציג שהוא עובד בחיפוש עבודה מבוסס AI, ייתכן שחלק מהמסננים אינם זמינים בו; הקלידו את המיקום בתיבת החיפוש כדי לחדד את התוצאות." : "The link sends the role phrase, location and filters listed here. LinkedIn may show recommendations or broader matches; check the role and location in each listing. If LinkedIn says it is using AI-powered job search, some filters may not be available there; type the location into the search box to refine the results.", url: `https://www.linkedin.com/jobs/search/?${linkedInParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "linkedin", language) },
-    { id: "indeed", name: language === "he" ? "Indeed — חיפוש מקומי" : "Indeed — local search", emoji: "🌍", featured: false, freshness: freshnessLabel, accuracy: sentSummary, query: indeedQuery, description: language === "he" ? "קישור לחיפוש ב־Indeed. יש לבדוק את המסננים והתוצאות במקור." : "A search link to Indeed. Review its filters and results at the source.", url: `https://${indeedDomain}/jobs?${indeedParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "indeed", language) },
+    ...(indeedDomain ? [{ id: "indeed" as const, name: language === "he" ? "Indeed — חיפוש מקומי" : "Indeed — local search", emoji: "🌍", featured: false, freshness: freshnessLabel, accuracy: sentSummary, query: indeedQuery, description: language === "he" ? "קישור לחיפוש ב־Indeed. יש לבדוק את המסננים והתוצאות במקור." : "A search link to Indeed. Review its filters and results at the source.", url: `https://${indeedDomain}/jobs?${indeedParams.toString()}`, ...searchFilterSummary({ ...clean, location: clean.city }, "indeed", language) } as JobSearchSource] : []),
     { id: "google", name: language === "he" ? "Google — חיפוש ממוקד משרות" : "Google — jobs-focused search", emoji: "🔎", featured: false, freshness: freshnessLabel, accuracy: sentSummary, query: google.query, description: language === "he" ? "מילות חיפוש למשרות, לא מאגר תוצאות מאומתות." : "A web query for jobs, not a verified listing feed.", url: google.url, ...searchFilterSummary({ ...clean, location: clean.city }, "google", language) },
   ];
 }
